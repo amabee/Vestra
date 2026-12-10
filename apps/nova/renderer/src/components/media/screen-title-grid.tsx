@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Link } from "react-router";
 import { mediaKey, type MediaItem } from "@vestra/types";
+import { screenDetailsHref } from "./anime-command";
 import { ScreenPoster } from "./screen-poster";
 
 /** Fixed card geometry keeps scroll height stable as posters decode. */
@@ -125,7 +126,8 @@ const ScreenTitleCard = memo(function ScreenTitleCard({
     <Link
       className="screen-card"
       title={item.title}
-      to={`/media/${encodeURIComponent(item.source)}/${item.kind}/${encodeURIComponent(item.sourceId)}`}
+      data-movie-return={`browse:${mediaKey(item)}`}
+      to={screenDetailsHref(item)}
     >
       <div className="screen-poster">
         <ScreenPoster item={item} />

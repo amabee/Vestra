@@ -23,8 +23,13 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
   keys,
@@ -41,9 +46,22 @@ import type {
   AnimePlaylist,
   PlaylistCommand,
 } from "../../../../shared/playlists";
+import { MediaCommand, animeDetailsHref } from "./anime-command";
+import { AnimeFeature } from "./anime-feature";
 import "./anime-workspace.css";
 
+const animeReturns = new Map<
+  string,
+  { top: number; shelf: number; slide: number; focus?: string }
+>();
+
 export function AnimeWorkspace() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const workspace = useRef<HTMLDivElement>(null);
+  const [slide, setSlide] = useState(
+    () => animeReturns.get(location.key)?.slide ?? 0,
+  );
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const view = params.get("view") ?? "discover";
@@ -171,8 +189,70 @@ export function AnimeWorkspace() {
         ),
       ),
   );
+  const featured = [
+    ...unique.filter((item) => item.images.backdrop),
+    ...unique.filter((item) => !item.images.backdrop),
+  ].slice(0, 3);
+  const commandItems = [
+    ...new Map(
+      [...continueItems, ...savedAnime, ...unique].map((item) => [
+        mediaKey(item),
+        item,
+      ]),
+    ).values(),
+  ];
+  function rememberReturn(element: HTMLElement | null) {
+    if (animeReturns.size >= 40)
+      animeReturns.delete(animeReturns.keys().next().value!);
+    animeReturns.set(location.key, {
+      top: workspace.current?.closest("main")?.scrollTop ?? 0,
+      shelf:
+        workspace.current?.querySelector(".anime-continue-shelf")?.scrollLeft ??
+        0,
+      slide,
+      focus: element?.dataset.animeReturn,
+    });
+  }
+  useLayoutEffect(() => {
+    const node = workspace.current;
+    const main = node?.closest("main");
+    const saved = animeReturns.get(location.key);
+    if (!node || !main || navigationType !== "POP" || !saved) return;
+    const { focus, top, shelf: shelfOffset, slide: savedSlide } = saved;
+    setSlide(savedSlide);
+    function restore() {
+      if (!node || !main || main.scrollHeight - main.clientHeight < top - 1)
+        return false;
+      const target = [
+        ...node.querySelectorAll<HTMLElement>("[data-anime-return]"),
+      ].find((element) => element.dataset.animeReturn === focus);
+      if (focus && !target) return false;
+      const shelf = node.querySelector(".anime-continue-shelf");
+      if (shelf) shelf.scrollLeft = shelfOffset;
+      main.scrollTop = top;
+      target?.focus({ preventScroll: true });
+      return true;
+    }
+    const observer = new ResizeObserver(() => {
+      if (restore()) observer.disconnect();
+    });
+    observer.observe(node);
+    if (restore()) observer.disconnect();
+    const timeout = window.setTimeout(() => observer.disconnect(), 1800);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+    };
+  }, [location.key, navigationType]);
+
   const cards = (rows: MediaItem[], continuation = false) => (
-    <div className="anime-card-grid">
+    <div
+      className={
+        continuation
+          ? "anime-card-grid anime-continue-shelf"
+          : "anime-card-grid"
+      }
+    >
       {rows.map((item) => {
         const playbackProvider = provider;
         const saved = !!watchlist.data?.some(
@@ -182,6 +262,7 @@ export function AnimeWorkspace() {
           <AnimeTile
             key={mediaKey(item)}
             item={item}
+            returnGroup={continuation ? "continue" : view}
             onRemoveContinue={
               continuation
                 ? () =>
@@ -194,6 +275,18 @@ export function AnimeWorkspace() {
             removingContinue={continueShelf.remove.isPending}
             provider={playbackProvider}
             resume={hasProgress(item)}
+            playbackProgress={
+              continuation
+                ? Object.values(progress.data ?? {})
+                    .filter(
+                      (entry) =>
+                        !entry.completed &&
+                        entry.percent >= 0.01 &&
+                        mediaKey(entry.ref) === mediaKey(item),
+                    )
+                    .sort((a, b) => b.updatedAt - a.updatedAt)[0]
+                : undefined
+            }
             saved={saved}
             savingLater={later.isPending || watchlist.isPending}
             disabled={
@@ -217,37 +310,71 @@ export function AnimeWorkspace() {
     </div>
   );
   return (
-    <div className="anime-workspace">
+    <div
+      className="anime-workspace"
+      ref={workspace}
+      onClickCapture={(event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const link = (event.target as Element).closest<HTMLElement>(
+          "[data-anime-return]",
+        );
+        if (link) rememberReturn(link);
+      }}
+    >
       <header className="anime-hub-header">
         <div>
           <h1>Anime</h1>
-          <p>Find your next episode. Keep the good ones close.</p>
         </div>
-        <label className="anime-hub-source">
-          Play from
-          <select
-            aria-label="Streaming extension"
-            value={provider}
-            disabled={sources.isPending || (!sources.data?.length && !hasLocal)}
-            onChange={(event) =>
-              patch({ source: event.target.value, category: "", page: "" })
-            }
-          >
-            {!provider && <option value="">Choose a source</option>}
-            {provider && !available && (
-              <option value={provider} disabled>
-                Source unavailable
-              </option>
-            )}
-            {sources.data?.map((source) => (
-              <option key={source.id} value={source.id}>
-                {source.name}
-              </option>
-            ))}
-            {hasLocal && <option value="local">Local files</option>}
-          </select>
-        </label>
+        <div className="anime-workspace-tools">
+          <MediaCommand
+            items={commandItems}
+            source={provider}
+            onOpenTitle={rememberReturn}
+          />
+          <label className="anime-hub-source">
+            Play from
+            <select
+              aria-label="Streaming extension"
+              value={provider}
+              disabled={
+                sources.isPending || (!sources.data?.length && !hasLocal)
+              }
+              onChange={(event) =>
+                patch({ source: event.target.value, category: "", page: "" })
+              }
+            >
+              {!provider && <option value="">Choose a source</option>}
+              {provider && !available && (
+                <option value={provider} disabled>
+                  Source unavailable
+                </option>
+              )}
+              {sources.data?.map((source) => (
+                <option key={source.id} value={source.id}>
+                  {source.name}
+                </option>
+              ))}
+              {hasLocal && <option value="local">Local files</option>}
+            </select>
+          </label>
+        </div>
       </header>
+      {view === "discover" && !query && featured.length > 0 && (
+        <AnimeFeature
+          items={featured}
+          source={provider}
+          index={slide}
+          onChange={setSlide}
+          blurAdult={settingsQuery.data?.privacy.blurAdultContent !== false}
+        />
+      )}
       <form
         className="anime-hub-search"
         onSubmit={(event) => {
@@ -632,6 +759,8 @@ function AnimeTile({
   onSave,
   onRemoveContinue,
   removingContinue,
+  returnGroup,
+  playbackProgress,
 }: {
   item: MediaItem;
   provider: string;
@@ -645,24 +774,46 @@ function AnimeTile({
   onSave: () => void;
   onRemoveContinue?: () => void;
   removingContinue?: boolean;
+  returnGroup?: string;
+  playbackProgress?: import("@vestra/types").WatchProgress;
 }) {
-  const href = `/media/${item.source}/${item.kind}/${encodeURIComponent(item.sourceId)}?${new URLSearchParams({ source: provider })}`;
+  const href = animeDetailsHref(item, provider);
+  const returnKey = `${returnGroup ?? "tile"}:${mediaKey(item)}`;
   return (
     <article className="anime-title-tile">
       <Link
         className="anime-tile-art"
         to={href}
         data-anime-details
+        data-anime-return={returnKey}
         aria-label={`View ${item.title}`}
       >
         <Poster item={item} />
+        {playbackProgress && (
+          <progress
+            className="anime-tile-progress"
+            max={1}
+            value={playbackProgress.percent}
+            aria-label={`Watch progress for ${item.title}`}
+          />
+        )}
       </Link>
-      <Link to={href} className="anime-tile-title">
+      <Link
+        to={href}
+        data-anime-return={`${returnKey}:title`}
+        className="anime-tile-title"
+      >
         {item.title}
       </Link>
       <div className="anime-tile-meta">
         {item.year ?? "Anime"}
-        {resume && <span>In progress</span>}
+        {resume && (
+          <span>
+            {playbackProgress?.episodeNumber
+              ? `Episode ${playbackProgress.episodeNumber} in progress`
+              : "In progress"}
+          </span>
+        )}
       </div>
       <div className="anime-tile-actions">
         <button

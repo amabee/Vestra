@@ -1,3 +1,4 @@
+import { MediaCommand } from "@/components/media/anime-command";
 import {
   MediaBanner,
   MediaPageBackground,
@@ -26,7 +27,7 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Notice, Page, SectionRule } from "@/components/layout/page";
@@ -88,6 +89,11 @@ export function DetailRoute() {
 function MediaDetailsRoute() {
   const { source, kind, id } = useParams();
   const navigate = useNavigate();
+  const page = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const main = page.current?.closest("main");
+    if (kind === "movie" && main) main.scrollTop = 0;
+  }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
   const selectedSource = params.get("source") ?? undefined;
   const streamingProviders = useQuery({
@@ -384,7 +390,7 @@ function MediaDetailsRoute() {
   const backdrop = data?.images.backdrop ?? null;
 
   return (
-    <div className="anime-details screen-details">
+    <div ref={page} className="anime-details screen-details">
       <MediaPageBackground image={backdrop ?? data?.images.poster} />
       <nav className="anime-navigation" aria-label="Title navigation">
         <button
@@ -400,6 +406,7 @@ function MediaDetailsRoute() {
         >
           Browse {kind === "movie" ? "movies" : "series"}
         </Link>
+        {kind === "movie" && <MediaCommand kind="movie" />}
       </nav>
       <header className="anime-hero" data-has-backdrop={!!backdrop}>
         <MediaBanner

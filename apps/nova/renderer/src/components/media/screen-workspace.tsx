@@ -7,11 +7,19 @@ import { useScreenFeed } from "./use-screen-feed";
 import { ScreenTitleGrid } from "./screen-title-grid";
 import type { ScreenKind } from "../../../../shared/screen";
 import { bridge } from "@/lib/bridge";
+import { AnimeFeature } from "./anime-feature";
+import { MediaCommand } from "./anime-command";
+import { useMovieReturn } from "./use-movie-return";
+import { MovieShelves } from "./movie-shelves";
+import { useSettings } from "@/lib/queries";
 import { Notice } from "@/components/layout/page";
 import "./anime-hub.css";
 import "./screen-workspace.css";
 
 export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
+  const movie = kind === "movie";
+  const { workspace, slide, setSlide, remember } = useMovieReturn(movie);
+  const settings = useSettings();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const [input, setInput] = useState(query);
@@ -83,14 +91,45 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
       scrollRoot.removeEventListener("scroll", onScroll);
     };
   }, [feed.hasMore, feed.loading, feed.loadMore, items.length]);
+  const featured = movie && !query ? items.slice(0, 3) : [];
   return (
-    <div className="anime-hub screen-workspace">
+    <div
+      ref={workspace}
+      className={`anime-hub screen-workspace${movie ? " movies-workspace" : ""}${featured.length ? " movies-has-feature" : ""}`}
+      onClickCapture={(event) => {
+        if (
+          !movie ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const link = (event.target as Element).closest<HTMLElement>(
+          "a[data-movie-return], a[data-anime-return]",
+        );
+        if (link) remember(link);
+      }}
+    >
+      {featured.length > 0 && (
+        <AnimeFeature
+          kind="movie"
+          items={featured}
+          index={slide}
+          onChange={setSlide}
+          blurAdult={settings.data?.privacy.blurAdultContent !== false}
+        />
+      )}
       <header className="hub-heading">
         <div>
-          <p className="meta">Your sources · Your screen</p>
+          {!movie && <p className="meta">Your sources · Your screen</p>}
           <h1>{kind === "movie" ? "Movies" : "TV series"}</h1>
-          <p>Find a title, choose what to watch, and press play.</p>
+          {!movie && <p>Find a title, choose what to watch, and press play.</p>}
         </div>
+        {movie && (
+          <MediaCommand kind="movie" items={items} onOpenTitle={remember} />
+        )}
       </header>
       <nav className="hub-nav" aria-label="Movies and TV browsing">
         <Link to={kind === "movie" ? "/films" : "/series"} aria-current="page">
@@ -126,6 +165,11 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
         </div>
       ) : (
         <>
+          {movie && (
+            <h2 className="movies-browse-heading">
+              {query ? "Browse results" : "Browse movies"}
+            </h2>
+          )}
           <form
             className="screen-search"
             onSubmit={(event) => {
@@ -254,6 +298,7 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
           )}
         </>
       )}
+      {movie && !query && <MovieShelves />}
     </div>
   );
 }

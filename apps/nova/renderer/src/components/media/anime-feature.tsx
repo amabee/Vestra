@@ -1,0 +1,101 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+import { mediaKey, type MediaItem } from "@vestra/types";
+
+import { animeDetailsHref, screenDetailsHref } from "./anime-command";
+
+export function AnimeFeature({
+  items,
+  source = "",
+  kind = "anime",
+  index,
+  onChange,
+  blurAdult,
+}: {
+  items: MediaItem[];
+  source?: string;
+  kind?: "anime" | "movie";
+  index: number;
+  onChange: (value: number) => void;
+  blurAdult: boolean;
+}) {
+  const [failedArt, setFailedArt] = useState("");
+  const item = items[index] ?? items[0];
+  if (!item) return null;
+  const movie = kind === "movie";
+  const label = movie ? "movie" : "anime";
+  const art = item.images.backdrop ?? item.images.poster;
+  const active = items.indexOf(item);
+  const step = (direction: number) =>
+    onChange((active + direction + items.length) % items.length);
+
+  return (
+    <section
+      className={movie ? "anime-feature movies-feature" : "anime-feature"}
+      tabIndex={0}
+      aria-label={movie ? "Featured movies" : "Featured anime"}
+      onKeyDown={(event) => {
+        if (items.length < 2 || event.altKey || event.ctrlKey || event.metaKey)
+          return;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          step(event.key === "ArrowRight" ? 1 : -1);
+        }
+      }}
+    >
+      {art && art !== failedArt && (
+        <img
+          className={`anime-feature-art${item.isAdult && blurAdult ? " adult" : ""}`}
+          src={art}
+          alt=""
+          onError={() => setFailedArt(art)}
+        />
+      )}
+      <div className="anime-feature-copy" aria-live="polite">
+        <span>
+          {item.year ?? (movie ? "Movie" : "Anime")}
+          {items.length > 1 && ` · ${active + 1} of ${items.length}`}
+        </span>
+        <h2>{item.title}</h2>
+        {item.overview && <p>{item.overview}</p>}
+        <Link
+          className="anime-feature-link"
+          data-anime-return={`feature:${mediaKey(item)}`}
+          to={movie ? screenDetailsHref(item) : animeDetailsHref(item, source)}
+        >
+          {movie ? "View details" : "View episodes"}
+        </Link>
+      </div>
+      {items.length > 1 && (
+        <div className="anime-feature-controls">
+          <button
+            type="button"
+            aria-label={`Previous featured ${label}`}
+            onClick={() => step(-1)}
+          >
+            <ChevronLeft size={19} />
+          </button>
+          <div className="anime-feature-dots">
+            {items.map((entry, position) => (
+              <button
+                key={mediaKey(entry)}
+                type="button"
+                aria-label={`Show ${entry.title}`}
+                aria-current={position === active ? "true" : undefined}
+                onClick={() => onChange(position)}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label={`Next featured ${label}`}
+            onClick={() => step(1)}
+          >
+            <ChevronRight size={19} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

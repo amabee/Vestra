@@ -1,3 +1,4 @@
+import { MediaCommand } from "./anime-command";
 import { MediaBanner, MediaPageBackground } from "./media-banner";
 import {
   preferredAnimeSource,
@@ -30,7 +31,7 @@ import {
   RotateCcw,
   Star,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
@@ -63,6 +64,12 @@ export function AnimeDetails() {
   const { source, kind, id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const detailsPage = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const main = detailsPage.current?.closest("main");
+    if (main) main.scrollTop = 0;
+  }, [source, id]);
+
   const cache = useQueryClient();
   const { data: settings } = useSettings();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
@@ -346,6 +353,7 @@ export function AnimeDetails() {
 
   return (
     <article
+      ref={detailsPage}
       className="anime-details"
       data-adult-blurred={
         data?.isAdult && settings?.privacy.blurAdultContent ? "true" : undefined
@@ -364,6 +372,7 @@ export function AnimeDetails() {
         <Link to="/extensions" className="anime-text-link">
           Manage extensions
         </Link>
+        <MediaCommand source={selected} />
       </nav>
 
       {saveDialog && data && (

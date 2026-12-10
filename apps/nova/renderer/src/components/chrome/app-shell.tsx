@@ -95,7 +95,12 @@ function CommandField() {
     ["/", "/anime", "/discover", "/schedule"].includes(location.pathname) ||
     /\/media\/[^/]+\/anime\//.test(location.pathname);
 
-  if (location.pathname === "/anime") return null;
+  if (
+    location.pathname === "/anime" ||
+    (location.pathname === "/films" && params.get("view") !== "catalogue") ||
+    /^\/media\/[^/]+\/movie\//.test(location.pathname)
+  )
+    return null;
 
   return (
     <form

@@ -18,7 +18,7 @@ try {
         import {DetailRoute} from './renderer/src/routes/detail'; import {ExtensionsRoute} from './renderer/src/routes/extensions';
         import {usePlayer} from './renderer/src/lib/player-store';
         function Probe(){window.fixture.cache=useQueryClient();window.fixture.navigate=useNavigate();window.fixture.location=useLocation();window.fixture.player=usePlayer();return null;}
-        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></MemoryRouter></QueryClientProvider>);`,
+        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -96,6 +96,23 @@ try {
           await run('fixture.visual=false;fixture.cache.invalidateQueries({queryKey:["trending","anime"]})');
           await until('document.querySelectorAll(".anime-title-tile").length===1');
         }
+        await run('fixture.visual=true;fixture.cache.invalidateQueries({queryKey:["trending","anime"]})');
+        await until('document.querySelector(".anime-feature-controls") && document.querySelectorAll(".anime-title-tile").length===6');
+        const firstFeature=await run('document.querySelector(".anime-feature h2").textContent');
+        await run('document.querySelector(".anime-feature-controls button:last-child").click()');
+        const selectedFeature=await run('document.querySelector(".anime-feature h2").textContent');
+        assert.notEqual(selectedFeature,firstFeature);
+        await run('document.querySelector("main").style.cssText="height:80vh;overflow:auto";document.querySelector("main").scrollTop=220;document.querySelector(".anime-quick-search").focus({preventScroll:true});window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,cancelable:true}))');
+        await until('document.querySelector("dialog.anime-command[open]")');
+        await run('document.querySelector(".anime-command [role=option]").click()');
+        await until('document.querySelector(".anime-episodes")');
+        await run('fixture.navigate(-1)');
+        await until('document.querySelector(".anime-feature h2")?.textContent==='+JSON.stringify(selectedFeature));
+        assert.equal(await run('fixture.location.search'),'?source=ext-second');
+        await until('document.activeElement?.dataset.animeReturn==="quick-search" && document.querySelector("main").scrollTop===220');
+        await run('document.querySelector("main").removeAttribute("style");fixture.calls=[];fixture.visual=false;fixture.cache.invalidateQueries({queryKey:["trending","anime"]})');
+        await until('document.querySelectorAll(".anime-title-tile").length===1');
+        console.log('PASS Anime carousel, Ctrl+K title navigation, episodes and Back restore the featured title');
         await until('document.querySelector("[data-anime-details]")');
         if(process.env.VESTRA_ANIME_SCREENSHOT) await run('fixture.visualDetails=true');
         await run('document.querySelector("[data-anime-details]").click()');
@@ -154,7 +171,7 @@ try {
         if(process.env.VESTRA_ANIME_SCREENSHOT){for(const width of [1440,375]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,120));require('node:fs').writeFileSync(process.env.VESTRA_ANIME_SCREENSHOT+'-save-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
 
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Done").click()');
-        await until('!document.querySelector("dialog")');
+        await until('!document.querySelector("dialog[open]")');
         await run('Array.from(document.querySelectorAll(".anime-hub-tabs button")).find(b=>b.textContent.startsWith("Playlists")).click()');
         await until('document.querySelector(".anime-playlist-tile")');
         await run('document.querySelector(".anime-playlist-tile").click()');
