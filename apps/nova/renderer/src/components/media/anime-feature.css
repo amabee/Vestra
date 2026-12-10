@@ -236,3 +236,8 @@
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* The dialog enters the top layer but still inherits pointer-events from its trigger's header. */
+dialog.anime-command {
+  pointer-events: auto;
+}

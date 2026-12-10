@@ -20,13 +20,17 @@ export function AnimeFeature({
   onChange: (value: number) => void;
   blurAdult: boolean;
 }) {
-  const [failedArt, setFailedArt] = useState("");
+  const [failedArt, setFailedArt] = useState<string[]>([]);
   const item = items[index] ?? items[0];
   if (!item) return null;
   const screen = kind !== "anime";
   const label =
     kind === "movie" ? "movie" : kind === "tv" ? "TV show" : "anime";
-  const art = item.images.backdrop ?? item.images.poster;
+  const art =
+    item.images.backdrop && !failedArt.includes(item.images.backdrop)
+      ? item.images.backdrop
+      : item.images.poster;
+  const blurArtwork = item.isAdult && blurAdult;
   const active = items.indexOf(item);
   const step = (direction: number) =>
     onChange((active + direction + items.length) % items.length);
@@ -45,12 +49,21 @@ export function AnimeFeature({
         }
       }}
     >
-      {art && art !== failedArt && (
+      {screen && art && !failedArt.includes(art) && (
         <img
-          className={`anime-feature-art${item.isAdult && blurAdult ? " adult" : ""}`}
+          className="screen-feature-ambient"
           src={art}
           alt=""
-          onError={() => setFailedArt(art)}
+          referrerPolicy="no-referrer"
+        />
+      )}
+      {art && !failedArt.includes(art) && (
+        <img
+          className={`anime-feature-art${blurArtwork ? " adult" : ""}`}
+          src={art}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setFailedArt((urls) => [...urls, art])}
         />
       )}
       <div className="anime-feature-copy" aria-live="polite">

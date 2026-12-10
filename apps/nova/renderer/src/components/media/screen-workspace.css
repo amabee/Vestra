@@ -124,7 +124,7 @@
 .screen-feature.anime-feature {
   margin-inline: calc(-1 * var(--screen-gutter));
   border-radius: 0;
-  min-height: clamp(23rem, 53vh, 31rem);
+  min-height: clamp(24rem, 56vh, 34rem);
 }
 .screen-feature .anime-feature-copy {
   padding-left: var(--screen-gutter);
@@ -205,5 +205,83 @@
     flex-wrap: wrap;
     padding-block: 0.5rem;
     gap: 0.5rem;
+  }
+}
+
+.screen-feature-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(38px) brightness(0.53);
+  transform: scale(1.12);
+  pointer-events: none;
+}
+.screen-feature .anime-feature-art {
+  object-fit: contain;
+  object-position: right center;
+  mask-image: linear-gradient(90deg, transparent, black 70%);
+}
+.screen-feature .anime-feature-copy {
+  max-width: min(47rem, 67%);
+}
+
+.screen-source-notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid
+    color-mix(in srgb, var(--color-warning) 26%, var(--color-base-300));
+  border-radius: 0.7rem;
+  background: color-mix(
+    in srgb,
+    var(--color-warning) 5%,
+    var(--color-base-200)
+  );
+}
+.screen-notice-icon {
+  color: var(--color-warning);
+  flex: none;
+  margin-top: 0.15rem;
+}
+.screen-notice-copy {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.screen-notice-copy h3 {
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+.screen-notice-copy p,
+.screen-notice-copy details {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
+}
+.screen-notice-copy summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.screen-notice-copy ul {
+  padding-left: 1rem;
+  overflow-wrap: anywhere;
+}
+.screen-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+@media (max-width: 600px) {
+  .screen-feature .anime-feature-copy {
+    max-width: 100%;
+  }
+  .screen-feature .anime-feature-art {
+    object-position: center top;
+    mask-image: linear-gradient(0deg, transparent, black 58%);
   }
 }

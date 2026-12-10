@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
-import { Search } from "lucide-react";
+import { CircleAlert, Search } from "lucide-react";
 import type { DiscoveryCategory } from "@vestra/extension-host";
 import { useScreenFeed } from "./use-screen-feed";
 import { ScreenTitleGrid } from "./screen-title-grid";
@@ -228,12 +228,11 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
             </label>
           )}
           {!!feed.warnings.length && (
-            <div className="screen-source-warning" role="status">
-              <p>Some providers could not load. {feed.warnings.join("; ")}</p>
-              <button className="btn btn-ghost btn-sm" onClick={feed.retry}>
-                Retry unavailable providers
-              </button>
-            </div>
+            <ScreenSourceNotice
+              messages={feed.warnings}
+              hasTitles={items.length > 0}
+              retry={feed.retry}
+            />
           )}
           {!canBrowse ? (
             <Notice
@@ -250,18 +249,13 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
                 <div className="screen-skeleton animate-pulse" key={index} />
               ))}
             </div>
-          ) : feed.error && !items.length && !feed.loading ? (
-            <div role="alert">
-              <Notice title="Could not load titles" body={feed.error.message} />
-              <button className="btn btn-ghost" onClick={() => feed.retry()}>
-                Retry
-              </button>
-            </div>
           ) : !items.length ? (
-            <Notice
-              title="No titles found"
-              body="Try another title or collection."
-            />
+            !feed.error && (
+              <Notice
+                title="No titles found"
+                body="Try another title or collection."
+              />
+            )
           ) : (
             <>
               <p className="meta screen-result-count">
@@ -297,5 +291,62 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
       )}
       {!query && <ScreenShelves kind={kind} />}
     </div>
+  );
+}
+
+function ScreenSourceNotice({
+  messages,
+  hasTitles,
+  retry,
+}: {
+  messages: string[];
+  hasTitles: boolean;
+  retry: () => void;
+}) {
+  const needsTmdb = messages.some((message) =>
+    /tmdb is not configured/i.test(message),
+  );
+  return (
+    <section className="screen-source-notice" aria-label="Source availability">
+      <CircleAlert
+        className="screen-notice-icon"
+        size={19}
+        aria-hidden="true"
+      />
+      <div className="screen-notice-copy">
+        <div role="status">
+          <h3>
+            {hasTitles
+              ? "Some providers could not load"
+              : "Could not load titles"}
+          </h3>
+          <p>
+            {needsTmdb
+              ? "A source needs a TMDb connection. Add your TMDb credentials in Settings."
+              : hasTitles
+                ? "You can keep browsing titles from the available sources."
+                : "Try again to reload titles from your sources."}
+          </p>
+        </div>
+        <details>
+          <summary>Technical details</summary>
+          <ul>
+            {messages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <div className="screen-notice-actions">
+        {needsTmdb && (
+          <Link className="btn btn-sm" to="/settings?section=connections">
+            Open Connections
+          </Link>
+        )}
+        <button className="btn btn-ghost btn-sm" onClick={retry}>
+          {hasTitles ? "Retry unavailable providers" : "Retry"}
+        </button>
+      </div>
+    </section>
   );
 }
