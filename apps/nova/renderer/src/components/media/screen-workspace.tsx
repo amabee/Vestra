@@ -95,7 +95,7 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
   return (
     <div
       ref={workspace}
-      className={`anime-hub screen-workspace screen-cinema${featured.length ? " screen-has-feature" : ""}`}
+      className="anime-hub screen-workspace screen-cinema"
       onClickCapture={(event) => {
         if (
           event.button !== 0 ||
@@ -111,6 +111,9 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
         if (link) remember(link);
       }}
     >
+      <header className="screen-page-heading">
+        <h1>{movie ? "Movies" : "TV Shows"}</h1>
+      </header>
       {featured.length > 0 && (
         <AnimeFeature
           kind={kind}
@@ -120,18 +123,13 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
           blurAdult={settings.data?.privacy.blurAdultContent !== false}
         />
       )}
-      <header className="hub-heading">
-        <div>
-          <h1>{movie ? "Movies" : "TV Shows"}</h1>
-        </div>
-        <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
-      </header>
       <nav className="hub-nav" aria-label="Movies and TV browsing">
         <Link to={kind === "movie" ? "/films" : "/series"} aria-current="page">
           Browse
         </Link>
         <Link to={`?view=catalogue`}>Catalogue</Link>
         <Link to="/extensions">Manage extensions</Link>
+        <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
       </nav>
       {sources.isPending ? (
         <p role="status">Loading sources…</p>

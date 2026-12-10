@@ -699,7 +699,7 @@ function catalogueFixture(overrides = {}) {
       kind,
       title: "Catalogue " + id,
       year: 2020,
-      images: {},
+      images: { backdrop: "https://example.com/landscape.jpg" },
       rating: {},
     });
   const catalogue = {
@@ -768,6 +768,18 @@ test("Catalogue-backed sources use canonical IDs and keep credentials in the hos
     ["movie|278", "movie|279"],
   );
   assert.equal(rows[0].provider, "ext-screen");
+  assert.equal(rows[0].backdrop, "https://example.com/landscape.jpg");
+  const registry = new StreamSourceRegistry();
+  registry.register(f.source);
+  const feed = await new ScreenService(registry).load({
+    kind: "movie",
+    source: f.source.id,
+    query: "Catalogue",
+  });
+  assert.equal(
+    feed.items[0].images.backdrop,
+    "https://example.com/landscape.jpg",
+  );
   assert.deepEqual(f.bridgeCalls[0], [
     "matchCatalogue",
     [["movie|278", "movie|279"]],

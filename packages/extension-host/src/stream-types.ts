@@ -79,6 +79,7 @@ export const animeSchema = z.object({
   kind: z.enum(["anime", "movie", "tv", "kdrama"]).optional(),
   year: z.number().int().min(1800).max(2200).optional(),
   cover: httpsUrlSchema.optional(),
+  backdrop: httpsUrlSchema.optional(),
   /**
    * Which extension produced this.
    *

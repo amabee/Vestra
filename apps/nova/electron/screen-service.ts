@@ -79,7 +79,7 @@ export class ScreenService {
           kind,
           title: row.title,
           year: row.year ?? null,
-          images: { poster: row.cover ?? null },
+          images: { poster: row.cover ?? null, backdrop: row.backdrop ?? null },
           rating: {},
           isSeries: kind === "tv",
         }),

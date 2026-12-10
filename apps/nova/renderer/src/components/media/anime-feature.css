@@ -43,7 +43,7 @@
     linear-gradient(90deg, #151216f0, #151216ac 38%, #15121612 83%),
     linear-gradient(0deg, #15121667, transparent 48%);
 }
-.anime-feature::before {
+.anime-feature:not(.screen-feature)::before {
   content: "";
   z-index: -1;
   backdrop-filter: blur(3px);

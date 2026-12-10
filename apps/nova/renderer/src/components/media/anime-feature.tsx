@@ -21,6 +21,10 @@ export function AnimeFeature({
   blurAdult: boolean;
 }) {
   const [failedArt, setFailedArt] = useState<string[]>([]);
+  const [artShape, setArtShape] = useState<{
+    url: string;
+    portraitCrop: boolean;
+  }>();
   const item = items[index] ?? items[0];
   if (!item) return null;
   const screen = kind !== "anime";
@@ -30,6 +34,12 @@ export function AnimeFeature({
     item.images.backdrop && !failedArt.includes(item.images.backdrop)
       ? item.images.backdrop
       : item.images.poster;
+  const portraitCrop =
+    screen &&
+    art &&
+    (artShape?.url === art
+      ? artShape.portraitCrop
+      : art !== item.images.backdrop);
   const blurArtwork = item.isAdult && blurAdult;
   const active = items.indexOf(item);
   const step = (direction: number) =>
@@ -49,20 +59,22 @@ export function AnimeFeature({
         }
       }}
     >
-      {screen && art && !failedArt.includes(art) && (
-        <img
-          className="screen-feature-ambient"
-          src={art}
-          alt=""
-          referrerPolicy="no-referrer"
-        />
-      )}
       {art && !failedArt.includes(art) && (
         <img
           className={`anime-feature-art${blurArtwork ? " adult" : ""}`}
+          data-crop={portraitCrop ? "upper-center" : undefined}
           src={art}
           alt=""
           referrerPolicy="no-referrer"
+          onLoad={(event) => {
+            if (!screen) return;
+            const { naturalWidth, naturalHeight } = event.currentTarget;
+            // A square or tall source loses much more of its top edge in a wide hero.
+            setArtShape({
+              url: art,
+              portraitCrop: naturalWidth < naturalHeight * 1.25,
+            });
+          }}
           onError={() => setFailedArt((urls) => [...urls, art])}
         />
       )}
