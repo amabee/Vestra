@@ -15,7 +15,7 @@ export function AnimeFeature({
 }: {
   items: MediaItem[];
   source?: string;
-  kind?: "anime" | "movie";
+  kind?: "anime" | "movie" | "tv";
   index: number;
   onChange: (value: number) => void;
   blurAdult: boolean;
@@ -23,8 +23,9 @@ export function AnimeFeature({
   const [failedArt, setFailedArt] = useState("");
   const item = items[index] ?? items[0];
   if (!item) return null;
-  const movie = kind === "movie";
-  const label = movie ? "movie" : "anime";
+  const screen = kind !== "anime";
+  const label =
+    kind === "movie" ? "movie" : kind === "tv" ? "TV show" : "anime";
   const art = item.images.backdrop ?? item.images.poster;
   const active = items.indexOf(item);
   const step = (direction: number) =>
@@ -32,9 +33,9 @@ export function AnimeFeature({
 
   return (
     <section
-      className={movie ? "anime-feature movies-feature" : "anime-feature"}
+      className={screen ? "anime-feature screen-feature" : "anime-feature"}
       tabIndex={0}
-      aria-label={movie ? "Featured movies" : "Featured anime"}
+      aria-label={screen ? `Featured ${label}s` : "Featured anime"}
       onKeyDown={(event) => {
         if (items.length < 2 || event.altKey || event.ctrlKey || event.metaKey)
           return;
@@ -54,7 +55,8 @@ export function AnimeFeature({
       )}
       <div className="anime-feature-copy" aria-live="polite">
         <span>
-          {item.year ?? (movie ? "Movie" : "Anime")}
+          {item.year ??
+            (kind === "movie" ? "Movie" : kind === "tv" ? "TV show" : "Anime")}
           {items.length > 1 && ` · ${active + 1} of ${items.length}`}
         </span>
         <h2>{item.title}</h2>
@@ -62,9 +64,9 @@ export function AnimeFeature({
         <Link
           className="anime-feature-link"
           data-anime-return={`feature:${mediaKey(item)}`}
-          to={movie ? screenDetailsHref(item) : animeDetailsHref(item, source)}
+          to={screen ? screenDetailsHref(item) : animeDetailsHref(item, source)}
         >
-          {movie ? "View details" : "View episodes"}
+          {kind === "movie" ? "View details" : "View episodes"}
         </Link>
       </div>
       {items.length > 1 && (

@@ -97,8 +97,9 @@ function CommandField() {
 
   if (
     location.pathname === "/anime" ||
-    (location.pathname === "/films" && params.get("view") !== "catalogue") ||
-    /^\/media\/[^/]+\/movie\//.test(location.pathname)
+    (["/films", "/series"].includes(location.pathname) &&
+      params.get("view") !== "catalogue") ||
+    /^\/media\/[^/]+\/(?:movie|tv)\//.test(location.pathname)
   )
     return null;
 
