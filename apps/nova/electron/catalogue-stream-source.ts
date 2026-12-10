@@ -105,6 +105,9 @@ export function withSourceCatalogue(
         ...(row.year ? { year: row.year } : {}),
         ...(row.images.poster ? { cover: row.images.poster } : {}),
         ...(row.images.backdrop ? { backdrop: row.images.backdrop } : {}),
+        ...(row.overview?.trim()
+          ? { overview: row.overview.trim().slice(0, 4000) }
+          : {}),
       };
     });
   };

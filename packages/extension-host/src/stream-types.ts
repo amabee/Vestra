@@ -80,6 +80,7 @@ export const animeSchema = z.object({
   year: z.number().int().min(1800).max(2200).optional(),
   cover: httpsUrlSchema.optional(),
   backdrop: httpsUrlSchema.optional(),
+  overview: z.string().trim().max(4000).optional(),
   /**
    * Which extension produced this.
    *

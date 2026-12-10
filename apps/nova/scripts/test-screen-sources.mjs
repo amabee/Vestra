@@ -700,6 +700,7 @@ function catalogueFixture(overrides = {}) {
       title: "Catalogue " + id,
       year: 2020,
       images: { backdrop: "https://example.com/landscape.jpg" },
+      overview: "A catalogue synopsis.",
       rating: {},
     });
   const catalogue = {
@@ -784,6 +785,7 @@ test("Catalogue-backed sources use canonical IDs and keep credentials in the hos
     "matchCatalogue",
     [["movie|278", "movie|279"]],
   ]);
+  assert.equal(feed.items[0].overview, "A catalogue synopsis.");
   const details = await f.source.catalogueDetails("movie|278");
   assert.equal(details.source, "ext-screen");
   assert.equal(details.sourceId, "movie|278");

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { CircleAlert, Search } from "lucide-react";
+import { mediaKey } from "@vestra/types";
 import type { DiscoveryCategory } from "@vestra/extension-host";
 import { useScreenFeed } from "./use-screen-feed";
 import { ScreenTitleGrid } from "./screen-title-grid";
@@ -92,6 +93,39 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
     };
   }, [feed.hasMore, feed.loading, feed.loadMore, items.length]);
   const featured = !query ? items.slice(0, 3) : [];
+  const activeFeature = featured[slide] ?? featured[0];
+  const synopsis = useQuery({
+    queryKey: [
+      "screen-feature-overview",
+      activeFeature && mediaKey(activeFeature),
+    ],
+    enabled:
+      activeFeature?.source === "ext-vestra-moviebox" &&
+      !activeFeature.overview,
+    staleTime: 30 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      if (!activeFeature) return null;
+      const page = await bridge.screen.browse({
+        kind,
+        source: activeFeature.source,
+        query: activeFeature.title.slice(0, 500),
+        category,
+        page: 1,
+        limit: 12,
+      });
+      return (
+        page.items.find((item) => mediaKey(item) === mediaKey(activeFeature))
+          ?.overview ?? null
+      );
+    },
+  });
+  const featureItems = synopsis.data
+    ? featured.map((item) =>
+        item === activeFeature ? { ...item, overview: synopsis.data } : item,
+      )
+    : featured;
+
   return (
     <div
       ref={workspace}
@@ -117,20 +151,15 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
       {featured.length > 0 && (
         <AnimeFeature
           kind={kind}
-          items={featured}
+          items={featureItems}
           index={slide}
           onChange={setSlide}
           blurAdult={settings.data?.privacy.blurAdultContent !== false}
         />
       )}
-      <nav className="hub-nav" aria-label="Movies and TV browsing">
-        <Link to={kind === "movie" ? "/films" : "/series"} aria-current="page">
-          Browse
-        </Link>
-        <Link to={`?view=catalogue`}>Catalogue</Link>
-        <Link to="/extensions">Manage extensions</Link>
+      <div className="screen-quick-search">
         <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
-      </nav>
+      </div>
       {sources.isPending ? (
         <p role="status">Loading sources…</p>
       ) : sources.error ? (

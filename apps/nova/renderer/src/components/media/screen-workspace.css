@@ -148,16 +148,10 @@
 .screen-feature .anime-feature-art[data-crop="upper-center"] {
   object-position: center 22%;
 }
-.screen-cinema .hub-nav {
-  align-items: center;
-  gap: 0.95rem;
-  margin-block: 1.2rem 1.5rem;
-}
-.screen-cinema .hub-nav > a {
-  padding-block: 0.65rem;
-}
-.screen-cinema .hub-nav .anime-quick-search {
-  margin: 0 0 0.35rem auto;
+.screen-quick-search {
+  display: flex;
+  justify-content: flex-end;
+  margin-block: 0.65rem 1rem;
 }
 .screen-browse-heading,
 .screen-shelf h2 {
@@ -262,8 +256,5 @@
 @media (max-width: 600px) {
   .screen-feature .anime-feature-copy {
     max-width: 100%;
-  }
-  .screen-cinema .hub-nav .anime-quick-search {
-    margin-left: 0;
   }
 }
