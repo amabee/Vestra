@@ -322,6 +322,7 @@ export function DiscoveryCard({
     <div className="group relative min-w-0">
       <button
         className="block w-full min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-base-100"
+        data-manga-cover
         aria-label={`Details for ${title.title}`}
         onClick={onSelect}
       >

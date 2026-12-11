@@ -92,7 +92,7 @@ function CommandField() {
   const animeContext = ["/", "/discover", "/schedule"].includes(location.pathname);
 
   if (
-    location.pathname === "/anime" ||
+    ["/anime", "/manga"].includes(location.pathname) ||
     (["/films", "/series"].includes(location.pathname) &&
       params.get("view") !== "catalogue") ||
     /^\/media\/[^/]+\/(?:anime|movie|tv)\//.test(location.pathname)

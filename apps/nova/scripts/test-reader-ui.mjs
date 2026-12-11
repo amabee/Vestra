@@ -64,7 +64,7 @@ try {
       function Fixture() {
         f.navigate = useNavigate();f.cache=useQueryClient();
         const [book, choose] = useState(location.search.includes('details=1')?'__library__':'a'); f.choose = choose;
-        if(book==='__library__') return <MangaRoute />;
+        if(book==='__library__') return <main style={{height:'100vh',overflowY:'auto'}}><MangaRoute /></main>;
         return <BookReader key={book} provider="fixture" book={{id:book,title:'Fixture '+book}} onBack={() => { f.exited = true; }} />;
       }
       createRoot(document.getElementById('root')).render(<StrictMode><QueryClientProvider client={createQueryClient()}><MemoryRouter initialEntries={[location.search.includes("details=1")?"/?source=fixture&book=result-0&title=A%20Quiet%20Journey":"/"]}><Fixture /></MemoryRouter></QueryClientProvider></StrictMode>);
@@ -272,9 +272,13 @@ try {
         await until('readerFixture.pageLoads>'+pageLoads+' && document.querySelector("input[aria-label^=Reading]")?.value==="14"');
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.includes("Library")).click()');
         await until('document.querySelector("section[aria-label^=Continue]")');
+        assert.equal(await run('document.activeElement?.getAttribute("aria-label")'),'Continue reading A Quiet Journey');
         console.log('PASS one-click Continue Reading resumes the saved page, chapter refresh retains it and Back returns to the shelf');
-        await run('(()=>{const e=document.querySelector("input[placeholder^=Search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"quiet");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
-        await run('document.querySelector("input[placeholder^=Search]").closest("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))');
+        await run('window.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"k",cancelable:true}))');
+        await until('document.querySelector(".anime-command[open]")');
+        await run('(()=>{const e=document.querySelector(".anime-command input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"quiet");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+        await until('document.querySelector(".anime-command [role=option]")?.textContent.includes("quiet")');
+        await run('document.querySelector(".anime-command input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
         await until('document.body.textContent.includes("Results for")');
         await until('[...document.querySelectorAll("button")].some(e=>e.getAttribute("aria-label")==="Details for A Quiet Journey")');
         assert.equal(await run('document.querySelectorAll("section[aria-label^=Continue]").length'),0);
@@ -286,7 +290,8 @@ try {
         await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Retry cover for After the Rain").click()');
         await until('[...document.querySelectorAll("img")].some(e=>e.alt==="Cover of After the Rain" && e.complete && e.naturalWidth>0)');
         if(process.env.VESTRA_LIBRARY_SCREENSHOT) require('node:fs').writeFileSync(process.env.VESTRA_LIBRARY_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
-        await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Details for A Quiet Journey").click()');
+        await run('(()=>{const cover=[...document.querySelectorAll("[data-manga-cover]")].find(e=>e.getAttribute("aria-label")==="Details for A Quiet Journey");const main=cover.closest("main");main.scrollTop=240;readerFixture.cover=cover;readerFixture.libraryTop=main.scrollTop;cover.click();})()');
+        assert.ok(await run('readerFixture.libraryTop>0'));
         await until('document.querySelector("[data-manga-details]")');
         const beforeDetails=await run('JSON.stringify(window.readerFixture.saves)');
         await until('document.querySelector("[data-manga-details]").textContent.includes("catalogue synopsis")');
@@ -311,7 +316,8 @@ try {
             shot.destroy();
           }
         }
-        await run('[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="Start reading").click()');
+        await run('[...document.querySelectorAll(".manga-info__chapter")].find(e=>e.getAttribute("aria-label")==="Open Chapter 2").click()');
+        await until('document.querySelector("[data-reader-title]")?.nextElementSibling.textContent==="Chapter 2"');
         await until('document.querySelector("[data-reader-title]")?.textContent==="A Quiet Journey"');
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.includes("Details")).click()');
         await until('document.querySelector("[data-manga-details]")');
@@ -319,6 +325,9 @@ try {
         await until('document.querySelector("[data-manga-library]") && !document.querySelector("[data-reader-title]")');
         await until('[...document.querySelectorAll("img")].some(e=>e.alt==="Cover of After the Rain" && e.complete && e.naturalWidth>0)');
         assert.equal(await run('[...document.querySelectorAll("button")].some(e=>e.getAttribute("aria-label")==="Retry cover for After the Rain" && e.parentElement.textContent.includes("Manga source"))'),false);
+        assert.equal(await run('document.activeElement===readerFixture.cover'),true);
+        assert.equal(await run('document.querySelector("main").scrollTop'),await run('readerFixture.libraryTop'));
+        console.log('PASS Ctrl+K search, explicit chapter selection and Back restore the same cover and scroll position');
         console.log('PASS search cover retry updates cached cards and survives returning from the reader');
         await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Clear manga search").click()');
         await until('document.querySelector("section[aria-label^=Continue]")');
@@ -382,7 +391,7 @@ try {
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.includes("Details")).click()');
         await until('document.querySelector("[data-manga-details]")');
         await run('[...document.querySelectorAll("[data-manga-details] button")].find(e=>e.textContent.trim()==="Library").click()');
-        await until('document.querySelector("input[placeholder^=Search]")');
+        await until('document.querySelector("form input[placeholder^=Search]")');
         assert.equal(await run('document.querySelector("select[aria-label$=source]")'),null);
         console.log('PASS unified catalogue checks all sources; choosing an edition preserves its chapters and reader');
         await run('window.readerFixture.navigate("/?source=second&catalogue=997")');
@@ -412,8 +421,8 @@ try {
         console.log('PASS chapter failures retry, empty lists refresh, and chapter search filters the available list');
 
         await run('readerFixture.navigate("/");readerFixture.failedSource="fixture";readerFixture.chapterEmpty=false');
-        await until('document.querySelector("input[placeholder^=Search]")');
-        const searchAll=async title=>{await run('(()=>{const e=document.querySelector("input[placeholder^=Search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,'+JSON.stringify(title)+');e.dispatchEvent(new Event("input",{bubbles:true}));})()');await run('document.querySelector("input[placeholder^=Search]").closest("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))');};
+        await until('document.querySelector("form input[placeholder^=Search]")');
+        const searchAll=async title=>{await run('(()=>{const e=document.querySelector("form input[placeholder^=Search]");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,'+JSON.stringify(title)+');e.dispatchEvent(new Event("input",{bubbles:true}));})()');await run('document.querySelector("form input[placeholder^=Search]").closest("form").dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}))');};
         await searchAll('partial failure');
         await until('document.querySelector("section[aria-label$=results]")?.textContent.includes("Some results could not be loaded") && Array.from(document.querySelectorAll("section[aria-label$=results] button")).filter(b=>b.getAttribute("aria-label")?.startsWith("Details for")).length===9');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Details for A Quiet Journey").click()');
@@ -424,7 +433,7 @@ try {
         await run('document.querySelector(".manga-info__chapter").click()');
         await until('readerFixture.saves.some(row=>row.provider==="second"&&row.book==="result-0")');
         await run('readerFixture.navigate("/");readerFixture.failedSource=null;readerFixture.slowSource="fixture"');
-        await until('document.querySelector("input[placeholder^=Search]")');
+        await until('document.querySelector("form input[placeholder^=Search]")');
         await searchAll('slow source');
         await until('typeof readerFixture.releaseSearch==="function" && Array.from(document.querySelectorAll("section[aria-label$=results] button")).filter(b=>b.getAttribute("aria-label")?.startsWith("Details for")).length===9');
         await run('readerFixture.oldSearch=readerFixture.releaseSearch;readerFixture.slowSource=null');

@@ -25,7 +25,7 @@ export function MediaCommand({
 }: {
   items?: MediaItem[];
   source?: string;
-  kind?: "anime" | "movie" | "tv" | "catalogue";
+  kind?: "anime" | "movie" | "tv" | "manga" | "catalogue";
   onSearch?: (query: string) => void;
   onOpenTitle?: (element: HTMLElement | null) => void;
 }) {

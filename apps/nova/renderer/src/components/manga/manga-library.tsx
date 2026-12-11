@@ -21,6 +21,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -35,11 +36,12 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { ReaderImages } from "@/lib/reader-images";
 import { CoverLookups } from "@/lib/cover-lookups";
 import { MangaDiscoveryShelf, DiscoveryCard } from "./manga-discovery";
+import { MediaCommand } from "../media/anime-command";
 import { MangaDetailsPage } from "./manga-details";
 import type {
   MangaBook,
@@ -135,7 +137,19 @@ function MangaShelf({
   const [query, setQuery] = useState("");
   const [revision, setRevision] = useState(0);
   const [choosingSource, setChoosingSource] = useState(false);
-  const toolbar = useRef<HTMLDivElement>(null);
+  const library = useRef<HTMLDivElement>(null);
+  const [visitedLibrary, setVisitedLibrary] = useState(false);
+  const coverReturn = useRef<{
+    anchor: HTMLElement;
+    top: number;
+    shelf: HTMLElement | null;
+    left: number;
+  } | null>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const parent = (
+    location.state as { mangaParent?: "library" | "details" } | null
+  )?.mangaParent;
   const [params, setParams] = useSearchParams();
   const [book, setBook] = useState<(MangaBook & { source: string }) | null>(
     null,
@@ -149,40 +163,74 @@ function MangaShelf({
   const bookId = params.get("book"),
     catalogueId = Number(params.get("catalogue") || 0);
   const reading = params.get("read") === "1";
+  const viewingBook = !!(bookId || catalogueId);
+  useLayoutEffect(() => {
+    if (viewingBook) return;
+    setVisitedLibrary(true);
+    const saved = coverReturn.current;
+    if (!saved) return;
+    const main = library.current?.closest("main");
+    if (main) main.scrollTop = saved.top;
+    else window.scrollTo(0, saved.top);
+    if (saved.shelf) saved.shelf.scrollLeft = saved.left;
+    if (saved.anchor.isConnected) saved.anchor.focus({ preventScroll: true });
+  }, [viewingBook]);
+  useLayoutEffect(() => {
+    if (!viewingBook || reading) return;
+    const main =
+      library.current?.closest("main") ?? document.querySelector("main");
+    if (main) main.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }, [viewingBook, bookId, catalogueId, reading]);
   const pane = params.get("view") === "bookmarks" ? "bookmarks" : "browse";
-  const change = (values: Record<string, string | null>, replace = false) => {
+  const change = (
+    values: Record<string, string | null>,
+    replace = false,
+    from?: "library" | "details",
+  ) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(values))
       if (value === null) next.delete(key);
       else next.set(key, value);
-    setParams(next, { replace });
+    setParams(next, {
+      replace,
+      state: from ? { mangaParent: from } : replace ? location.state : null,
+    });
   };
   const openBook = (value: MangaBook, origin = provider, resume = false) => {
     setChoosingSource(false);
     setBook({ ...value, source: origin });
-    change({
-      source: origin,
-      bookSource: origin,
-      book: value.id,
-      title: value.title.slice(0, 500),
-      catalogue: null,
-      read: resume ? "1" : null,
-      resume: resume ? "1" : null,
-      chapter: null,
-    });
+    change(
+      {
+        source: origin,
+        bookSource: origin,
+        book: value.id,
+        title: value.title.slice(0, 500),
+        catalogue: null,
+        read: resume ? "1" : null,
+        resume: resume ? "1" : null,
+        chapter: null,
+      },
+      false,
+      "library",
+    );
   };
   const openCatalogue = (value: MangaDiscoveryTitle) => {
     setChoosingSource(false);
-    change({
-      source: preferredMangaSource(value.id, sources) || null,
-      bookSource: null,
-      catalogue: String(value.id),
-      book: null,
-      title: null,
-      read: null,
-      resume: null,
-      chapter: null,
-    });
+    change(
+      {
+        source: preferredMangaSource(value.id, sources) || null,
+        bookSource: null,
+        catalogue: String(value.id),
+        book: null,
+        title: null,
+        read: null,
+        resume: null,
+        chapter: null,
+      },
+      false,
+      "library",
+    );
   };
   const { data: settings } = useSettings();
   const saved = useQuery({
@@ -398,7 +446,11 @@ function MangaShelf({
                   const source = sources[index]!.id;
                   if (catalogueId) rememberMangaSource(catalogueId, source);
                   setChoosingSource(false);
-                  change({ source, read: "1", resume: null, chapter: null });
+                  change(
+                    { source, read: "1", resume: null, chapter: null },
+                    false,
+                    "details",
+                  );
                 }}
               >
                 Read with {sources[index]!.name}
@@ -422,96 +474,113 @@ function MangaShelf({
         ))}
       </section>
     ) : undefined;
-  if (bookId || catalogueId) {
-    const back = () =>
-      change(
-        {
-          book: null,
-          bookSource: null,
-          catalogue: null,
-          title: null,
-          read: null,
-          chapter: null,
-          resume: null,
-        },
-        true,
-      );
-    if (reading && activeBook.data && !choosingSource)
-      return renderReader(
+  const backToLibrary = () => {
+    setChoosingSource(false);
+    if (parent === "library") {
+      void navigate(-1);
+      return;
+    }
+    change(
+      {
+        book: null,
+        bookSource: null,
+        catalogue: null,
+        title: null,
+        read: null,
+        chapter: null,
+        resume: null,
+      },
+      true,
+    );
+  };
+  const backToDetails = () => {
+    if (parent === "details") void navigate(-1);
+    else change({ read: null, chapter: null }, true);
+  };
+  let openedBook: ReactNode;
+  if (viewingBook) {
+    if (reading && activeBook.data && !choosingSource) {
+      openedBook = renderReader(
         provider,
         activeBook.data,
-        params.get("resume") === "1"
-          ? back
-          : () => change({ read: null, chapter: null }, true),
+        params.get("resume") === "1" ? backToLibrary : backToDetails,
         params.get("chapter") || undefined,
         params.get("resume") === "1" ? "Library" : "Details",
         () => {
+          if (parent === "details") void navigate(-1);
+          else change({ read: null, chapter: null, resume: null }, true);
           chooseSource();
-          change({ read: null, chapter: null, resume: null }, true);
         },
       );
-    const kind = bookId ? "source" : "catalogue",
-      origin = bookId ? originProvider : "anilist",
-      id = bookId || String(catalogueId);
-    return (
-      <>
-        <MangaDetailsPage
-          key={`${provider}:${id}`}
-          provider={provider}
-          sourceChoices={sourceChoices}
-          onChooseSource={sources.length > 1 ? chooseSource : undefined}
-          sourceName={sourceName}
-          images={images}
-          book={activeBook.data ?? undefined}
-          catalogueId={bookId ? undefined : catalogueId}
-          fallbackTitle={params.get("title") || undefined}
-          resolving={!!provider && activeBook.isPending}
-          resolutionError={
-            activeBook.error ? errorText(activeBook.error) : undefined
-          }
-          onRetryResolution={() => void activeBook.refetch()}
-          saved={isSaved(kind, origin, id)}
-          saving={saved.isPending || bookmark.isPending}
-          onBookmark={() =>
-            bookmark.mutate({
-              kind,
-              source: origin,
-              id,
-              value: !isSaved(kind, origin, id),
-            })
-          }
-          onBack={back}
-          onRead={(chapter) => {
-            setChoosingSource(false);
-            if (catalogueId) rememberMangaSource(catalogueId, provider);
-            change({ read: "1", chapter: chapter || null, resume: null });
-          }}
-          onSearch={(title) => {
-            setInput(title);
-            setQuery(title);
-            setRevision((n) => n + 1);
-            back();
-          }}
-        />
-        {bookmark.error && (
-          <p role="alert" className="manga-info">
-            Bookmark could not be saved: {errorText(bookmark.error)}
-          </p>
-        )}
-      </>
-    );
+    } else {
+      const kind = bookId ? "source" : "catalogue",
+        origin = bookId ? originProvider : "anilist",
+        id = bookId || String(catalogueId);
+      openedBook = (
+        <>
+          <MangaDetailsPage
+            key={`${provider}:${id}`}
+            provider={provider}
+            sourceChoices={sourceChoices}
+            onChooseSource={sources.length > 1 ? chooseSource : undefined}
+            sourceName={sourceName}
+            images={images}
+            book={activeBook.data ?? undefined}
+            catalogueId={bookId ? undefined : catalogueId}
+            fallbackTitle={params.get("title") || undefined}
+            resolving={!!provider && activeBook.isPending}
+            resolutionError={
+              activeBook.error ? errorText(activeBook.error) : undefined
+            }
+            onRetryResolution={() => void activeBook.refetch()}
+            saved={isSaved(kind, origin, id)}
+            saving={saved.isPending || bookmark.isPending}
+            onBookmark={() =>
+              bookmark.mutate({
+                kind,
+                source: origin,
+                id,
+                value: !isSaved(kind, origin, id),
+              })
+            }
+            onBack={backToLibrary}
+            onRead={(chapter) => {
+              setChoosingSource(false);
+              if (catalogueId) rememberMangaSource(catalogueId, provider);
+              change(
+                { read: "1", chapter: chapter || null, resume: null },
+                false,
+                "details",
+              );
+            }}
+            onSearch={(title) => {
+              search(title);
+              backToLibrary();
+            }}
+          />
+          {bookmark.error && (
+            <p role="alert" className="manga-info">
+              Bookmark could not be saved: {errorText(bookmark.error)}
+            </p>
+          )}
+        </>
+      );
+    }
   }
+  const search = (title: string) => {
+    setInput(title);
+    setQuery(title.trim());
+    setRevision((n) => n + 1);
+    if (pane === "bookmarks" && !viewingBook) change({ view: null });
+  };
   const clear = () => {
     setInput("");
     setQuery("");
     void recent.refetch();
   };
-  return (
+  const shelves = (
     <>
-      <div
-        ref={toolbar}
-        className="mb-8 flex flex-col overflow-hidden rounded-xl border border-base-content/10 bg-base-200/40 sm:flex-row sm:items-center"
-      >
+      <div className="mb-8 flex flex-col overflow-hidden rounded-xl border border-base-content/10 bg-base-200/40 sm:flex-row sm:items-center">
         <span className="px-4 py-2 text-sm text-base-content/55">
           {sources.length ? (
             "Search manga"
@@ -523,8 +592,7 @@ function MangaShelf({
           className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2"
           onSubmit={(event) => {
             event.preventDefault();
-            setQuery(input.trim());
-            setRevision((n) => n + 1);
+            search(input.trim());
           }}
         >
           <Search className="size-4 shrink-0 text-base-content/40" />
@@ -766,6 +834,37 @@ function MangaShelf({
       )}
     </>
   );
+  return (
+    <>
+      {openedBook}
+      {(visitedLibrary || !viewingBook) && (
+        <div
+          ref={library}
+          hidden={viewingBook}
+          onClickCapture={(event) => {
+            const cover = (event.target as Element).closest<HTMLElement>(
+              "[data-manga-cover]",
+            );
+            if (!cover) return;
+            const shelf = cover.closest<HTMLElement>(".overflow-x-auto");
+            coverReturn.current = {
+              anchor: cover,
+              top: cover.closest("main")?.scrollTop ?? window.scrollY,
+              shelf,
+              left: shelf?.scrollLeft ?? 0,
+            };
+          }}
+        >
+          {!viewingBook && (
+            <div className="mb-4 flex justify-end">
+              <MediaCommand kind="manga" onSearch={search} />
+            </div>
+          )}
+          {shelves}
+        </div>
+      )}
+    </>
+  );
 }
 
 function MangaCard({
@@ -799,6 +898,7 @@ function MangaCard({
     <div className="group relative min-w-0">
       <button
         className="group block w-full min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-base-100 disabled:opacity-60"
+        data-manga-cover
         aria-label={`${progress ? "Continue reading" : "Details for"} ${book.title}`}
         disabled={disabled}
         onClick={onOpen}
