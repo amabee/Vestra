@@ -129,7 +129,7 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
   return (
     <div
       ref={workspace}
-      className="anime-hub screen-workspace screen-cinema"
+      className="anime-hub nova-media-page screen-workspace screen-cinema"
       onClickCapture={(event) => {
         if (
           event.button !== 0 ||
@@ -145,9 +145,6 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
         if (link) remember(link);
       }}
     >
-      <header className="screen-page-heading">
-        <h1>{movie ? "Movies" : "TV Shows"}</h1>
-      </header>
       {featured.length > 0 && (
         <AnimeFeature
           kind={kind}
@@ -157,9 +154,12 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
           blurAdult={settings.data?.privacy.blurAdultContent !== false}
         />
       )}
-      <div className="screen-quick-search">
-        <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
-      </div>
+      <header className="screen-browse-toolbar">
+        <h1>{movie ? "Movies" : "TV Shows"}</h1>
+        <div className="screen-quick-search">
+          <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
+        </div>
+      </header>
       {sources.isPending ? (
         <p role="status">Loading sources…</p>
       ) : sources.error ? (
@@ -194,66 +194,68 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
                 ? "Browse movies"
                 : "Browse TV shows"}
           </h2>
-          <form
-            className="screen-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              patch({ q: input.trim(), page: "" });
-            }}
-          >
-            <label className="sr-only" htmlFor={`screen-search-${kind}`}>
-              Search {kind === "movie" ? "movies" : "TV series"}
-            </label>
-            <input
-              id={`screen-search-${kind}`}
-              value={input}
-              maxLength={500}
-              placeholder="Search movies and series..."
-              onChange={(event) => setInput(event.target.value)}
-            />
-            <button className="btn btn-primary" type="submit">
-              <Search size={16} aria-hidden="true" />
-              Search
-            </button>
-            <button
-              className="btn btn-ghost"
-              type="button"
-              onClick={feed.refresh}
-              disabled={feed.loading}
+          <div className="screen-browse-filters">
+            <form
+              className="screen-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                patch({ q: input.trim(), page: "" });
+              }}
             >
-              Refresh titles
-            </button>
-            {!!query && (
+              <label className="sr-only" htmlFor={`screen-search-${kind}`}>
+                Search {kind === "movie" ? "movies" : "TV series"}
+              </label>
+              <input
+                id={`screen-search-${kind}`}
+                value={input}
+                maxLength={500}
+                placeholder={movie ? "Search movies…" : "Search TV shows…"}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              <button className="btn btn-primary" type="submit">
+                <Search size={16} aria-hidden="true" />
+                Search
+              </button>
               <button
                 className="btn btn-ghost"
                 type="button"
-                onClick={() => patch({ q: "", page: "" })}
+                onClick={feed.refresh}
+                disabled={feed.loading}
               >
-                Clear
+                Refresh titles
               </button>
+              {!!query && (
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() => patch({ q: "", page: "" })}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+            {!query && !!categories.length && (
+              <label className="screen-category">
+                Collection
+                <select
+                  aria-label="Source collection"
+                  value={category}
+                  onChange={(event) =>
+                    patch({ category: event.target.value, page: "" })
+                  }
+                >
+                  {!categories.includes(category) && (
+                    <option value={category}>Unavailable collection</option>
+                  )}
+                  {categories.map((name) => (
+                    <option key={name} value={name}>
+                      {name[0]!.toUpperCase() + name.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-          </form>
-          {!query && !!categories.length && (
-            <label className="screen-category">
-              Collection
-              <select
-                aria-label="Source collection"
-                value={category}
-                onChange={(event) =>
-                  patch({ category: event.target.value, page: "" })
-                }
-              >
-                {!categories.includes(category) && (
-                  <option value={category}>Unavailable collection</option>
-                )}
-                {categories.map((name) => (
-                  <option key={name} value={name}>
-                    {name[0]!.toUpperCase() + name.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          </div>
           {!!feed.warnings.length && (
             <ScreenSourceNotice
               messages={feed.warnings}

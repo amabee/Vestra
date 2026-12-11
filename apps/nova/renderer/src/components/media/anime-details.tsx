@@ -354,7 +354,7 @@ export function AnimeDetails() {
   return (
     <article
       ref={detailsPage}
-      className="anime-details"
+      className="anime-details nova-media-page"
       data-adult-blurred={
         data?.isAdult && settings?.privacy.blurAdultContent ? "true" : undefined
       }

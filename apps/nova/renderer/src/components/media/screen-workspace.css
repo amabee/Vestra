@@ -112,34 +112,8 @@
 }
 
 .anime-hub.screen-cinema {
-  --screen-gutter: clamp(1rem, 3vw, 2.75rem);
   overflow-anchor: none;
   position: relative;
-  max-width: none;
-  padding-inline: var(--screen-gutter);
-}
-.screen-cinema {
-  padding-top: 1rem;
-}
-.screen-page-heading {
-  margin-bottom: 0.85rem;
-}
-.screen-page-heading h1 {
-  font: 600 1.05rem var(--font-sans);
-}
-.screen-feature.anime-feature {
-  min-height: clamp(23rem, 52vh, 30rem);
-  margin-inline: calc(-1 * var(--screen-gutter));
-  border-radius: 0;
-}
-.screen-feature .anime-feature-copy {
-  max-width: min(45rem, 80%);
-  padding-inline: var(--screen-gutter);
-}
-.screen-feature.anime-feature::after {
-  background:
-    linear-gradient(90deg, #151216e8, #15121680 35%, transparent 72%),
-    linear-gradient(0deg, #15121685, transparent 55%);
 }
 .screen-feature .anime-feature-art {
   object-fit: cover;
@@ -147,11 +121,6 @@
 }
 .screen-feature .anime-feature-art[data-crop="upper-center"] {
   object-position: center 22%;
-}
-.screen-quick-search {
-  display: flex;
-  justify-content: flex-end;
-  margin-block: 0.65rem 1rem;
 }
 .screen-browse-heading,
 .screen-shelf h2 {
@@ -252,9 +221,4 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
-}
-@media (max-width: 600px) {
-  .screen-feature .anime-feature-copy {
-    max-width: 100%;
-  }
 }

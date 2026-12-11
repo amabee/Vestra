@@ -6,6 +6,15 @@
   --nova-glass-ink: #fff;
   --nova-glass-tint: #251b4c;
   --nova-glass-ambient: #4e38b7;
+  --nova-hero-shade:
+    linear-gradient(90deg, #0c0c19f5, #0e0e1dc9 32%, #0c0c193d 70%, transparent),
+    linear-gradient(0deg, #101020, #10102000 35%);
+  --nova-hero-mobile-shade: linear-gradient(0deg, #101020, #111121cf 45%, #10102015 100%);
+  --nova-hero-surface: #131321;
+  --nova-media-gutter: clamp(1rem, 3vw, 2.75rem);
+  --nova-hero-height: clamp(21rem, 48vh, 35rem);
+  --nova-media-heading: 650 1.45rem/1.2 var(--font-sans);
+  --nova-feature-title-size: clamp(2.5rem, 5vw, 5rem);
   --nova-glass-surface: color-mix(in srgb, var(--color-base-100) 90%, var(--nova-glass-tint));
   --nova-glass-line: color-mix(in srgb, var(--color-base-content) 14%, transparent);
   --nova-glass-highlight: color-mix(in srgb, var(--nova-glass-accent) 17%, var(--nova-glass-surface));
@@ -108,27 +117,30 @@
 
 /* The hero and shelves keep the same content gutter. Artwork reaches the
    edges of the content pane and fades to solid behind the title. */
-.anime-hub.nova-home {
-  --home-gutter: clamp(1rem, 3vw, 2.75rem);
+.nova-media-page:is(.anime-hub, .anime-details) {
   max-width: none;
-  padding: 1.2rem var(--home-gutter) 4rem;
+  padding: 1.2rem var(--nova-media-gutter) 4rem;
 }
 
-.nova-home .anime-feature {
-  min-height: clamp(21rem, 48vh, 35rem);
-  margin: -1.2rem calc(-1 * var(--home-gutter)) 0.75rem;
+.nova-media-page.anime-details {
+  padding-top: 0;
+}
+
+.nova-media-page > :is(.anime-feature, .hub-feature, .hub-feature-skeleton) {
+  min-height: var(--nova-hero-height);
+  margin: -1.2rem calc(-1 * var(--nova-media-gutter)) 0.75rem;
+  border: 0;
   border-radius: 0;
-  background: #131321;
+  color: #f8f2eb;
+  background: var(--nova-hero-surface);
 }
 
 .nova-home .anime-feature:not(.screen-feature)::before {
   content: none;
 }
 
-.nova-home .anime-feature::after {
-  background:
-    linear-gradient(90deg, #0c0c19f5, #0e0e1dc9 32%, #0c0c193d 70%, transparent),
-    linear-gradient(0deg, #101020, #10102000 35%);
+.nova-media-page > :is(.anime-feature, .hub-feature)::after {
+  background: var(--nova-hero-shade);
 }
 
 .nova-home .anime-feature-art {
@@ -140,13 +152,13 @@
   object-position: center var(--banner-portrait-position, 22%);
 }
 
-.nova-home .anime-feature-copy {
+.nova-media-page .anime-feature-copy {
   max-width: 39rem;
-  padding: 3.5rem var(--home-gutter) 4.5rem;
+  padding: 3.5rem var(--nova-media-gutter) 4.5rem;
 }
 
-.nova-home .anime-feature-copy h2 {
-  font-size: clamp(2.5rem, 5vw, 5rem);
+.nova-media-page :is(.anime-feature-copy h2, .hub-feature-copy h2) {
+  font-size: var(--nova-feature-title-size);
 }
 
 .nova-home .anime-feature-actions {
@@ -177,35 +189,37 @@
   background: #222137;
 }
 
-.nova-home .anime-feature-controls {
-  right: var(--home-gutter);
+.nova-media-page .anime-feature-controls {
+  right: var(--nova-media-gutter);
   bottom: 1.1rem;
 }
 
-.nova-home .anime-feature-dots button[aria-current] {
+.nova-media-page .anime-feature-dots button[aria-current] {
   color: #c7baff;
 }
 
-.nova-home .hub-heading h1 {
+.nova-media-page :is(.hub-heading h1, .screen-browse-toolbar h1) {
   margin-bottom: 0.35rem;
-  font: 650 1.45rem/1.2 var(--font-sans);
+  font: var(--nova-media-heading);
 }
 
-.nova-home .hub-nav {
+.nova-media-page .hub-nav {
   margin-block: 0.85rem 1rem;
 }
 
-.nova-home .hub-shelf {
+.nova-media-page .hub-shelf {
   margin-block: 1.65rem;
 }
 
-.nova-home :is(.hub-section-heading h2, .hub-shelf > h2) {
+.nova-media-page :is(.hub-section-heading h2, .hub-shelf > h2),
+.screen-cinema :is(.screen-browse-heading, .screen-shelf h2),
+.anime-details :is(.anime-section-head h2, .screen-episode-section > div > h2) {
   border-inline-start: 3px solid var(--nova-glass-accent);
   padding-inline-start: 0.65rem;
   font: 650 1.2rem/1.25 var(--font-sans);
 }
 
-.nova-home .hub-section-heading {
+.nova-media-page .hub-section-heading {
   margin-bottom: 0.7rem;
 }
 
@@ -217,11 +231,11 @@
   border-radius: 0.85rem;
 }
 
-.nova-home .hub-card-cover {
+:is(.nova-home, .hub-discover) .hub-card-cover {
   transition: border-color 160ms ease;
 }
 
-.nova-home .hub-card-cover:hover {
+:is(.nova-home, .hub-discover) .hub-card-cover:hover {
   border-color: var(--nova-glass-accent);
 }
 
@@ -246,7 +260,7 @@
   background: var(--nova-glass-action);
 }
 
-.nova-home .hub-nav a[aria-current] {
+:is(.nova-home, .hub-discover) .hub-nav a[aria-current] {
   border-color: var(--nova-glass-accent);
 }
 
@@ -270,11 +284,231 @@
 }
 
 @media (max-width: 700px) {
-  .nova-home .anime-feature::after {
-    background: linear-gradient(0deg, #101020, #111121cf 45%, #10102015 100%);
+  .nova-media-page > :is(.anime-feature, .hub-feature)::after {
+    background: var(--nova-hero-mobile-shade);
   }
 
-  .nova-home .anime-feature-copy {
+  .nova-media-page .anime-feature-copy {
     padding-top: 4.5rem;
   }
+}
+
+
+/* Browse controls share one surface and leave the poster grid lightweight. */
+:is(.hub-explore-toolbar, .screen-browse-filters) {
+  padding: 0.95rem;
+  border: 1px solid var(--nova-glass-line);
+  border-radius: 0.85rem;
+  background: var(--nova-glass-surface);
+  box-shadow: inset 0 1px 0 #ffffff0c;
+}
+
+:is(.hub-discover, .screen-cinema) :is(input, select) {
+  border-color: var(--nova-glass-line);
+}
+
+.nova-media-page.hub-discover > .hub-feature {
+  align-items: flex-end;
+  padding: 3.5rem var(--nova-media-gutter) 4.5rem;
+}
+
+.hub-discover .hub-feature-copy {
+  max-width: 37rem;
+}
+
+.hub-discover .hub-feature-copy :is(.hub-feature-genres, .hub-feature-overview) {
+  color: #f8f2ebdc;
+}
+
+.hub-discover .hub-feature-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center var(--banner-portrait-position, 22%);
+  opacity: var(--banner-opacity, 0.65);
+}
+
+.hub-discover .hub-feature-backdrop img[data-backdrop] {
+  object-position: center var(--banner-position, center);
+}
+
+.hub-discover .hub-feature-backdrop .hub-poster-fallback {
+  display: none;
+}
+
+.hub-discover .hub-feature-controls {
+  right: var(--nova-media-gutter);
+  bottom: 1.1rem;
+  gap: 0.4rem;
+  padding: 0.15rem;
+  border: 1px solid #ffffff38;
+  border-radius: 1.3rem;
+  background: #211c22;
+}
+
+.hub-discover .hub-feature-controls button {
+  border: 0;
+  background: transparent;
+}
+
+.hub-discover .hub-feature-actions > :is(a, button) {
+  color: #fff;
+  background: #222137;
+  border-color: #ffffff24;
+}
+
+.hub-discover :is(.hub-explore-search, .hub-explore-filters button) {
+  background: var(--nova-glass-surface);
+  border-color: var(--nova-glass-line);
+}
+
+:is(.hub-discover .hub-feature-actions .hub-primary, .screen-cinema .screen-search .btn-primary, .anime-details .anime-actions .anime-primary) {
+  color: var(--nova-glass-ink);
+  background: var(--nova-glass-action);
+  border-color: var(--nova-glass-action);
+}
+
+.screen-cinema .screen-feature .anime-feature-link {
+  color: var(--nova-glass-ink);
+  background: var(--nova-glass-action);
+}
+
+.screen-browse-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-block: 1rem;
+}
+
+.screen-browse-toolbar h1 {
+  margin: 0;
+}
+
+.screen-quick-search {
+  margin-inline-start: auto;
+}
+
+.screen-browse-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.screen-browse-filters :is(.screen-search, .screen-category) {
+  margin-bottom: 0;
+}
+
+.screen-browse-filters .screen-search {
+  flex: 1 1 24rem;
+}
+
+.screen-browse-filters .screen-search input {
+  min-width: min(100%, 12rem);
+}
+
+.screen-cinema .screen-poster {
+  outline: 1px solid var(--nova-glass-line);
+}
+
+.screen-cinema :is(.screen-card, .screen-shelf-card):hover .screen-poster {
+  outline-color: var(--nova-glass-accent);
+}
+
+.screen-cinema .screen-source-notice {
+  background: color-mix(in srgb, var(--color-warning) 5%, var(--nova-glass-surface));
+}
+
+/* Title and episode surfaces share the backdrop without repeating its blur. */
+.anime-details :is(.anime-hero, .anime-information, .anime-poster, .anime-tabs) {
+  border-color: var(--nova-glass-line);
+}
+
+.nova-media-page.anime-details > .anime-hero {
+  min-height: var(--nova-hero-height);
+  margin-inline: calc(-1 * var(--nova-media-gutter));
+  border: 0;
+  border-radius: 0;
+  background: var(--nova-glass-surface);
+}
+
+:root[data-media-banner-size="small"] .nova-media-page.anime-details > .anime-hero {
+  min-height: 0;
+}
+
+.nova-media-page .anime-hero-body {
+  align-items: center;
+  min-height: inherit;
+  padding-inline: var(--nova-media-gutter);
+}
+
+.nova-media-page .anime-introduction {
+  max-width: 44rem;
+}
+
+.nova-media-page .anime-backdrop::after {
+  background:
+    linear-gradient(90deg, var(--nova-glass-surface), color-mix(in srgb, var(--nova-glass-surface) 86%, transparent) 44%, transparent),
+    linear-gradient(0deg, var(--nova-glass-surface), transparent 60%);
+}
+
+.nova-media-page .anime-information {
+  border-radius: 0.65rem;
+  border-top: 1px solid var(--nova-glass-line);
+}
+
+.anime-details .anime-actions {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.anime-details .anime-actions .anime-primary {
+  flex: 0 1 auto;
+}
+
+.anime-details .anime-actions button:not(.anime-primary) {
+  background: var(--nova-glass-surface);
+}
+
+.anime-details :is(.anime-information, .anime-tabs, .anime-episode-list li, .screen-episode-row) {
+  background: var(--nova-glass-surface);
+}
+
+.anime-details .screen-episode-row[data-watched="true"] {
+  background: color-mix(in srgb, var(--nova-glass-surface) 60%, var(--color-base-100));
+}
+
+.anime-details .screen-episode-row:hover {
+  background: var(--nova-glass-highlight);
+  border-color: var(--nova-glass-line);
+}
+
+.anime-details :is(.anime-tab.is-active, .screen-provider-options [aria-pressed="true"]) {
+  color: var(--color-base-content);
+  background: var(--nova-glass-highlight);
+  border-color: var(--nova-glass-accent);
+}
+
+.anime-details .anime-episode-list li.anime-episode-current {
+  background: var(--nova-glass-highlight);
+  border-color: var(--nova-glass-line);
+  box-shadow: inset 3px 0 var(--nova-glass-accent);
+}
+
+:is(.hub-discover, .screen-cinema, .anime-details) :is(button, a, input, select):focus-visible {
+  outline-color: var(--nova-glass-accent);
+}
+
+@media (max-width: 700px) {
+  .nova-media-page .anime-backdrop::after {
+    background: linear-gradient(0deg, var(--nova-glass-surface) 22%, color-mix(in srgb, var(--nova-glass-surface) 74%, transparent) 72%, transparent);
+  }
+}
+
+:root[data-glass="on"] :is(.hub-explore-toolbar, .screen-browse-filters, .anime-details .anime-tabs) {
+  background: color-mix(in srgb, var(--nova-glass-surface) 92%, transparent);
+  backdrop-filter: blur(8px);
 }

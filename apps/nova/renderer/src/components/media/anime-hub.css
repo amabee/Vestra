@@ -526,19 +526,6 @@
   object-fit: cover;
   z-index: -2;
 }
-.hub-feature-poster {
-  flex: 0 0 160px;
-  width: 160px;
-  aspect-ratio: 2/3;
-  overflow: hidden;
-  border-radius: 0.5rem;
-  background: var(--color-base-300);
-}
-.hub-feature-poster img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 .hub-feature-copy {
   max-width: 44rem;
   min-width: 0;
@@ -682,10 +669,6 @@
     min-height: 0;
     flex-wrap: wrap;
   }
-  .hub-feature-poster {
-    flex-basis: 100px;
-    width: 100px;
-  }
   .hub-feature-copy {
     flex: 1 1 160px;
   }
@@ -700,37 +683,5 @@
   }
   .hub-feature-actions {
     gap: 0.5rem;
-  }
-}
-
-/* Keep the first discovery shelf close to the featured title. */
-.hub-discover .hub-feature {
-  min-height: 300px;
-  padding: 1.5rem 2rem 3rem;
-}
-.hub-discover .hub-feature-poster {
-  flex-basis: 140px;
-  width: 140px;
-}
-.hub-discover .hub-feature-copy h2 {
-  font-size: 2.7rem;
-}
-.hub-discover .hub-heading h1 {
-  font-size: 2.8rem;
-}
-.hub-discover .hub-nav {
-  margin-block: 1.25rem;
-}
-@media (max-width: 700px) {
-  .hub-discover .hub-feature {
-    min-height: 0;
-    padding: 1.25rem 1.25rem 3.5rem;
-  }
-  .hub-discover .hub-feature-poster {
-    flex-basis: 100px;
-    width: 100px;
-  }
-  .hub-discover .hub-feature-copy h2 {
-    font-size: 2.3rem;
   }
 }

@@ -420,7 +420,7 @@ function MediaDetailsRoute() {
   const backdrop = data?.images.backdrop ?? null;
 
   return (
-    <div ref={page} className="anime-details screen-details">
+    <div ref={page} className="anime-details nova-media-page screen-details">
       <MediaPageBackground image={backdrop ?? data?.images.poster} />
       <nav className="anime-navigation" aria-label="Title navigation">
         <button
@@ -970,9 +970,8 @@ function EpisodeCard({
 
   return (
     <article
-      className={`group flex flex-wrap items-center gap-4 rounded-box border px-4 py-3 transition-colors sm:flex-nowrap ${
-        watched ? "rule bg-base-200/20" : "rule bg-base-200/40"
-      } hover:border-primary/40 hover:bg-base-200/70`}
+      className="screen-episode-row group flex flex-wrap items-center gap-4 rounded-box border rule px-4 py-3 transition-colors sm:flex-nowrap"
+      data-watched={watched || undefined}
     >
       {/* The still replaces the index once one exists, so the row keeps its
           shape whether or not the file has been read yet. */}

@@ -44,6 +44,7 @@ export function AnimePoster({
           : undefined
       }
       src={image}
+      data-backdrop={(landscape && image === item.images.backdrop) || undefined}
       alt=""
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager ? "high" : "auto"}

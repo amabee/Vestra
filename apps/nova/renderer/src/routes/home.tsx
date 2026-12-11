@@ -204,7 +204,7 @@ export function HomeRoute() {
         />
       ));
   return (
-    <div className="anime-hub nova-home">
+    <div className="anime-hub nova-media-page nova-home">
       {settings?.appearance.homeBanner === "dynamic" && (
         <AnimeFeature
           items={featured}
