@@ -126,7 +126,7 @@ const ScreenTitleCard = memo(function ScreenTitleCard({
     <Link
       className="screen-card"
       title={item.title}
-      data-movie-return={`browse:${mediaKey(item)}`}
+      data-screen-return={`browse:${mediaKey(item)}`}
       to={screenDetailsHref(item)}
     >
       <div className="screen-poster">

@@ -77,12 +77,14 @@ interface EpisodeView {
  * would be gone on both.
  */
 export function DetailRoute() {
-  const { kind } = useParams();
+  const { source, kind, id } = useParams();
   const [params] = useSearchParams();
   return kind === "anime" && params.get("files") !== "1" ? (
     <AnimeDetails />
   ) : (
-    <MediaDetailsRoute />
+    <MediaDetailsRoute
+      key={kind === "tv" ? JSON.stringify([source, id]) : undefined}
+    />
   );
 }
 
@@ -92,7 +94,7 @@ function MediaDetailsRoute() {
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
-    if (kind === "movie" && main) main.scrollTop = 0;
+    if ((kind === "movie" || kind === "tv") && main) main.scrollTop = 0;
   }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
   const selectedSource = params.get("source") ?? undefined;
@@ -159,13 +161,34 @@ function MediaDetailsRoute() {
   const watchlist = useWatchlist();
   const [episodeSearch, setEpisodeSearch] = useState("");
   const [filter, setFilter] = useState<EpisodeFilter>("all");
-  const [selectedSeason, setSelectedSeason] = useState("all");
+  const baseKey = ref ? mediaKey(ref) : "";
+  const seasonKey =
+    kind === "tv" && baseKey ? `vestra:season:${baseKey}` : null;
+  const [selectedSeason, setSelectedSeason] = useState(() => {
+    if (seasonKey) {
+      try {
+        return localStorage.getItem(seasonKey) ?? "all";
+      } catch {
+        // Browsing and playback also work in sessions with storage disabled.
+      }
+    }
+    return "all";
+  });
+  function selectSeason(value: string) {
+    setSelectedSeason(value);
+    if (!seasonKey) return;
+    try {
+      if (value === "all") localStorage.removeItem(seasonKey);
+      else localStorage.setItem(seasonKey, value);
+    } catch {
+      // The selection remains active for the current view.
+    }
+  }
 
   // Runtimes and stills are read in the background, so this page has to be
   // told when they land rather than only reading them once on mount.
   useLibraryUpdates();
 
-  const baseKey = ref ? mediaKey(ref) : "";
   const savedToList = watchlist.data?.some(
     (row) => mediaKey(row.ref) === baseKey,
   );
@@ -251,14 +274,30 @@ function MediaDetailsRoute() {
     (entry) => entry.kind === "external",
   );
 
+  const seasons = [
+    ...new Set(episodes.map((entry) => entry.source.season ?? 1)),
+  ].sort((a, b) => a - b);
+  const seasonFilter = seasons.some((value) => String(value) === selectedSeason)
+    ? selectedSeason
+    : "all";
+  const seasonEpisodes = useMemo(
+    () =>
+      seasonFilter === "all"
+        ? episodes
+        : episodes.filter(
+            (entry) => String(entry.source.season ?? 1) === seasonFilter,
+          ),
+    [episodes, seasonFilter],
+  );
+
   /**
    * Where "Continue" goes.
    *
-   * Whatever was left part-watched most recently, falling back to the first
-   * episode not yet finished — which for an untouched series is episode one.
+   * Prefer the most recently started unfinished episode in the chosen season.
+   * With all seasons selected, consider the entire queue.
    */
   const resume = useMemo(() => {
-    const started = episodes
+    const started = seasonEpisodes
       .filter(
         (entry) =>
           entry.watch &&
@@ -268,9 +307,11 @@ function MediaDetailsRoute() {
       .sort((a, b) => (b.watch?.updatedAt ?? 0) - (a.watch?.updatedAt ?? 0));
 
     return (
-      started[0] ?? episodes.find((entry) => !entry.watch?.completed) ?? null
+      started[0] ??
+      seasonEpisodes.find((entry) => !entry.watch?.completed) ??
+      null
     );
-  }, [episodes]);
+  }, [seasonEpisodes]);
 
   const playEpisode = (
     entry: EpisodeView,
@@ -320,22 +361,11 @@ function MediaDetailsRoute() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.progress }),
   });
 
-  const seasons = [
-    ...new Set(episodes.map((entry) => entry.source.season ?? 1)),
-  ].sort((a, b) => a - b);
-  const seasonFilter = seasons.some((value) => String(value) === selectedSeason)
-    ? selectedSeason
-    : "all";
-  const visible = episodes
+  const visible = seasonEpisodes
     .filter((entry) =>
       `${entry.title} ${entry.source.episode ?? ""}`
         .toLowerCase()
         .includes(episodeSearch.trim().toLowerCase()),
-    )
-    .filter(
-      (entry) =>
-        seasonFilter === "all" ||
-        String(entry.source.season ?? 1) === seasonFilter,
     )
     .filter((entry) =>
       filter === "unwatched"
@@ -390,7 +420,7 @@ function MediaDetailsRoute() {
   const backdrop = data?.images.backdrop ?? null;
 
   return (
-    <div ref={page} className="anime-details screen-details">
+    <div ref={page} className="anime-details nova-media-page screen-details">
       <MediaPageBackground image={backdrop ?? data?.images.poster} />
       <nav className="anime-navigation" aria-label="Title navigation">
         <button
@@ -406,7 +436,7 @@ function MediaDetailsRoute() {
         >
           Browse {kind === "movie" ? "movies" : "series"}
         </Link>
-        {kind === "movie" && <MediaCommand kind="movie" />}
+        {(kind === "movie" || kind === "tv") && <MediaCommand kind={kind} />}
       </nav>
       <header className="anime-hero" data-has-backdrop={!!backdrop}>
         <MediaBanner
@@ -773,9 +803,7 @@ function MediaDetailsRoute() {
                         aria-label="Episode season"
                         className="select select-sm"
                         value={seasonFilter}
-                        onChange={(event) =>
-                          setSelectedSeason(event.target.value)
-                        }
+                        onChange={(event) => selectSeason(event.target.value)}
                       >
                         <option value="all">All seasons</option>
                         {seasons.map((season) => (
@@ -942,9 +970,8 @@ function EpisodeCard({
 
   return (
     <article
-      className={`group flex flex-wrap items-center gap-4 rounded-box border px-4 py-3 transition-colors sm:flex-nowrap ${
-        watched ? "rule bg-base-200/20" : "rule bg-base-200/40"
-      } hover:border-primary/40 hover:bg-base-200/70`}
+      className="screen-episode-row group flex flex-wrap items-center gap-4 rounded-box border rule px-4 py-3 transition-colors sm:flex-nowrap"
+      data-watched={watched || undefined}
     >
       {/* The still replaces the index once one exists, so the row keeps its
           shape whether or not the file has been read yet. */}

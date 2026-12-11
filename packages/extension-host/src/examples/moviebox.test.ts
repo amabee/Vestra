@@ -14,6 +14,7 @@ const title = (over = {}) => ({
   title: "Sample S2",
   season: 2,
   releaseDate: "2025-01-01",
+  description: " A traveller returns home. ",
   cover: { url: "https://pbcdnw.aoneroom.com/poster.jpg" },
   hasResource: true,
   ...over,
@@ -194,6 +195,7 @@ describe("native MovieBox extension in the real isolate and network broker", () 
       const rows = await f.source.search("sample", { kind: "tv" });
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({
+        overview: "A traveller returns home.",
         id: "tv|1234567890123456789|sample-show",
         title: "Sample",
         kind: "tv",

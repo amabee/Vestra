@@ -91,7 +91,7 @@ const router = createHashRouter([
         element: (
           <BrowseRoute
             kind="tv"
-            title="Series"
+            title="TV Shows"
             lead="Television and long-form, across every configured source."
           />
         ),

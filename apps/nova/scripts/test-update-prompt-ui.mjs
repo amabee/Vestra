@@ -24,6 +24,7 @@ async function runner(config) {
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
+      offscreen: true,
     },
   });
   try {
@@ -44,10 +45,6 @@ async function runner(config) {
       throw Error("Update prompt did not reach " + source);
     };
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-    const click = (label) =>
-      run(
-        `document.querySelector('dialog[open] button[aria-label=${JSON.stringify(label)}]').click()`,
-      );
     const capture = async (name, width, height) => {
       if (!config.screenshots) return;
       win.setContentSize(width, height);
@@ -106,7 +103,7 @@ async function runner(config) {
       "document.getElementById('other').close();document.querySelector('[aria-haspopup=dialog]').focus();document.dispatchEvent(new Event('visibilitychange'))",
     );
     await wait(
-      "document.querySelector('.nova-update-dialog[open]')&&document.querySelector('.nova-update-mascot img').complete",
+      "document.querySelector('.nova-update-dialog[open]')&&document.querySelector('.nova-update-brand img').naturalWidth",
     );
     assert.equal(await run("fixture.downloads+fixture.installs"), 0);
     assert.equal(
@@ -127,17 +124,9 @@ async function runner(config) {
       ),
       "Complete manga ports",
     );
-    await run(
-      "window.oldConfetti=document.querySelector('.nova-update-confetti')",
-    );
-    await click("Celebrate this update with confetti");
-    await pause(80);
-    assert.equal(
-      await run(
-        "!oldConfetti.isConnected && document.querySelectorAll('.nova-update-confetti i').length===32",
-      ),
-      true,
-    );
+    assert.equal(await run("document.querySelector('dialog[open] h2').textContent"), "Update available");
+    assert.equal(await run("Boolean(document.querySelector('.nova-update-trim'))"), false);
+    await wait("document.querySelector('.nova-update-card').style.transform === ''");
     await capture("available-desktop", 1040, 850);
     await capture("available-compact", 420, 760);
     await run("document.documentElement.dataset.colorMode='light'");
@@ -162,8 +151,9 @@ async function runner(config) {
       0,
       "Same-version checks must not nag",
     );
-    await run("document.querySelector('[aria-haspopup=dialog]').click()");
-    await wait("document.querySelector('.nova-update-dialog[open]')");
+    await run("fixture.month=11;document.querySelector('[aria-haspopup=dialog]').click()");
+    await wait("document.querySelector('.nova-update-dialog[open] .nova-update-trim')?.naturalWidth");
+    await capture("available-christmas", 1040, 850);
     await run(
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Download update').click()",
     );
@@ -183,21 +173,19 @@ async function runner(config) {
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Keep browsing').click()",
     );
     await wait("!document.querySelector('.nova-update-dialog[open]')");
-    await run("fixture.push({phase:'downloaded',message:null,progress:null})");
-    await wait(
-      "document.querySelector('.nova-update-dialog[open]')&&document.body.textContent.includes('Let’s roll.')",
-    );
-    await capture("ready-desktop", 1040, 850);
     win.webContents.debugger.attach("1.3");
     await win.webContents.debugger.sendCommand("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "reduce" }],
     });
+    await run("fixture.push({phase:'downloaded',message:null,progress:null})");
+    await wait(
+      "document.querySelector('.nova-update-dialog[open] h2')?.textContent==='Update ready to install'",
+    );
     assert.equal(
-      await run(
-        "getComputedStyle(document.querySelector('.nova-update-confetti')).display",
-      ),
+      await run("getComputedStyle(document.querySelector('.nova-update-card')).transform"),
       "none",
     );
+    await capture("ready-desktop", 1040, 850);
     win.webContents.debugger.detach();
     assert.equal(await run("fixture.installs"), 0);
     await run(
@@ -207,7 +195,7 @@ async function runner(config) {
     await run("fixtureRoot.unmount()");
     await wait("fixture.listeners.size===0");
     console.log(
-      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, replayable confetti, Later/deduplication, progress/retry, explicit restart, reduced motion and cleanup",
+      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, December trim, Later/deduplication, progress/retry, explicit restart, reduced motion and cleanup",
     );
     win.destroy();
     app.exit(0);
@@ -228,7 +216,7 @@ try {
     bundle: true,
     format: "iife",
     tsconfig: join(nova, "renderer/tsconfig.json"),
-    loader: { ".png": "dataurl" },
+    loader: { ".webp": "dataurl", ".svg": "dataurl" },
     outfile: join(scratch, "ui.js"),
     plugins: [
       {
@@ -258,7 +246,7 @@ try {
   await writeFile(
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra"><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}</head><body style="padding:2rem"><div id="root"></div><dialog id="other">Other task</dialog><script>
-    window.fixture={visible:true,state:{phase:'idle',currentVersion:'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0};Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
+    window.fixture={month:0,visible:true,state:{phase:'idle',currentVersion:'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0};Date.prototype.getMonth=()=>fixture.month;Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
     fixture.push=s=>{fixture.state={...fixture.state,...s};for(const listener of fixture.listeners)listener(structuredClone(fixture.state));};
     window.fixtureBridge={updates:{state:async()=>fixture.state,onChanged:listener=>{fixture.listeners.add(listener);return()=>fixture.listeners.delete(listener);},download:async()=>{fixture.downloads++;fixture.push({phase:'downloading',progress:{percent:42,total:104857600,transferred:44040192,bytesPerSecond:2097152}});return fixture.state;},install:async()=>{fixture.installs++;fixture.push({phase:'installing'});return fixture.state;}}};
   </script><script src="ui.js"></script></body></html>`,

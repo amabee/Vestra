@@ -17,7 +17,8 @@ try {
         import {BrowseRoute} from './renderer/src/routes/browse';
         import {DetailRoute} from './renderer/src/routes/detail'; import {ExtensionsRoute} from './renderer/src/routes/extensions';
         import {usePlayer} from './renderer/src/lib/player-store';
-        function Probe(){window.fixture.cache=useQueryClient();window.fixture.navigate=useNavigate();window.fixture.location=useLocation();window.fixture.player=usePlayer();return null;}
+        import "./renderer/src/styles/nova-glass.css";
+    function Probe(){window.fixture.cache=useQueryClient();window.fixture.navigate=useNavigate();window.fixture.location=useLocation();window.fixture.player=usePlayer();return null;}
         createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
@@ -47,7 +48,7 @@ try {
   );
   await writeFile(
     join(scratch, "index.html"),
-    `<!doctype html><html lang="en" data-theme="vestra"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", css)).href}"><link rel="stylesheet" href="${pathToFileURL(join(scratch, "fixture.css")).href}"></head><body><div id="root"></div><script>
+    `<!doctype html><html lang="en" data-theme="vestra" data-color-mode="dark" data-glass="on"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", css)).href}"><link rel="stylesheet" href="${pathToFileURL(join(scratch, "fixture.css")).href}"></head><body><div id="root"></div><script>
     window.fixture={calls:[],fail:false, noMatch:false, saved:{}, marks:{},later:[],lists:[],nextList:1};
     const item={source:'anilist',kind:'anime',sourceId:'123',title:'Catalogue Anime',originalTitle:'Original Anime',images:{poster:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"},rating:{score:null},isSeries:true,genres:[],seasons:[],studios:[],cast:[],countries:[],languages:[],related:[],status:'released'};
     fixture.item=item;

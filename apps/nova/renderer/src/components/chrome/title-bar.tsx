@@ -17,15 +17,13 @@ import { bridge } from "@/lib/bridge";
  */
 export function TitleBar({ children }: { children?: React.ReactNode }) {
   return (
-    <header className="drag-region flex h-11 shrink-0 items-center gap-4 border-b rule px-4">
+    <header className="nova-titlebar drag-region flex h-11 shrink-0 items-center gap-4 border-b rule px-4">
       <TrafficLights />
 
-      <span className="font-serif text-[15px] leading-none tracking-tight">Vestra</span>
+      <span className="nova-titlebar-brand">Vestra</span>
 
-      <div className="no-drag min-w-0 flex-1">{children}</div>
+      <div className="nova-titlebar-search no-drag min-w-0">{children}</div>
 
-      {/* Balances the lights so the search field sits optically centred. */}
-      <div aria-hidden className="w-[4.5rem] shrink-0" />
     </header>
   );
 }

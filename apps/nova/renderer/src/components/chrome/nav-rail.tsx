@@ -38,7 +38,7 @@ const SECTIONS = [
       { to: "/anime", label: "Anime", icon: Sparkles },
       { to: "/manga", label: "Manga", icon: BookOpen },
       { to: "/films", label: "Films", icon: Clapperboard },
-      { to: "/series", label: "Series", icon: Tv },
+      { to: "/series", label: "TV Shows", icon: Tv },
     ],
   },
   {

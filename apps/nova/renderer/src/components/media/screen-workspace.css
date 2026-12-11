@@ -111,62 +111,28 @@
   width: 100%;
 }
 
-.anime-hub.movies-workspace {
-  --movie-gutter: clamp(1rem, 3vw, 2.75rem);
+.anime-hub.screen-cinema {
   overflow-anchor: none;
   position: relative;
-  max-width: none;
-  padding-inline: var(--movie-gutter);
 }
-.movies-workspace.movies-has-feature {
-  padding-top: 0;
+.screen-feature .anime-feature-art {
+  object-fit: cover;
+  object-position: center;
 }
-.movies-feature.anime-feature {
-  margin-inline: calc(-1 * var(--movie-gutter));
-  border-radius: 0;
-  min-height: clamp(23rem, 53vh, 31rem);
+.screen-feature .anime-feature-art[data-crop="upper-center"] {
+  object-position: center 22%;
 }
-.movies-feature .anime-feature-copy {
-  padding-left: var(--movie-gutter);
-  padding-top: 4.5rem;
-}
-.movies-workspace .hub-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-.movies-has-feature .hub-heading {
-  position: absolute;
-  z-index: 1;
-  top: 0.9rem;
-  left: var(--movie-gutter);
-  right: var(--movie-gutter);
-  color: #fff4e9;
-  pointer-events: none;
-}
-.movies-has-feature .hub-heading h1 {
-  font: 600 0.95rem var(--font-sans);
-  text-shadow: 0 1px 3px #000;
-}
-.movies-has-feature .hub-heading .anime-quick-search {
-  pointer-events: auto;
-}
-:root[data-glass="on"] .movies-has-feature .anime-quick-search {
-  background: color-mix(in srgb, var(--color-base-200) 82%, transparent);
-  backdrop-filter: blur(7px);
-}
-.movies-browse-heading,
-.movie-shelf h2 {
+.screen-browse-heading,
+.screen-shelf h2 {
   font: 600 1.25rem var(--font-sans);
   margin: 0 0 0.8rem;
 }
-.movie-shelf {
+.screen-shelf {
   border-top: 1px solid var(--color-base-300);
   margin-top: 1.8rem;
   padding-top: 1.3rem;
 }
-.movie-shelf-posters {
+.screen-shelf-posters {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: clamp(8.5rem, 18%, 13rem);
@@ -174,30 +140,30 @@
   overflow-x: auto;
   padding: 0.25rem 0.25rem 0.7rem;
 }
-.movie-shelf-card {
+.screen-shelf-card {
   min-width: 0;
 }
-.movie-shelf-card span:not(.screen-poster-image) {
+.screen-shelf-card span:not(.screen-poster-image) {
   overflow-wrap: anywhere;
 }
-.movie-shelf-card > span {
+.screen-shelf-card > span {
   display: block;
   margin-top: 0.45rem;
 }
-.movie-shelf-card .screen-poster {
+.screen-shelf-card .screen-poster {
   position: relative;
 }
-.movie-shelf-card progress {
+.screen-shelf-card progress {
   position: absolute;
   inset: auto 0 0;
   width: 100%;
   height: 0.25rem;
   appearance: none;
 }
-.movie-shelf-card progress::-webkit-progress-bar {
+.screen-shelf-card progress::-webkit-progress-bar {
   background: #1b181acc;
 }
-.movie-shelf-card progress::-webkit-progress-value {
+.screen-shelf-card progress::-webkit-progress-value {
   background: var(--color-primary);
 }
 @media (max-width: 600px) {
@@ -206,4 +172,53 @@
     padding-block: 0.5rem;
     gap: 0.5rem;
   }
+}
+
+.screen-source-notice {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid
+    color-mix(in srgb, var(--color-warning) 26%, var(--color-base-300));
+  border-radius: 0.7rem;
+  background: color-mix(
+    in srgb,
+    var(--color-warning) 5%,
+    var(--color-base-200)
+  );
+}
+.screen-notice-icon {
+  color: var(--color-warning);
+  flex: none;
+  margin-top: 0.15rem;
+}
+.screen-notice-copy {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.screen-notice-copy h3 {
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+.screen-notice-copy p,
+.screen-notice-copy details {
+  margin-top: 0.2rem;
+  font-size: 0.78rem;
+  color: color-mix(in srgb, var(--color-base-content) 78%, transparent);
+}
+.screen-notice-copy summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.screen-notice-copy ul {
+  padding-left: 1rem;
+  overflow-wrap: anywhere;
+}
+.screen-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
 }

@@ -75,14 +75,50 @@ async function runner(config) {
       true,
       "Splash fits its native window without scrolling",
     );
-    await run("document.querySelector('#motion').click()");
-    assert.equal(await run("document.body.classList.contains('paused')"), true);
-    await run("document.querySelector('#motion').click()");
+    assert.equal(await run("Boolean(document.querySelector('#motion'))"), false);
+    assert.equal(await run("document.body.textContent.includes('Pause motion')"), false);
+    splash.webContents.debugger.attach("1.3");
+    await splash.webContents.debugger.sendCommand("Page.enable");
+    const loadMonth = async (month) => {
+      const { identifier } = await splash.webContents.debugger.sendCommand(
+        "Page.addScriptToEvaluateOnNewDocument",
+        { source: `Date.prototype.getMonth = () => ${month};` },
+      );
+      const loaded = new Promise((resolve) =>
+        splash.webContents.once("did-finish-load", resolve),
+      );
+      await splash.webContents.debugger.sendCommand("Page.reload", { ignoreCache: true });
+      await loaded;
+      assert.equal(await run("new Date().getMonth()"), month);
+      await splash.webContents.debugger.sendCommand(
+        "Page.removeScriptToEvaluateOnNewDocument",
+        { identifier },
+      );
+      assert.equal(
+        await run("document.querySelector('.character').decode().then(()=>true)"),
+        true,
+      );
+    };
+    await loadMonth(11);
+    assert.equal(await run("document.documentElement.dataset.christmas"), "on");
+    assert.equal(await run("document.querySelector('.character').src.includes('christmas-traveler')"), true);
+    await fs.mkdir(config.captures, { recursive: true });
+    await fs.writeFile(
+      path.join(config.captures, "splash-christmas.png"),
+      (await splash.webContents.capturePage()).toPNG(),
+    );
+    await loadMonth(0);
+    assert.equal(await run("document.documentElement.dataset.christmas"), "off");
+    assert.equal(await run("document.querySelector('.character').src.includes('moonlit-character')"), true);
+    splash.webContents.debugger.detach();
+    start.gate.setAppearance({ theme: "dark", reducedMotion: false });
     start.gate.step("config", "ready");
     start.gate.step("cache", "loading");
     start.gate.step("extensions", "loading");
     start.gate.update("checking");
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 460));
+    assert.equal(await run("document.documentElement.dataset.theme"), "dark");
+    assert.equal(await run("document.querySelector('#count').textContent"), "1 of 4");
     await fs.mkdir(config.captures, { recursive: true });
     await fs.writeFile(
       path.join(config.captures, "splash-desktop.png"),
@@ -137,12 +173,8 @@ async function runner(config) {
       "Emulation.setEmulatedMedia",
       { features: [{ name: "prefers-reduced-motion", value: "reduce" }] },
     );
-    assert.equal(
-      await run(
-        "getComputedStyle(document.querySelector('.mascot')).animationName",
-      ),
-      "none",
-    );
+    start.gate.setAppearance({ theme: "light", reducedMotion: true });
+    assert.equal(await run("getComputedStyle(document.querySelector('.mascot')).transform"), "none");
     splash.webContents.debugger.detach();
     await main.webContents.executeJavaScript("vestra.startup.ready(0)");
     assert.equal(start.gate.snapshot().canContinue, true);
@@ -152,7 +184,7 @@ async function runner(config) {
     assert.equal(main.isVisible(), true);
     assert.equal(splash.isDestroyed(), true);
     console.log(
-      "PASS real splash: mascot and offline fonts, progress and error states, responsive layout, pause control, early-handoff guard and restricted preload/IPC",
+      "PASS real splash: mascot and offline fonts, progress and error states, responsive layout, seasonal art, reduced motion, early-handoff guard and restricted preload/IPC",
     );
     start.gate.dispose();
     main.destroy();
@@ -189,7 +221,7 @@ try {
     mainPreload: join(nova, "dist-electron/preload.js"),
     rendererRoot: join(nova, "dist-renderer"),
     icon: join(nova, "build/icon.png"),
-    captures: join(nova, "../../.hallmark"),
+    captures: process.env.VESTRA_STARTUP_SCREENSHOTS ?? join(scratch, "captures"),
   };
   await writeFile(
     join(scratch, "runner.cjs"),

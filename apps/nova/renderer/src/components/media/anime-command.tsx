@@ -21,10 +21,12 @@ export function MediaCommand({
   source = "",
   kind = "anime",
   onOpenTitle,
+  onSearch,
 }: {
   items?: MediaItem[];
   source?: string;
-  kind?: "anime" | "movie";
+  kind?: "anime" | "movie" | "tv" | "catalogue";
+  onSearch?: (query: string) => void;
   onOpenTitle?: (element: HTMLElement | null) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -80,8 +82,7 @@ export function MediaCommand({
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
 
-  const movie = kind === "movie";
-  const label = movie ? "movies" : "anime";
+  const label = kind === "movie" ? "movies" : kind === "tv" ? "TV shows" : kind;
   const query = value.trim();
   const normalized = query.toLowerCase();
   const nextTheme =
@@ -95,7 +96,9 @@ export function MediaCommand({
       run: () => {
         onOpenTitle?.(opener.current);
         void navigate(
-          movie ? screenDetailsHref(item) : animeDetailsHref(item, source),
+          kind === "anime"
+            ? animeDetailsHref(item, source)
+            : screenDetailsHref(item),
         );
       },
     }));
@@ -103,8 +106,18 @@ export function MediaCommand({
     commands.push({
       label: `Search ${label} for “${query}”`,
       run: () => {
-        if (movie) {
-          void navigate(`/films?${new URLSearchParams({ q: query })}`);
+        if (onSearch) {
+          onSearch(query);
+          return;
+        }
+        if (kind === "catalogue") {
+          void navigate(`/search?${new URLSearchParams({ q: query })}`);
+          return;
+        }
+        if (kind !== "anime") {
+          void navigate(
+            `${kind === "movie" ? "/films" : "/series"}?${new URLSearchParams({ q: query })}`,
+          );
           return;
         }
         const next = new URLSearchParams({ q: query, view: "discover" });
@@ -144,7 +157,7 @@ export function MediaCommand({
       <dialog
         ref={dialog}
         className="anime-command"
-        aria-label={movie ? "Movies command palette" : "Anime command palette"}
+        aria-label={`${label[0]!.toUpperCase()}${label.slice(1)} command palette`}
         onCancel={(event) => {
           event.preventDefault();
           close();

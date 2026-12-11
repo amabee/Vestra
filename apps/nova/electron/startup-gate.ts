@@ -1,5 +1,6 @@
 import {
   STARTUP_STEPS,
+  type StartupAppearance,
   type StartupState,
   type StartupStep,
   type StartupStatus,
@@ -43,6 +44,11 @@ export class StartupGate {
   }
   snapshot(): StartupState {
     return structuredClone(this.state);
+  }
+  setAppearance(appearance: StartupAppearance) {
+    if (this.state.opened) return;
+    this.state.appearance = appearance;
+    this.publish(this.snapshot());
   }
   step(step: StartupStep, status: StartupStatus) {
     if (this.state.opened || this.state.error) return;

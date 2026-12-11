@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "0cd0e27b70471917402decd68c90cc4c5b66691b",
+  "revision": "2edd6399fb43a4a1f4acba573cdd6338736871c6",
   "files": [
     {
       "path": "extensions/README.md",
@@ -721,7 +721,7 @@
     },
     {
       "path": "extensions/moviebox/index.js",
-      "sha256": "eeb7cf32fe00188c0373e79b79606efad61bb9751bbd214b50626c7908bb9a63"
+      "sha256": "d1b0378e7b663174aa58599af95a9fa5fba273fd7f6425759a92d6699bdd7123"
     },
     {
       "path": "extensions/moviebox/manifest.json",

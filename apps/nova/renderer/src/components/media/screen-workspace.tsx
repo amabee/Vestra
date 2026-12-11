@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
-import { Search } from "lucide-react";
+import { CircleAlert, Search } from "lucide-react";
+import { mediaKey } from "@vestra/types";
 import type { DiscoveryCategory } from "@vestra/extension-host";
 import { useScreenFeed } from "./use-screen-feed";
 import { ScreenTitleGrid } from "./screen-title-grid";
@@ -9,8 +10,8 @@ import type { ScreenKind } from "../../../../shared/screen";
 import { bridge } from "@/lib/bridge";
 import { AnimeFeature } from "./anime-feature";
 import { MediaCommand } from "./anime-command";
-import { useMovieReturn } from "./use-movie-return";
-import { MovieShelves } from "./movie-shelves";
+import { useScreenReturn } from "./use-screen-return";
+import { ScreenShelves } from "./screen-shelves";
 import { useSettings } from "@/lib/queries";
 import { Notice } from "@/components/layout/page";
 import "./anime-hub.css";
@@ -18,7 +19,7 @@ import "./screen-workspace.css";
 
 export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
   const movie = kind === "movie";
-  const { workspace, slide, setSlide, remember } = useMovieReturn(movie);
+  const { workspace, slide, setSlide, remember } = useScreenReturn();
   const settings = useSettings();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
@@ -91,14 +92,46 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
       scrollRoot.removeEventListener("scroll", onScroll);
     };
   }, [feed.hasMore, feed.loading, feed.loadMore, items.length]);
-  const featured = movie && !query ? items.slice(0, 3) : [];
+  const featured = !query ? items.slice(0, 3) : [];
+  const activeFeature = featured[slide] ?? featured[0];
+  const synopsis = useQuery({
+    queryKey: [
+      "screen-feature-overview",
+      activeFeature && mediaKey(activeFeature),
+    ],
+    enabled:
+      activeFeature?.source === "ext-vestra-moviebox" &&
+      !activeFeature.overview,
+    staleTime: 30 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      if (!activeFeature) return null;
+      const page = await bridge.screen.browse({
+        kind,
+        source: activeFeature.source,
+        query: activeFeature.title.slice(0, 500),
+        category,
+        page: 1,
+        limit: 12,
+      });
+      return (
+        page.items.find((item) => mediaKey(item) === mediaKey(activeFeature))
+          ?.overview ?? null
+      );
+    },
+  });
+  const featureItems = synopsis.data
+    ? featured.map((item) =>
+        item === activeFeature ? { ...item, overview: synopsis.data } : item,
+      )
+    : featured;
+
   return (
     <div
       ref={workspace}
-      className={`anime-hub screen-workspace${movie ? " movies-workspace" : ""}${featured.length ? " movies-has-feature" : ""}`}
+      className="anime-hub nova-media-page screen-workspace screen-cinema"
       onClickCapture={(event) => {
         if (
-          !movie ||
           event.button !== 0 ||
           event.metaKey ||
           event.ctrlKey ||
@@ -107,37 +140,26 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
         )
           return;
         const link = (event.target as Element).closest<HTMLElement>(
-          "a[data-movie-return], a[data-anime-return]",
+          "a[data-screen-return], a[data-anime-return]",
         );
         if (link) remember(link);
       }}
     >
       {featured.length > 0 && (
         <AnimeFeature
-          kind="movie"
-          items={featured}
+          kind={kind}
+          items={featureItems}
           index={slide}
           onChange={setSlide}
           blurAdult={settings.data?.privacy.blurAdultContent !== false}
         />
       )}
-      <header className="hub-heading">
-        <div>
-          {!movie && <p className="meta">Your sources · Your screen</p>}
-          <h1>{kind === "movie" ? "Movies" : "TV series"}</h1>
-          {!movie && <p>Find a title, choose what to watch, and press play.</p>}
+      <header className="screen-browse-toolbar">
+        <h1>{movie ? "Movies" : "TV Shows"}</h1>
+        <div className="screen-quick-search">
+          <MediaCommand kind={kind} items={items} onOpenTitle={remember} />
         </div>
-        {movie && (
-          <MediaCommand kind="movie" items={items} onOpenTitle={remember} />
-        )}
       </header>
-      <nav className="hub-nav" aria-label="Movies and TV browsing">
-        <Link to={kind === "movie" ? "/films" : "/series"} aria-current="page">
-          Browse
-        </Link>
-        <Link to={`?view=catalogue`}>Catalogue</Link>
-        <Link to="/extensions">Manage extensions</Link>
-      </nav>
       {sources.isPending ? (
         <p role="status">Loading sources…</p>
       ) : sources.error ? (
@@ -165,78 +187,81 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
         </div>
       ) : (
         <>
-          {movie && (
-            <h2 className="movies-browse-heading">
-              {query ? "Browse results" : "Browse movies"}
-            </h2>
-          )}
-          <form
-            className="screen-search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              patch({ q: input.trim(), page: "" });
-            }}
-          >
-            <label className="sr-only" htmlFor={`screen-search-${kind}`}>
-              Search {kind === "movie" ? "movies" : "TV series"}
-            </label>
-            <input
-              id={`screen-search-${kind}`}
-              value={input}
-              maxLength={500}
-              placeholder="Search movies and series..."
-              onChange={(event) => setInput(event.target.value)}
-            />
-            <button className="btn btn-primary" type="submit">
-              <Search size={16} aria-hidden="true" />
-              Search
-            </button>
-            <button
-              className="btn btn-ghost"
-              type="button"
-              onClick={feed.refresh}
-              disabled={feed.loading}
+          <h2 className="screen-browse-heading">
+            {query
+              ? "Browse results"
+              : movie
+                ? "Browse movies"
+                : "Browse TV shows"}
+          </h2>
+          <div className="screen-browse-filters">
+            <form
+              className="screen-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                patch({ q: input.trim(), page: "" });
+              }}
             >
-              Refresh titles
-            </button>
-            {!!query && (
+              <label className="sr-only" htmlFor={`screen-search-${kind}`}>
+                Search {kind === "movie" ? "movies" : "TV series"}
+              </label>
+              <input
+                id={`screen-search-${kind}`}
+                value={input}
+                maxLength={500}
+                placeholder={movie ? "Search movies…" : "Search TV shows…"}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              <button className="btn btn-primary" type="submit">
+                <Search size={16} aria-hidden="true" />
+                Search
+              </button>
               <button
                 className="btn btn-ghost"
                 type="button"
-                onClick={() => patch({ q: "", page: "" })}
+                onClick={feed.refresh}
+                disabled={feed.loading}
               >
-                Clear
+                Refresh titles
               </button>
+              {!!query && (
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  onClick={() => patch({ q: "", page: "" })}
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+            {!query && !!categories.length && (
+              <label className="screen-category">
+                Collection
+                <select
+                  aria-label="Source collection"
+                  value={category}
+                  onChange={(event) =>
+                    patch({ category: event.target.value, page: "" })
+                  }
+                >
+                  {!categories.includes(category) && (
+                    <option value={category}>Unavailable collection</option>
+                  )}
+                  {categories.map((name) => (
+                    <option key={name} value={name}>
+                      {name[0]!.toUpperCase() + name.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-          </form>
-          {!query && !!categories.length && (
-            <label className="screen-category">
-              Collection
-              <select
-                aria-label="Source collection"
-                value={category}
-                onChange={(event) =>
-                  patch({ category: event.target.value, page: "" })
-                }
-              >
-                {!categories.includes(category) && (
-                  <option value={category}>Unavailable collection</option>
-                )}
-                {categories.map((name) => (
-                  <option key={name} value={name}>
-                    {name[0]!.toUpperCase() + name.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          </div>
           {!!feed.warnings.length && (
-            <div className="screen-source-warning" role="status">
-              <p>Some providers could not load. {feed.warnings.join("; ")}</p>
-              <button className="btn btn-ghost btn-sm" onClick={feed.retry}>
-                Retry unavailable providers
-              </button>
-            </div>
+            <ScreenSourceNotice
+              messages={feed.warnings}
+              hasTitles={items.length > 0}
+              retry={feed.retry}
+            />
           )}
           {!canBrowse ? (
             <Notice
@@ -253,18 +278,13 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
                 <div className="screen-skeleton animate-pulse" key={index} />
               ))}
             </div>
-          ) : feed.error && !items.length && !feed.loading ? (
-            <div role="alert">
-              <Notice title="Could not load titles" body={feed.error.message} />
-              <button className="btn btn-ghost" onClick={() => feed.retry()}>
-                Retry
-              </button>
-            </div>
           ) : !items.length ? (
-            <Notice
-              title="No titles found"
-              body="Try another title or collection."
-            />
+            !feed.error && (
+              <Notice
+                title="No titles found"
+                body="Try another title or collection."
+              />
+            )
           ) : (
             <>
               <p className="meta screen-result-count">
@@ -298,7 +318,64 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
           )}
         </>
       )}
-      {movie && !query && <MovieShelves />}
+      {!query && <ScreenShelves kind={kind} />}
     </div>
+  );
+}
+
+function ScreenSourceNotice({
+  messages,
+  hasTitles,
+  retry,
+}: {
+  messages: string[];
+  hasTitles: boolean;
+  retry: () => void;
+}) {
+  const needsTmdb = messages.some((message) =>
+    /tmdb is not configured/i.test(message),
+  );
+  return (
+    <section className="screen-source-notice" aria-label="Source availability">
+      <CircleAlert
+        className="screen-notice-icon"
+        size={19}
+        aria-hidden="true"
+      />
+      <div className="screen-notice-copy">
+        <div role="status">
+          <h3>
+            {hasTitles
+              ? "Some providers could not load"
+              : "Could not load titles"}
+          </h3>
+          <p>
+            {needsTmdb
+              ? "A source needs a TMDb connection. Add your TMDb credentials in Settings."
+              : hasTitles
+                ? "You can keep browsing titles from the available sources."
+                : "Try again to reload titles from your sources."}
+          </p>
+        </div>
+        <details>
+          <summary>Technical details</summary>
+          <ul>
+            {messages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </details>
+      </div>
+      <div className="screen-notice-actions">
+        {needsTmdb && (
+          <Link className="btn btn-sm" to="/settings?section=connections">
+            Open Connections
+          </Link>
+        )}
+        <button className="btn btn-ghost btn-sm" onClick={retry}>
+          {hasTitles ? "Retry unavailable providers" : "Retry"}
+        </button>
+      </div>
+    </section>
   );
 }

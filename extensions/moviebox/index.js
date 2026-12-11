@@ -89,12 +89,17 @@ function mapTitles(rows, kind, limit) {
       parsed.kind === "tv" && Number(row.season) > 0
         ? row.title.replace(/\s+S\d+(?:\s*-\s*S?\d+)?$/i, "")
         : row.title;
+    const overview =
+      typeof row.description === "string"
+        ? row.description.trim().slice(0, 4000)
+        : "";
     const mapped = {
       id,
       title: title.slice(0, 500),
       kind: parsed.kind,
       ...(year >= 1800 && year <= 2200 ? { year } : {}),
       ...(https(row.cover?.url) ? { cover: row.cover.url } : {}),
+      ...(overview ? { overview } : {}),
       url: `${WEB}/moviedetail/${parsed.slug}?id=${parsed.subjectId}`,
     };
     const old = found.get(id);

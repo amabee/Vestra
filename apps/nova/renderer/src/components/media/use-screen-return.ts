@@ -10,7 +10,7 @@ type ReturnPosition = {
 
 const positions = new Map<string, ReturnPosition>();
 
-export function useMovieReturn(enabled: boolean) {
+export function useScreenReturn() {
   const { key } = useLocation();
   const navigation = useNavigationType();
   const workspace = useRef<HTMLDivElement>(null);
@@ -18,16 +18,16 @@ export function useMovieReturn(enabled: boolean) {
 
   function remember(element: HTMLElement | null) {
     const node = workspace.current;
-    if (!enabled || !node) return;
+    if (!node) return;
     if (positions.size >= 40) positions.delete(positions.keys().next().value!);
     positions.set(key, {
       top: node.closest("main")?.scrollTop ?? 0,
       slide,
-      focus: element?.dataset.movieReturn ?? element?.dataset.animeReturn,
+      focus: element?.dataset.screenReturn ?? element?.dataset.animeReturn,
       shelves: new Map(
         Array.from(
-          node.querySelectorAll<HTMLElement>("[data-movie-shelf]"),
-          (shelf) => [shelf.dataset.movieShelf!, shelf.scrollLeft],
+          node.querySelectorAll<HTMLElement>("[data-screen-shelf]"),
+          (shelf) => [shelf.dataset.screenShelf!, shelf.scrollLeft],
         ),
       ),
     });
@@ -37,7 +37,7 @@ export function useMovieReturn(enabled: boolean) {
     const saved = positions.get(key);
     const node = workspace.current;
     const main = node?.closest("main");
-    if (!enabled || navigation !== "POP" || !saved || !node || !main) return;
+    if (navigation !== "POP" || !saved || !node || !main) return;
     setSlide(saved.slide);
     // Scroll first so the virtualized row containing the poster can mount.
     let frame = 0;
@@ -47,18 +47,18 @@ export function useMovieReturn(enabled: boolean) {
       if (Math.abs(main.scrollTop - saved.top) > 1) return;
       const target = Array.from(
         node.querySelectorAll<HTMLElement>(
-          "[data-movie-return], [data-anime-return]",
+          "[data-screen-return], [data-anime-return]",
         ),
       ).find(
         (element) =>
-          (element.dataset.movieReturn ?? element.dataset.animeReturn) ===
+          (element.dataset.screenReturn ?? element.dataset.animeReturn) ===
           saved.focus,
       );
       if (saved.focus && !target) return;
       for (const shelf of node.querySelectorAll<HTMLElement>(
-        "[data-movie-shelf]",
+        "[data-screen-shelf]",
       ))
-        shelf.scrollLeft = saved.shelves.get(shelf.dataset.movieShelf!) ?? 0;
+        shelf.scrollLeft = saved.shelves.get(shelf.dataset.screenShelf!) ?? 0;
       target?.focus({ preventScroll: true });
       disconnect();
     }
@@ -82,7 +82,7 @@ export function useMovieReturn(enabled: boolean) {
     rows.observe(node, { subtree: true, childList: true });
     queueRestore();
     return disconnect;
-  }, [enabled, key, navigation]);
+  }, [key, navigation]);
 
   return { workspace, slide, setSlide, remember };
 }

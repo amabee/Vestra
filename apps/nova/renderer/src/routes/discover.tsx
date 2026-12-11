@@ -80,12 +80,7 @@ export function DiscoverRoute() {
       (_, i) => thisYear + 5 - i,
     );
   return (
-    <div className="anime-hub hub-discover">
-      <AnimeHubHeader
-        title="Discover"
-        lead="Seasonal standouts, new arrivals, and the next title worth saving."
-        hub={hub}
-      />
+    <div className="anime-hub nova-media-page hub-discover">
       {result.isPending && !settingsQuery.error ? (
         <div
           className="hub-feature-skeleton"
@@ -95,21 +90,14 @@ export function DiscoverRoute() {
       ) : (
         hero && (
           <section className="hub-feature" aria-label="Featured anime">
-            {hero.item.images.backdrop && (
-              <img
-                className="hub-feature-backdrop"
-                src={hero.item.images.backdrop}
-                alt=""
-                referrerPolicy="no-referrer"
+            <div className="hub-feature-backdrop" aria-hidden="true">
+              <AnimePoster
+                key={mediaKey(hero.item)}
+                item={hero.item}
+                eager
+                landscape
               />
-            )}
-            <Link
-              to={animeDetailLink(hero.item, hub.provider)}
-              className="hub-feature-poster"
-              aria-label={`Details for ${hero.item.title}`}
-            >
-              <AnimePoster item={hero.item} eager />
-            </Link>
+            </div>
             <div className="hub-feature-copy">
               <h2>{hero.item.title}</h2>
               <p className="hub-feature-genres">
@@ -177,121 +165,128 @@ export function DiscoverRoute() {
           </section>
         )
       )}
-      <form
-        className="hub-explore-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          hub.patch({ q: input.trim() });
-        }}
-      >
-        <Search size={19} aria-hidden="true" />
-        <input
-          aria-label="Search discovery"
-          value={input}
-          placeholder="Search anime"
-          maxLength={200}
-          onChange={(event) => setInput(event.target.value)}
-        />
-        <button type="submit">Search</button>
-      </form>
-      <div className="hub-explore-filters" aria-label="Anime discovery filters">
-        <label className="genre-selector">
-          Genre
-          <select
-            aria-label="Genre"
-            value={query.genre}
-            onChange={(event) => hub.patch({ genre: event.target.value })}
-          >
-            <option value="">All genres</option>
-            {query.genre && !result.data?.genres.includes(query.genre) && (
-              <option value={query.genre}>{query.genre}</option>
-            )}
-            {result.data?.genres.map((genre) => (
-              <option key={genre} value={genre}>
-                {genre}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Release year
-          <select
-            aria-label="Release year"
-            value={query.year ?? ""}
-            onChange={(event) => hub.patch({ year: event.target.value })}
-          >
-            <option value="">Any year</option>
-            {query.year && !years.includes(query.year) && (
-              <option value={query.year}>{query.year}</option>
-            )}
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Release status
-          <select
-            aria-label="Release status"
-            value={query.status}
-            onChange={(event) => hub.patch({ status: event.target.value })}
-          >
-            <option value="">Any status</option>
-            {[
-              ["RELEASING", "Releasing"],
-              ["NOT_YET_RELEASED", "Coming soon"],
-              ["FINISHED", "Finished"],
-              ["HIATUS", "On break"],
-              ["CANCELLED", "Cancelled"],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Season
-          <select
-            aria-label="Season"
-            value={query.season}
-            onChange={(event) => hub.patch({ season: event.target.value })}
-          >
-            <option value="">All seasons</option>
-            {["WINTER", "SPRING", "SUMMER", "FALL"].map((season) => (
-              <option key={season} value={season}>
-                {season[0] + season.slice(1).toLowerCase()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Format
-          <select
-            aria-label="Format"
-            value={query.format}
-            onChange={(event) => hub.patch({ format: event.target.value })}
-          >
-            <option value="">Any format</option>
-            {[
-              ["TV", "TV series"],
-              ["TV_SHORT", "Short series"],
-              ["MOVIE", "Movies"],
-              ["SPECIAL", "Specials"],
-              ["OVA", "OVA"],
-              ["ONA", "ONA"],
-              ["MUSIC", "Music"],
-            ].map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button onClick={reset}>Reset filters</button>
-      </div>
+      <AnimeHubHeader
+        title="Discover"
+        lead="Seasonal standouts, new arrivals, and the next title worth saving."
+        hub={hub}
+      />
+      <section className="hub-explore-toolbar" aria-label="Search and filter anime">
+        <form
+          className="hub-explore-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            hub.patch({ q: input.trim() });
+          }}
+        >
+          <Search size={19} aria-hidden="true" />
+          <input
+            aria-label="Search discovery"
+            value={input}
+            placeholder="Search anime"
+            maxLength={200}
+            onChange={(event) => setInput(event.target.value)}
+          />
+          <button type="submit">Search</button>
+        </form>
+        <div className="hub-explore-filters" aria-label="Anime discovery filters">
+          <label className="genre-selector">
+            Genre
+            <select
+              aria-label="Genre"
+              value={query.genre}
+              onChange={(event) => hub.patch({ genre: event.target.value })}
+            >
+              <option value="">All genres</option>
+              {query.genre && !result.data?.genres.includes(query.genre) && (
+                <option value={query.genre}>{query.genre}</option>
+              )}
+              {result.data?.genres.map((genre) => (
+                <option key={genre} value={genre}>
+                  {genre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Release year
+            <select
+              aria-label="Release year"
+              value={query.year ?? ""}
+              onChange={(event) => hub.patch({ year: event.target.value })}
+            >
+              <option value="">Any year</option>
+              {query.year && !years.includes(query.year) && (
+                <option value={query.year}>{query.year}</option>
+              )}
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Release status
+            <select
+              aria-label="Release status"
+              value={query.status}
+              onChange={(event) => hub.patch({ status: event.target.value })}
+            >
+              <option value="">Any status</option>
+              {[
+                ["RELEASING", "Releasing"],
+                ["NOT_YET_RELEASED", "Coming soon"],
+                ["FINISHED", "Finished"],
+                ["HIATUS", "On break"],
+                ["CANCELLED", "Cancelled"],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Season
+            <select
+              aria-label="Season"
+              value={query.season}
+              onChange={(event) => hub.patch({ season: event.target.value })}
+            >
+              <option value="">All seasons</option>
+              {["WINTER", "SPRING", "SUMMER", "FALL"].map((season) => (
+                <option key={season} value={season}>
+                  {season[0] + season.slice(1).toLowerCase()}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Format
+            <select
+              aria-label="Format"
+              value={query.format}
+              onChange={(event) => hub.patch({ format: event.target.value })}
+            >
+              <option value="">Any format</option>
+              {[
+                ["TV", "TV series"],
+                ["TV_SHORT", "Short series"],
+                ["MOVIE", "Movies"],
+                ["SPECIAL", "Specials"],
+                ["OVA", "OVA"],
+                ["ONA", "ONA"],
+                ["MUSIC", "Music"],
+              ].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button onClick={reset}>Reset filters</button>
+        </div>
+      </section>
       <p className="hub-explore-note">
         Episode counts reflect broadcasts, not confirmed availability on your
         streaming extension.
