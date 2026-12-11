@@ -30,8 +30,8 @@ function Install-Nova([string]$Installer, [string]$Version) {
     throw "Expected Windows to register Vestra Nova $Version. Found $($registered.DisplayVersion)."
   }
   $installedFile = Get-Item -LiteralPath $executable
-  if ($installedFile.VersionInfo.ProductVersion -ne $Version) {
-    throw "Expected installed executable version $Version. Found $($installedFile.VersionInfo.ProductVersion)."
+  if ($installedFile.VersionInfo.FileVersion -ne $Version) {
+    throw "Expected installed executable version $Version. Found $($installedFile.VersionInfo.FileVersion)."
   }
   Write-Output "Installed Windows version $Version."
 }
