@@ -4,6 +4,11 @@ on:
     tags:
       - "v[0-9]*"
   workflow_dispatch:
+    inputs:
+      upgrade_from:
+        description: Published version to use for an in-place upgrade smoke test
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -115,6 +120,33 @@ jobs:
         run: |
           $version = (Get-Content apps/nova/package.json -Raw | ConvertFrom-Json).version
           ./apps/nova/scripts/verify-windows-signature.ps1 -InstallerPath "apps/nova/release/Vestra-Nova-$version-Setup-x64.exe" -AppPath 'apps/nova/release/win-unpacked/Vestra Nova.exe' -ExpectedPublisherName $env:WINDOWS_PUBLISHER
+      - name: Verify upgrade from the published Windows installer
+        if: inputs.upgrade_from != '' || github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS_TAG: ${{ inputs.upgrade_from }}
+        run: |
+          $previous = $env:PREVIOUS_TAG
+          if (-not $previous) {
+            $previous = gh release view --json tagName --jq .tagName
+            if ($LASTEXITCODE -ne 0) { throw 'Could not determine the current published release.' }
+          }
+          $targetVersion = (Get-Content apps/nova/package.json -Raw | ConvertFrom-Json).version
+          if ($previous -notmatch '^v(\d+\.\d+\.\d+)$') { throw 'Expected a published stable release tag.' }
+          $previousVersion = $Matches[1]
+          if ([version]$previousVersion -ge [version]$targetVersion) { throw 'The upgrade source must precede the installer being built.' }
+          $asset = "Vestra-Nova-$previousVersion-Setup-x64.exe"
+          $expected = gh release view $previous --json assets --jq ".assets[] | select(.name == `"$asset`") | .digest"
+          if ($LASTEXITCODE -ne 0 -or $expected -notmatch '^sha256:[0-9a-fA-F]{64}$') { throw 'Could not verify the published installer digest.' }
+          $scratch = Join-Path $env:RUNNER_TEMP 'vestra-upgrade'
+          New-Item -ItemType Directory -Force -Path $scratch | Out-Null
+          gh release download $previous --pattern $asset --dir $scratch
+          if ($LASTEXITCODE -ne 0) { throw 'Could not download the published installer.' }
+          $baseline = Join-Path $scratch $asset
+          $actual = (Get-FileHash -LiteralPath $baseline -Algorithm SHA256).Hash
+          if ($actual -ne $expected.Substring(7)) { throw 'The downloaded installer failed digest verification.' }
+          ./apps/nova/scripts/test-windows-upgrade.ps1 -PreviousInstaller $baseline -CandidateInstaller "apps/nova/release/Vestra-Nova-$targetVersion-Setup-x64.exe" -PreviousVersion $previousVersion -CandidateVersion $targetVersion -Scratch $scratch
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nova-windows-installer
