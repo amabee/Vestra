@@ -23,16 +23,19 @@ export function animeDetailLink(item: MediaItem, provider: string) {
 export function AnimePoster({
   item,
   eager = false,
+  landscape = false,
 }: {
   item: MediaItem;
   eager?: boolean;
+  landscape?: boolean;
 }) {
   const { data: settings } = useSettings();
   const adult = item.isAdult === true;
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [item.images.poster]);
-  return item.images.poster &&
-    !failed &&
+  const [failed, setFailed] = useState<string[]>([]);
+  const image = [landscape ? item.images.backdrop : null, item.images.poster].find(
+    (url) => url && !failed.includes(url),
+  );
+  return image &&
     (!adult || settings?.privacy.showAdultContent === true) ? (
     <img
       style={
@@ -40,13 +43,13 @@ export function AnimePoster({
           ? { filter: "blur(18px)" }
           : undefined
       }
-      src={item.images.poster}
+      src={image}
       alt=""
       loading={eager ? "eager" : "lazy"}
       fetchPriority={eager ? "high" : "auto"}
       decoding="async"
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailed((urls) => [...urls, image])}
     />
   ) : (
     <span className="hub-poster-fallback">
@@ -71,6 +74,7 @@ export function AnimeHubCard({
   saved,
   status,
   percent,
+  landscape = false,
   onPlay,
   onSave,
   onPlaylist,
@@ -86,6 +90,7 @@ export function AnimeHubCard({
   saved?: boolean;
   status?: WatchlistStatus;
   percent?: number;
+  landscape?: boolean;
   onPlay?: () => void;
   onSave?: () => void;
   onPlaylist?: () => void;
@@ -101,13 +106,17 @@ export function AnimeHubCard({
   if (item.isAdult === true && settings?.privacy.showAdultContent !== true)
     return null;
   return (
-    <article className="hub-card" data-media-key={mediaKey(item)}>
+    <article
+      className="hub-card"
+      data-landscape={landscape || undefined}
+      data-media-key={mediaKey(item)}
+    >
       <Link
         className="hub-card-cover"
         to={animeDetailLink(item, provider)}
         aria-label={`Details for ${item.title}`}
       >
-        <AnimePoster item={item} />
+        <AnimePoster item={item} landscape={landscape} />
         {(title.releasing ?? item.status === "airing") && (
           <span
             className="hub-airing"
@@ -235,9 +244,11 @@ export function AnimeCarousel({
   const move = (direction: number) =>
     rail.current?.scrollBy({
       left: direction * (rail.current.clientWidth * 0.85),
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
+      behavior:
+        document.documentElement.dataset.motion === "reduced" ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
     });
   return (
     <section className="hub-shelf" aria-labelledby={`${id}-heading`}>

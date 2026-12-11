@@ -1,0 +1,280 @@
+/* Shared Vestra chrome and Home surfaces. Named accents and base colors
+   continue to come from Appearance. */
+:root {
+  --nova-glass-accent: #a899ff;
+  --nova-glass-action: #6249dc;
+  --nova-glass-ink: #fff;
+  --nova-glass-tint: #251b4c;
+  --nova-glass-ambient: #4e38b7;
+  --nova-glass-surface: color-mix(in srgb, var(--color-base-100) 90%, var(--nova-glass-tint));
+  --nova-glass-line: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+  --nova-glass-highlight: color-mix(in srgb, var(--nova-glass-accent) 17%, var(--nova-glass-surface));
+}
+
+:root[data-color-mode="light"] {
+  --nova-glass-accent: #5033bf;
+  --nova-glass-action: #5538c9;
+  --nova-glass-tint: #e4defd;
+  --nova-glass-ambient: #7f6ddd;
+}
+
+:root[data-accent]:not([data-accent="vestra"]) {
+  --nova-glass-accent: var(--color-primary);
+}
+
+.nova-shell {
+  background-image:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--nova-glass-ambient) 13%, transparent), transparent 54%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--nova-glass-ambient) 15%, transparent), transparent 40%);
+}
+
+.nova-shell .nova-titlebar {
+  position: relative;
+  border-color: var(--nova-glass-line);
+}
+
+.nova-titlebar-brand {
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.nova-titlebar-search {
+  position: absolute;
+  inset-inline-start: 50%;
+  width: min(27rem, 46%);
+  text-align: start;
+  transform: translateX(-50%);
+}
+
+.nova-shell .nova-titlebar .anime-quick-search {
+  width: 100%;
+  min-height: 2rem;
+  white-space: nowrap;
+  padding: 0.2rem 0.65rem;
+  border-radius: 0.65rem;
+  cursor: pointer;
+}
+
+.nova-shell .nova-titlebar .anime-quick-search kbd {
+  margin-inline-start: auto;
+}
+
+.nova-shell .nova-nav-rail {
+  position: relative;
+  z-index: 1;
+  margin: 0.65rem 0.55rem 0.65rem 0.65rem;
+  border: 1px solid var(--nova-glass-line);
+  border-radius: 0.9rem;
+  box-shadow: inset 0 1px 0 #ffffff0c, 0 4px 16px #0002;
+}
+
+.nova-shell :is(.nova-nav-rail, .anime-quick-search, dialog.anime-command) {
+  border-color: var(--nova-glass-line);
+  background: var(--nova-glass-surface);
+}
+
+:root[data-glass="on"] .nova-shell :is(.nova-nav-rail, .anime-quick-search, dialog.anime-command) {
+  background: color-mix(in srgb, var(--nova-glass-surface) 91%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+:root[data-opaque-sidebar="on"] .nova-shell .nova-nav-rail {
+  background: var(--nova-glass-surface);
+  backdrop-filter: none;
+}
+
+.nova-shell :is(.nova-nav-link[aria-current="page"], .anime-quick-search:hover, .anime-command [aria-selected="true"]) {
+  color: var(--color-base-content);
+  background: var(--nova-glass-highlight);
+}
+
+.nova-shell .nova-nav-link[aria-current="page"] > span.absolute {
+  background: var(--nova-glass-accent);
+}
+
+.nova-shell :is(.nova-nav-link, .anime-quick-search, .anime-command button):focus-visible {
+  outline-color: var(--nova-glass-accent);
+}
+
+.nova-shell .anime-command-input:focus-within {
+  box-shadow: inset 0 -2px var(--nova-glass-accent);
+}
+
+.nova-shell .anime-command [aria-selected="true"] {
+  box-shadow: inset 2px 0 var(--nova-glass-accent);
+}
+
+/* The hero and shelves keep the same content gutter. Artwork reaches the
+   edges of the content pane and fades to solid behind the title. */
+.anime-hub.nova-home {
+  --home-gutter: clamp(1rem, 3vw, 2.75rem);
+  max-width: none;
+  padding: 1.2rem var(--home-gutter) 4rem;
+}
+
+.nova-home .anime-feature {
+  min-height: clamp(21rem, 48vh, 35rem);
+  margin: -1.2rem calc(-1 * var(--home-gutter)) 0.75rem;
+  border-radius: 0;
+  background: #131321;
+}
+
+.nova-home .anime-feature:not(.screen-feature)::before {
+  content: none;
+}
+
+.nova-home .anime-feature::after {
+  background:
+    linear-gradient(90deg, #0c0c19f5, #0e0e1dc9 32%, #0c0c193d 70%, transparent),
+    linear-gradient(0deg, #101020, #10102000 35%);
+}
+
+.nova-home .anime-feature-art {
+  object-position: center var(--banner-position, center);
+  opacity: var(--banner-opacity, 0.65);
+}
+
+.nova-home .anime-feature-art[data-crop="upper-center"] {
+  object-position: center var(--banner-portrait-position, 22%);
+}
+
+.nova-home .anime-feature-copy {
+  max-width: 39rem;
+  padding: 3.5rem var(--home-gutter) 4.5rem;
+}
+
+.nova-home .anime-feature-copy h2 {
+  font-size: clamp(2.5rem, 5vw, 5rem);
+}
+
+.nova-home .anime-feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.nova-home :is(.nova-home-play, .anime-feature-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.6rem;
+  padding: 0.6rem 0.95rem;
+  border: 1px solid #ffffff24;
+  border-radius: 0.6rem;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.nova-home .nova-home-play {
+  background: var(--nova-glass-action);
+  color: var(--nova-glass-ink);
+}
+
+.nova-home .anime-feature-link {
+  background: #222137;
+}
+
+.nova-home .anime-feature-controls {
+  right: var(--home-gutter);
+  bottom: 1.1rem;
+}
+
+.nova-home .anime-feature-dots button[aria-current] {
+  color: #c7baff;
+}
+
+.nova-home .hub-heading h1 {
+  margin-bottom: 0.35rem;
+  font: 650 1.45rem/1.2 var(--font-sans);
+}
+
+.nova-home .hub-nav {
+  margin-block: 0.85rem 1rem;
+}
+
+.nova-home .hub-shelf {
+  margin-block: 1.65rem;
+}
+
+.nova-home :is(.hub-section-heading h2, .hub-shelf > h2) {
+  border-inline-start: 3px solid var(--nova-glass-accent);
+  padding-inline-start: 0.65rem;
+  font: 650 1.2rem/1.25 var(--font-sans);
+}
+
+.nova-home .hub-section-heading {
+  margin-bottom: 0.7rem;
+}
+
+.nova-home :is(.hub-card-cover, .hub-carousel-controls button, .home-art-banner) {
+  border-color: var(--nova-glass-line);
+}
+
+.nova-home .home-art-banner {
+  border-radius: 0.85rem;
+}
+
+.nova-home .hub-card-cover {
+  transition: border-color 160ms ease;
+}
+
+.nova-home .hub-card-cover:hover {
+  border-color: var(--nova-glass-accent);
+}
+
+.nova-home .hub-card[data-landscape="true"] {
+  width: clamp(13rem, 29%, 20rem);
+  flex-basis: clamp(13rem, 29%, 20rem);
+}
+
+.nova-home [data-landscape="true"] .hub-card-cover {
+  aspect-ratio: 16 / 9;
+}
+
+.nova-home [data-landscape="true"] .hub-card-cover img {
+  object-position: center 30%;
+}
+
+.nova-home .hub-cover-progress::-webkit-progress-value {
+  background: var(--nova-glass-action);
+}
+
+.nova-home .hub-cover-progress::-moz-progress-bar {
+  background: var(--nova-glass-action);
+}
+
+.nova-home .hub-nav a[aria-current] {
+  border-color: var(--nova-glass-accent);
+}
+
+.nova-home :is(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline-color: var(--nova-glass-accent);
+}
+
+@media (max-width: 620px) {
+  .nova-titlebar-search {
+    position: static;
+    width: auto;
+    margin-inline-start: auto;
+    transform: none;
+  }
+}
+
+@media (max-width: 340px) {
+  .nova-titlebar-brand {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .nova-home .anime-feature::after {
+    background: linear-gradient(0deg, #101020, #111121cf 45%, #10102015 100%);
+  }
+
+  .nova-home .anime-feature-copy {
+    padding-top: 4.5rem;
+  }
+}

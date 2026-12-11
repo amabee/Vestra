@@ -2,7 +2,8 @@ import {
   useContinueShelf,
   ContinueShelfNotice,
 } from "@/lib/use-continue-shelf";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Play } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
@@ -22,8 +23,19 @@ import {
   AnimeCarousel,
   AnimeHubCard,
 } from "@/components/media/anime-hub-cards";
+import { AnimeFeature } from "@/components/media/anime-feature";
+import "@/styles/nova-glass.css";
 import { animeHomeModel } from "@/components/media/anime-hub-model";
 import { playlistKey } from "@/components/media/playlist-picker";
+
+const homeDiscoveryQuery = {
+  genre: "",
+  year: null,
+  status: "",
+  format: "",
+  season: "",
+  search: "",
+};
 
 export function HomeRoute() {
   const { data: settings } = useSettings();
@@ -37,6 +49,18 @@ export function HomeRoute() {
     queryKey: playlistKey,
     queryFn: bridge.playlists.list,
   });
+  const discovery = useQuery({
+    queryKey: [
+      "anime-explore",
+      homeDiscoveryQuery,
+      settings?.privacy.showAdultContent ?? false,
+    ],
+    queryFn: () => bridge.anime.explore(homeDiscoveryQuery),
+    enabled: !!settings,
+    retry: false,
+    staleTime: 120_000,
+  });
+  const [featureIndex, setFeatureIndex] = useState(0);
   const loading =
     watchlist.isPending ||
     history.isPending ||
@@ -94,6 +118,33 @@ export function HomeRoute() {
         row.progress?.updatedAt ?? 0,
       ),
   );
+  const trending =
+    discovery.data?.sections.find((section) => section.id === "trending")
+      ?.items ?? [];
+  const candidates = [
+    ...trending.map(({ item }) => item),
+    ...continueWatching.map(({ item }) => item),
+    ...model.groups.flatMap(({ items }) => items.map(({ item }) => item)),
+  ].filter((item) => item.isAdult !== true);
+  const byTitle = new Map<string, MediaItem>();
+  for (const item of candidates) {
+    const key = mediaKey(item);
+    const previous = byTitle.get(key);
+    if (!previous || (!previous.images.backdrop && item.images.backdrop))
+      byTitle.set(key, item);
+  }
+  const featured = [...byTitle.values()]
+    .filter((item) => item.images.backdrop || item.images.poster)
+    .sort((a, b) => Number(!!b.images.backdrop) - Number(!!a.images.backdrop))
+    .slice(0, 5);
+  const savedKeys = new Set(
+    (watchlist.data ?? []).map(({ ref }) => mediaKey(ref)),
+  );
+  const playing = (item: MediaItem) =>
+    controls.actions.isPending &&
+    mediaKey(controls.actions.variables.item) === mediaKey(item);
+  const play = (item: MediaItem) =>
+    controls.actions.mutate({ item, provider: hub.provider });
   const cards = (
     rows: {
       item: MediaItem;
@@ -131,14 +182,10 @@ export function HomeRoute() {
           provider={hub.provider}
           status={row.status}
           percent={resume ? row.progress?.percent : undefined}
-          onPlay={() =>
-            controls.actions.mutate({ item: row.item, provider: hub.provider })
-          }
+          landscape={resume}
+          onPlay={() => play(row.item)}
           disabled={!hub.available}
-          busy={
-            controls.actions.isPending &&
-            mediaKey(controls.actions.variables.item) === mediaKey(row.item)
-          }
+          busy={playing(row.item)}
           onRemoveContinue={
             resume
               ? () =>
@@ -157,32 +204,47 @@ export function HomeRoute() {
         />
       ));
   return (
-    <div className="anime-hub">
+    <div className="anime-hub nova-home">
+      {settings?.appearance.homeBanner === "dynamic" && (
+        <AnimeFeature
+          items={featured}
+          source={hub.provider}
+          index={featureIndex}
+          onChange={setFeatureIndex}
+          blurAdult={settings.privacy.blurAdultContent}
+          renderPrimaryAction={(item) => {
+            const resume = continueWatching.some(
+              (row) => mediaKey(row.item) === mediaKey(item),
+            );
+            return (
+              <button
+                type="button"
+                className="nova-home-play"
+                aria-label={`${resume ? "Resume" : "Play"} featured anime: ${item.title}`}
+                disabled={!hub.available || controls.actions.isPending}
+                onClick={() => play(item)}
+              >
+                <Play size={16} aria-hidden="true" />
+                {playing(item) ? "Loading…" : resume ? "Resume" : "Play"}
+              </button>
+            );
+          }}
+        />
+      )}
       <AnimeHubHeader
         title="Home"
         lead="Pick up an episode, or find the next one on your list."
         hub={hub}
       />
-      {settings?.appearance.homeBanner !== "none" &&
-        (() => {
-          const image =
-            settings?.appearance.homeBanner === "custom"
-              ? settings.appearance.bannerImage
-                ? `vestra-media://appearance/bannerImage?v=${encodeURIComponent(settings.appearance.bannerImage)}`
-                : null
-              : (continueWatching.find((r) => r.item.isAdult !== true)?.item
-                  .images.backdrop ??
-                model.groups
-                  .flatMap((g) => g.items)
-                  .find(
-                    (r) => r.item.isAdult !== true && r.item.images.backdrop,
-                  )?.item.images.backdrop);
-          return image ? (
-            <div className="home-art-banner" aria-label="Home banner">
-              <img src={image} alt="" />
-            </div>
-          ) : null;
-        })()}
+      {settings?.appearance.homeBanner === "custom" &&
+        settings.appearance.bannerImage && (
+          <div className="home-art-banner" aria-label="Home banner">
+            <img
+              src={`vestra-media://appearance/bannerImage?v=${encodeURIComponent(settings.appearance.bannerImage)}`}
+              alt=""
+            />
+          </div>
+        )}
       {failure && (
         <div className="hub-notice" role="alert">
           <h2>Your lists could not be fully loaded</h2>
@@ -229,6 +291,27 @@ export function HomeRoute() {
       >
         {cards(continueWatching, true)}
       </AnimeCarousel>
+      {(discovery.isLoading || trending.length > 0) && (
+        <AnimeCarousel
+          id="trending"
+          title="Trending anime"
+          loading={discovery.isPending}
+        >
+          {trending.map((title) => (
+            <AnimeHubCard
+              key={mediaKey(title.item)}
+              title={title}
+              provider={hub.provider}
+              saved={savedKeys.has(mediaKey(title.item))}
+              onSave={() =>
+                controls.status.mutate({ item: title.item, status: "planned" })
+              }
+              onPlaylist={() => controls.setSaving(title.item)}
+              working={controls.status.isPending}
+            />
+          ))}
+        </AnimeCarousel>
+      )}
       {model.groups.map(
         (group) =>
           (group.status === "watching" ||

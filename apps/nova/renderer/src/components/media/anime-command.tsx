@@ -21,10 +21,12 @@ export function MediaCommand({
   source = "",
   kind = "anime",
   onOpenTitle,
+  onSearch,
 }: {
   items?: MediaItem[];
   source?: string;
-  kind?: "anime" | "movie" | "tv";
+  kind?: "anime" | "movie" | "tv" | "catalogue";
+  onSearch?: (query: string) => void;
   onOpenTitle?: (element: HTMLElement | null) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -80,8 +82,7 @@ export function MediaCommand({
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
 
-  const label =
-    kind === "movie" ? "movies" : kind === "tv" ? "TV shows" : "anime";
+  const label = kind === "movie" ? "movies" : kind === "tv" ? "TV shows" : kind;
   const query = value.trim();
   const normalized = query.toLowerCase();
   const nextTheme =
@@ -105,6 +106,14 @@ export function MediaCommand({
     commands.push({
       label: `Search ${label} for “${query}”`,
       run: () => {
+        if (onSearch) {
+          onSearch(query);
+          return;
+        }
+        if (kind === "catalogue") {
+          void navigate(`/search?${new URLSearchParams({ q: query })}`);
+          return;
+        }
         if (kind !== "anime") {
           void navigate(
             `${kind === "movie" ? "/films" : "/series"}?${new URLSearchParams({ q: query })}`,

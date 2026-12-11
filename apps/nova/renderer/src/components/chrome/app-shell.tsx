@@ -4,25 +4,24 @@ import { bridge } from "@/lib/bridge";
 import { UpdatePrompt } from "@/components/updates/update-prompt";
 import { UpdateIndicator } from "@/components/updates/app-updates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   Outlet,
   useNavigate,
   useLocation,
-  useSearchParams,
 } from "react-router";
 
 import { NavRail } from "@/components/chrome/nav-rail";
 import { TitleBar } from "@/components/chrome/title-bar";
 import { PlayerOverlay } from "@/components/player/player-overlay";
+import { MediaCommand } from "@/components/media/anime-command";
+import "@/styles/nova-glass.css";
 
 /**
  * Application shell.
  *
  * Title bar across the top, rail down the left, everything else is catalogue.
- * The search field lives in the title bar rather than in a page, because in a
- * desktop app search is chrome — always reachable, never a destination.
+ * The title bar provides Quick search on routes without a local palette.
  */
 export function AppShell() {
   const { data: settings } = useSettings();
@@ -87,49 +86,29 @@ export function AppShell() {
 }
 
 function CommandField() {
-  const [value, setValue] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const [params] = useSearchParams();
-  const animeContext =
-    ["/", "/anime", "/discover", "/schedule"].includes(location.pathname) ||
-    /\/media\/[^/]+\/anime\//.test(location.pathname);
+  const params = new URLSearchParams(location.search);
+  const animeContext = ["/", "/discover", "/schedule"].includes(location.pathname);
 
   if (
     location.pathname === "/anime" ||
     (["/films", "/series"].includes(location.pathname) &&
       params.get("view") !== "catalogue") ||
-    /^\/media\/[^/]+\/(?:movie|tv)\//.test(location.pathname)
+    /^\/media\/[^/]+\/(?:anime|movie|tv)\//.test(location.pathname)
   )
     return null;
 
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        const query = value.trim();
-        if (query.length > 0)
-          void navigate(
-            animeContext
-              ? `/anime?${new URLSearchParams({ q: query, ...(params.get("source") ? { source: params.get("source")! } : {}) })}`
-              : `/search?q=${encodeURIComponent(query)}`,
-          );
+    <MediaCommand
+      kind={animeContext ? "anime" : "catalogue"}
+      onSearch={(query) => {
+        const search = new URLSearchParams({ q: query });
+        const source = params.get("source");
+        if (animeContext && source) search.set("source", source);
+        void navigate(`${animeContext ? "/anime" : "/search"}?${search}`);
       }}
-      className="mx-auto flex h-7 w-full max-w-md items-center gap-2 rounded-field border rule bg-base-200/60 px-2.5 transition-colors focus-within:border-primary/50"
-    >
-      <Search className="size-3.5 shrink-0 text-base-content/40" />
-      <input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        aria-label={
-          animeContext ? "Search anime from anywhere" : "Search your catalogue"
-        }
-        placeholder={animeContext ? "Search anime" : "Search your catalogue"}
-        spellCheck={false}
-        maxLength={200}
-        className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-base-content/35"
-      />
-    </form>
+    />
   );
 }
 

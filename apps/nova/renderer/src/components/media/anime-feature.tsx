@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { mediaKey, type MediaItem } from "@vestra/types";
 
@@ -12,6 +12,7 @@ export function AnimeFeature({
   index,
   onChange,
   blurAdult,
+  renderPrimaryAction,
 }: {
   items: MediaItem[];
   source?: string;
@@ -19,6 +20,7 @@ export function AnimeFeature({
   index: number;
   onChange: (value: number) => void;
   blurAdult: boolean;
+  renderPrimaryAction?: (item: MediaItem) => ReactNode;
 }) {
   const [failedArt, setFailedArt] = useState<string[]>([]);
   const [artShape, setArtShape] = useState<{
@@ -35,7 +37,6 @@ export function AnimeFeature({
       ? item.images.backdrop
       : item.images.poster;
   const portraitCrop =
-    screen &&
     art &&
     (artShape?.url === art
       ? artShape.portraitCrop
@@ -67,7 +68,6 @@ export function AnimeFeature({
           alt=""
           referrerPolicy="no-referrer"
           onLoad={(event) => {
-            if (!screen) return;
             const { naturalWidth, naturalHeight } = event.currentTarget;
             // A square or tall source loses much more of its top edge in a wide hero.
             setArtShape({
@@ -86,13 +86,16 @@ export function AnimeFeature({
         </span>
         <h2>{item.title}</h2>
         {item.overview && <p>{item.overview}</p>}
-        <Link
-          className="anime-feature-link"
-          data-anime-return={`feature:${mediaKey(item)}`}
-          to={screen ? screenDetailsHref(item) : animeDetailsHref(item, source)}
-        >
-          {kind === "movie" ? "View details" : "View episodes"}
-        </Link>
+        <div className="anime-feature-actions">
+          {renderPrimaryAction?.(item)}
+          <Link
+            className="anime-feature-link"
+            data-anime-return={`feature:${mediaKey(item)}`}
+            to={screen ? screenDetailsHref(item) : animeDetailsHref(item, source)}
+          >
+            {kind === "movie" ? "View details" : "View episodes"}
+          </Link>
+        </div>
       </div>
       {items.length > 1 && (
         <div className="anime-feature-controls">

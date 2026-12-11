@@ -108,6 +108,10 @@ export function applyAppearance(settings: Settings, systemLight: boolean) {
   );
   root.style.setProperty("--banner-opacity", String(value.bannerOpacity));
   root.style.setProperty("--banner-position", value.bannerPosition);
+  root.style.setProperty(
+    "--banner-portrait-position",
+    value.bannerPosition === "center" ? "22%" : value.bannerPosition,
+  );
 }
 /** Both main and native controls receive changes; no query provider is required. */
 export function AppearanceController() {
