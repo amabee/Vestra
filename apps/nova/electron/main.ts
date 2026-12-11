@@ -1,3 +1,4 @@
+import { getSettings } from "@vestra/storage";
 import { pathToFileURL } from "node:url";
 import { handleIpc, secureWindow } from "./ipc-security";
 import {
@@ -374,7 +375,14 @@ if (!gotLock) {
         main: () => mainWindow,
         ...(isDev ? { devUrl: DEV_SERVER_URL } : {}),
       });
-      await startup.shown;
+      const launch = startup;
+      void Promise.resolve()
+        .then(() => getSettings(getDriver()))
+        .then(({ appearance: { theme, reducedMotion } }) => {
+          launch.gate.setAppearance({ theme, reducedMotion });
+        })
+        .catch(() => undefined);
+      await launch.shown;
       await loadTmdbSettings();
       await loadQbittorrentSettings();
       registerTorrentIpc();

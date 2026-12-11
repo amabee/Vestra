@@ -1,3 +1,7 @@
+import moonlitCharacter from "../resources/startup/moonlit-character.webp";
+import christmasTraveler from "../resources/startup/christmas-traveler.webp";
+import { isChristmasSeason } from "../lib/christmas-season";
+import { playEntrance } from "../lib/entrance-motion";
 import type { StartupState, StartupStep } from "../../../shared/startup";
 
 interface SplashBridge {
@@ -12,11 +16,26 @@ declare global {
     novaStartup?: SplashBridge;
   }
 }
+const root = document.documentElement;
+const christmas = isChristmasSeason();
+root.dataset.christmas = christmas ? "on" : "off";
+const splash = document.querySelector<HTMLElement>(".splash")!;
+const character = splash.querySelector<HTMLImageElement>(".character")!;
+character.src = christmas ? christmasTraveler : moonlitCharacter;
 const api = window.novaStartup;
+let stopEntrance: (() => void) | undefined;
+window.addEventListener("pagehide", () => stopEntrance?.(), { once: true });
 const message = document.querySelector<HTMLParagraphElement>("#message")!;
 const open = document.querySelector<HTMLButtonElement>("#continue")!;
 const retry = document.querySelector<HTMLButtonElement>("#retry")!;
 const progress = document.querySelector<HTMLProgressElement>("#progress")!;
+const count = document.querySelector("#count")!;
+const stepMessages: Record<StartupStep, string> = {
+  config: "Loading your setup",
+  cache: "Loading your saved stories",
+  extensions: "Loading your sources",
+  updates: "Checking for updates",
+};
 const statuses = {
   waiting: "Next",
   loading: "Loading",
@@ -25,6 +44,27 @@ const statuses = {
   background: "In background",
 };
 function render(state: StartupState) {
+  if (state.appearance) {
+    const { theme, reducedMotion } = state.appearance;
+    root.dataset.theme = theme;
+    root.dataset.motion = reducedMotion ? "reduced" : "system";
+    if (reducedMotion) stopEntrance?.();
+    else if (!state.opened && !state.error && !stopEntrance)
+      stopEntrance = playEntrance(splash, (timeline) => {
+        timeline
+          .fromTo(
+            ".mascot",
+            { opacity: 0.72, y: 6 },
+            { opacity: 1, y: 0, duration: 0.42, clearProps: "opacity,transform" },
+          )
+          .fromTo(
+            ".splash-bottom",
+            { opacity: 0.85, y: 4 },
+            { opacity: 1, y: 0, duration: 0.28, clearProps: "opacity,transform" },
+            0.08,
+          );
+      });
+  }
   document.querySelector("#version")!.textContent =
     `Vestra Nova ${state.version}`;
   let completed = 0;
@@ -43,6 +83,7 @@ function render(state: StartupState) {
     if (["ready", "warning"].includes(status)) completed++;
   }
   progress.value = completed;
+  count.textContent = `${completed} of ${progress.max}`;
   open.hidden = !state.canContinue || state.opened;
   retry.hidden = !state.error;
   if (state.error)
@@ -53,18 +94,7 @@ function render(state: StartupState) {
     const active = (Object.keys(state.steps) as StartupStep[]).find(
       (step) => state.steps[step] === "loading",
     );
-    message.textContent =
-      active === "config"
-        ? "Making it feel like your Nova."
-        : active === "cache"
-          ? "Finding where you left off."
-          : active === "extensions"
-            ? "Getting your sources together."
-            : active === "updates"
-              ? "Checking for a newer Nova."
-              : state.update === "available"
-                ? "A newer Nova is waiting inside."
-                : "Your stories are almost ready.";
+    message.textContent = active ? stepMessages[active] : "Getting Vestra ready";
   }
 }
 if (api) {
@@ -107,11 +137,3 @@ document
     "click",
     (event) => void action(event.currentTarget as HTMLButtonElement, api?.quit),
   );
-document
-  .querySelector<HTMLButtonElement>("#motion")!
-  .addEventListener("click", (event) => {
-    const paused = document.body.classList.toggle("paused");
-    const button = event.currentTarget as HTMLButtonElement;
-    button.textContent = paused ? "Resume motion" : "Pause motion";
-    button.setAttribute("aria-pressed", String(paused));
-  });

@@ -20,7 +20,7 @@ try {
     tsconfig: join(nova, "renderer/tsconfig.json"),
     bundle: true,
     format: "iife",
-    loader: { ".png": "dataurl" },
+    loader: { ".png": "dataurl", ".webp": "dataurl", ".svg": "dataurl" },
     outfile: join(scratch, "fixture.js"),
     plugins: [
       {

@@ -25,7 +25,7 @@ export function createStartupWindow(options: {
     fullscreenable: false,
     title: "Starting Vestra Nova",
     icon: options.icon,
-    backgroundColor: "#f6f2e7",
+    backgroundColor: "#131018",
     webPreferences: {
       preload: join(__dirname, "preload-splash.js"),
       sandbox: true,
