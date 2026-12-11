@@ -43,6 +43,7 @@ import { CoverLookups } from "@/lib/cover-lookups";
 import { MangaDiscoveryShelf, DiscoveryCard } from "./manga-discovery";
 import { MediaCommand } from "../media/anime-command";
 import { MangaDetailsPage } from "./manga-details";
+import { useMangaSources, useRecentManga } from "./use-recent-manga";
 import type {
   MangaBook,
   MangaBookmark,
@@ -65,11 +66,7 @@ const grid =
   "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6";
 
 export function MangaLibrary({ renderReader }: { renderReader: OpenReader }) {
-  const sources = useQuery({
-    queryKey: ["manga", "sources"],
-    queryFn: bridge.manga.sources,
-    refetchInterval: (q) => (q.state.data?.length ? false : 2000),
-  });
+  const sources = useMangaSources();
   const [params] = useSearchParams();
   const id = params.get("source") || params.get("bookSource") || "";
   return (
@@ -148,7 +145,7 @@ function MangaShelf({
   const location = useLocation();
   const navigate = useNavigate();
   const parent = (
-    location.state as { mangaParent?: "library" | "details" } | null
+    location.state as { mangaParent?: "home" | "library" | "details" } | null
   )?.mangaParent;
   const [params, setParams] = useSearchParams();
   const [book, setBook] = useState<(MangaBook & { source: string }) | null>(
@@ -346,51 +343,11 @@ function MangaShelf({
         }
       });
   }, [images, lookups, matchesLane]);
-  const recentQueries = useQueries({
-    queries: sources.map((source) => ({
-      queryKey: ["manga", source.id, "recent"],
-      queryFn: () => bridge.manga.recent(source.id),
-      enabled: !bookId && !catalogueId,
-      retry: false,
-    })),
-  });
-  const recentEntries = recentQueries
-    .flatMap((result, index) =>
-      (result.data?.entries ?? []).map((entry) => ({
-        ...entry,
-        source: sources[index]!.id,
-        sourceName: sources[index]!.name,
-      })),
-    )
-    .filter(
-      (entry) =>
-        !continueShelf.hidden(
-          { kind: "manga", source: entry.source, book: entry.book.id },
-          Date.parse(entry.progress.updatedAt),
-        ),
-    )
-    .sort(
-      (a, b) =>
-        Number(new Date(b.progress.updatedAt)) -
-        Number(new Date(a.progress.updatedAt)),
-    );
-  const recent = {
-    data: {
-      entries: recentEntries,
-      unreadable: recentQueries.reduce(
-        (n, result) => n + (result.data?.unreadable ?? 0),
-        0,
-      ),
-      truncated: recentQueries.some((result) => result.data?.truncated),
-    },
-    isPending:
-      continueShelf.isPending ||
-      (recentQueries.some((result) => result.isPending) &&
-        !recentEntries.length),
-    isFetching: recentQueries.some((result) => result.isFetching),
-    error: recentQueries.find((result) => result.error)?.error,
-    refetch: () => Promise.all(recentQueries.map((result) => result.refetch())),
-  };
+  const recent = useRecentManga(
+    sources,
+    continueShelf,
+    !bookId && !catalogueId,
+  );
   const matches = useQueries({
     queries: sources.map((source) => ({
       queryKey: [
@@ -476,7 +433,7 @@ function MangaShelf({
     ) : undefined;
   const backToLibrary = () => {
     setChoosingSource(false);
-    if (parent === "library") {
+    if (parent === "library" || parent === "home") {
       void navigate(-1);
       return;
     }
@@ -505,7 +462,11 @@ function MangaShelf({
         activeBook.data,
         params.get("resume") === "1" ? backToLibrary : backToDetails,
         params.get("chapter") || undefined,
-        params.get("resume") === "1" ? "Library" : "Details",
+        params.get("resume") === "1"
+          ? parent === "home"
+            ? "Home"
+            : "Library"
+          : "Details",
         () => {
           if (parent === "details") void navigate(-1);
           else change({ read: null, chapter: null, resume: null }, true);
@@ -867,7 +828,7 @@ function MangaShelf({
   );
 }
 
-function MangaCard({
+export function MangaCard({
   book,
   progress,
   sourceName,
@@ -876,6 +837,7 @@ function MangaCard({
   lookups,
   disabled,
   onOpen,
+  returnKey,
   bookmarkControl,
   onRemoveContinue,
   removingContinue,
@@ -888,6 +850,7 @@ function MangaCard({
   lookups: CoverLookups;
   disabled?: boolean;
   onOpen: () => void;
+  returnKey?: string;
   bookmarkControl?: ReactNode;
   onRemoveContinue?: () => void;
   removingContinue?: boolean;
@@ -899,6 +862,7 @@ function MangaCard({
       <button
         className="group block w-full min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-base-100 disabled:opacity-60"
         data-manga-cover
+        data-screen-return={returnKey}
         aria-label={`${progress ? "Continue reading" : "Details for"} ${book.title}`}
         disabled={disabled}
         onClick={onOpen}

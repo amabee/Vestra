@@ -2,7 +2,7 @@ import {
   useContinueShelf,
   ContinueShelfNotice,
 } from "@/lib/use-continue-shelf";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Play } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -24,6 +24,9 @@ import {
   AnimeHubCard,
 } from "@/components/media/anime-hub-cards";
 import { AnimeFeature } from "@/components/media/anime-feature";
+import { HomeMangaContinue } from "@/components/manga/home-manga-continue";
+import { HomeScreenContinue } from "@/components/media/home-screen-continue";
+import { useScreenReturn } from "@/components/media/use-screen-return";
 import "@/styles/nova-glass.css";
 import { animeHomeModel } from "@/components/media/anime-hub-model";
 import { playlistKey } from "@/components/media/playlist-picker";
@@ -60,7 +63,7 @@ export function HomeRoute() {
     retry: false,
     staleTime: 120_000,
   });
-  const [featureIndex, setFeatureIndex] = useState(0);
+  const { workspace, slide, setSlide, remember } = useScreenReturn();
   const loading =
     watchlist.isPending ||
     history.isPending ||
@@ -204,13 +207,30 @@ export function HomeRoute() {
         />
       ));
   return (
-    <div className="anime-hub nova-media-page nova-home">
+    <div
+      ref={workspace}
+      className="anime-hub nova-media-page nova-home"
+      onClickCapture={(event) => {
+        if (
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const target = (event.target as Element).closest<HTMLElement>(
+          "[data-screen-return], [data-anime-return]",
+        );
+        if (target) remember(target);
+      }}
+    >
       {settings?.appearance.homeBanner === "dynamic" && (
         <AnimeFeature
           items={featured}
           source={hub.provider}
-          index={featureIndex}
-          onChange={setFeatureIndex}
+          index={slide}
+          onChange={setSlide}
           blurAdult={settings.privacy.blurAdultContent}
           renderPrimaryAction={(item) => {
             const resume = continueWatching.some(
@@ -291,6 +311,16 @@ export function HomeRoute() {
       >
         {cards(continueWatching, true)}
       </AnimeCarousel>
+      <HomeScreenContinue
+        progress={progress.data}
+        snapshots={[
+          ...(watchlist.data ?? []).map((row) => row.snapshot),
+          ...(history.data ?? []).map((row) => row.snapshot).reverse(),
+        ]}
+        loading={watchlist.isPending || history.isPending || progress.isPending}
+        showAdult={settings?.privacy.showAdultContent === true}
+      />
+      <HomeMangaContinue continueShelf={continueShelf} />
       {(discovery.isLoading || trending.length > 0) && (
         <AnimeCarousel
           id="trending"

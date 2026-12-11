@@ -289,6 +289,7 @@ export function AnimeCarousel({
           <div
             className="hub-carousel"
             ref={rail}
+            data-screen-shelf={id}
             onScroll={measure}
             tabIndex={0}
             aria-label={title}
