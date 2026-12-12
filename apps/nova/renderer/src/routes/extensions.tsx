@@ -71,6 +71,8 @@ function splitByKind<T extends CategorizedExtension>(
 ): KindGroup<T>[] {
   const isAnime = (type: string) => type === "onlinestream-provider";
   const isManga = (type: string) => type === "manga-provider";
+  const isPlugin = (entry: CategorizedExtension) =>
+    entry.manifest ? entry.manifest.role === "plugin" : entry.type === "plugin";
   return [
     {
       label: "Anime streaming",
@@ -87,9 +89,14 @@ function splitByKind<T extends CategorizedExtension>(
       ),
     },
     {
+      label: "Plugins",
+      items: entries.filter(isPlugin),
+    },
+    {
       label: "Other",
       items: entries.filter(
         (entry) =>
+          !isPlugin(entry) &&
           !isAnime(entry.type) &&
           !isManga(entry.type) &&
           !extensionKinds(entry).some((k) => k === "movie" || k === "tv"),
@@ -519,6 +526,7 @@ export function ExtensionsRoute() {
             <option value="manga-provider">Manga</option>
             <option value="movie">Movies</option>
             <option value="tv">Series</option>
+            <option value="plugin">Plugins</option>
             <option value="other">Other</option>
           </select>
         </div>

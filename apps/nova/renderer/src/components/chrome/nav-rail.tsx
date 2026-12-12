@@ -5,6 +5,7 @@ import { NavLink } from "react-router";
 import { SidebarAniListAccount } from "./anilist-account";
 import {
   Download,
+  Puzzle,
   Blocks,
   Clapperboard,
   Compass,
@@ -53,6 +54,7 @@ const SECTIONS = [
   {
     label: "System",
     items: [
+      { to: "/plugins", label: "Plugins", icon: Puzzle },
       { to: "/extensions", label: "Extensions", icon: Blocks },
       { to: "/settings", label: "Settings", icon: Settings },
     ],

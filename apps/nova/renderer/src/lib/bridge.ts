@@ -1,3 +1,8 @@
+import { z } from "zod";
+import {
+  pluginSummarySchema,
+  pluginPanelSchema,
+} from "@vestra/extension-host/plugin";
 import {
   continueDismissalsSchema,
   type ContinueTarget,
@@ -246,6 +251,11 @@ interface RawBridge {
     scan: () => Promise<unknown>;
     rematch: () => Promise<unknown>;
     onChanged: (listener: () => void) => () => void;
+  };
+  plugins: {
+    list: () => Promise<unknown>;
+    panel: (id: string, panel: string) => Promise<unknown>;
+    action: (id: string, panel: string, action: string) => Promise<unknown>;
   };
   extensions: {
     checkUpdates: () => Promise<unknown>;
@@ -991,6 +1001,17 @@ export const bridge = {
       raw().library.onChanged(listener),
   },
 
+  plugins: {
+    list: async () =>
+      z
+        .array(pluginSummarySchema)
+        .max(100)
+        .parse(await raw().plugins.list()),
+    panel: async (id: string, panel: string) =>
+      pluginPanelSchema.parse(await raw().plugins.panel(id, panel)),
+    action: async (id: string, panel: string, action: string) =>
+      pluginPanelSchema.parse(await raw().plugins.action(id, panel, action)),
+  },
   extensions: {
     checkUpdates: async (): Promise<ExtensionUpdateSummary[]> =>
       (await raw().extensions.checkUpdates()) as ExtensionUpdateSummary[],

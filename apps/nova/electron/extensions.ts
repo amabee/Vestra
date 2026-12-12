@@ -1,7 +1,9 @@
-import { getSettings } from "@vestra/storage";
+import { getSettings, getLocalFiles, getAllProgress } from "@vestra/storage";
+import { readExtensionData } from "./extension-data";
 import { getDriver } from "./services";
 import {
   assertMangaSourceMethods,
+  assertPluginMethods,
   assertDiscoveryMethods,
 } from "@vestra/extension-host";
 import { join } from "node:path";
@@ -121,6 +123,36 @@ async function handleWorkerMessage(message: unknown): Promise<void> {
     return;
   }
 
+  if (payload.kind === "read") {
+    const id = String(payload.id),
+      extensionId = String(payload.extensionId),
+      entry = loaded.get(extensionId);
+    try {
+      if (!entry) throw Error("This extension is not loaded.");
+      const active = async () =>
+        loaded.get(extensionId) === entry &&
+        !(await getSettings(getDriver())).extensions.secureMode;
+      const value = await readExtensionData(
+        payload.resource,
+        entry.grant,
+        {
+          library: () => getLocalFiles(getDriver()),
+          progress: () => getAllProgress(getDriver()),
+        },
+        active,
+      );
+      worker?.postMessage({ kind: "read-result", id, ok: true, value });
+    } catch (error) {
+      worker?.postMessage({
+        kind: "read-result",
+        id,
+        ok: false,
+        error: error instanceof Error ? error.message : "Data access failed.",
+      });
+    }
+    return;
+  }
+
   if (payload.kind === "fetch") {
     const id = String(payload.id);
     const extensionId = String(payload.extensionId);
@@ -173,6 +205,8 @@ export async function loadExtension(input: {
   grant: PermissionGrant;
   role?: string;
   discovery?: boolean;
+  pluginEvents?: boolean;
+  pluginActions?: boolean;
 }): Promise<string[]> {
   // The fetcher is built here, from the grant, and stays here. The worker only
   // ever receives the outcome of a request it asked for.
@@ -193,6 +227,12 @@ export async function loadExtension(input: {
     const names = Array.isArray(methods)
       ? methods.filter((m) => typeof m === "string")
       : [];
+    assertPluginMethods(
+      input.role,
+      names,
+      input.pluginEvents,
+      input.pluginActions,
+    );
     assertMangaSourceMethods(input.role, names);
     assertDiscoveryMethods(!!input.discovery, names);
     return names;
@@ -282,6 +322,10 @@ export async function loadInstalledExtensions(
         grant: record.grant,
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
+        pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginActions: record.manifest.plugin?.panels.some(
+          (p) => p.actions.length > 0,
+        ),
       });
 
       report.loaded.push(record.id);

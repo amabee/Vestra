@@ -3,7 +3,7 @@ export type CategorizedExtension = {
   type: string;
   kinds?: readonly string[];
   tags?: readonly string[];
-  manifest?: { kinds?: readonly string[] };
+  manifest?: { kinds?: readonly string[]; role?: string };
 };
 export function extensionKinds(entry: CategorizedExtension): readonly string[] {
   if (entry.manifest?.kinds) return entry.manifest.kinds;
@@ -19,9 +19,20 @@ export function matchesExtensionCategory(
   category: string,
 ): boolean {
   if (category === "all") return true;
+  if (category === "plugin")
+    return entry.manifest
+      ? entry.manifest.role === "plugin"
+      : entry.type === "plugin";
   const kinds = extensionKinds(entry);
   if (category === "movie" || category === "tv")
     return kinds.includes(category);
+  if (
+    category === "other" &&
+    (entry.manifest
+      ? entry.manifest.role === "plugin"
+      : entry.type === "plugin")
+  )
+    return false;
   if (category === "other")
     return (
       !["onlinestream-provider", "manga-provider"].includes(entry.type) &&

@@ -154,11 +154,13 @@ export function parseRegistry(
       typeof row.type === "string"
         ? row.type
         : row.sdkVersion
-          ? row.role === "manga-source"
-            ? "manga-provider"
-            : row.role === "stream-source"
-              ? "onlinestream-provider"
-              : "custom-source"
+          ? row.role === "plugin"
+            ? "plugin"
+            : row.role === "manga-source"
+              ? "manga-provider"
+              : row.role === "stream-source"
+                ? "onlinestream-provider"
+                : "custom-source"
           : "unknown";
     const language =
       typeof row.language === "string" ? row.language.toLowerCase() : "";
@@ -172,7 +174,7 @@ export function parseRegistry(
       typeof row.payload === "string" &&
       ["plugin", "custom-source", "anime-torrent-provider"].includes(type)
     )
-      unsupportedReason = `Seanime ${type} APIs are not implemented in Vestra. This source is listed for visibility.`;
+      unsupportedReason = `This ${type} uses runtime APIs that Nova does not implement. It is listed for visibility.`;
     const parsed = marketplaceEntrySchema.safeParse({
       ...row,
       type,

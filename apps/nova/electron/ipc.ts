@@ -1,3 +1,5 @@
+import { pluginIdSchema } from "@vestra/extension-host/plugin";
+import { nativePlugins } from "./native-plugins";
 import { getContinueShelf } from "./continue-shelf";
 import { continueTargetSchema } from "../shared/continue-shelf";
 import {
@@ -97,9 +99,11 @@ import {
   attachExtensionProvider,
   attachStreamSourceProvider,
   attachMangaSourceProvider,
+  attachPluginProvider,
   detachExtensionProvider,
   detachStreamSourceProvider,
   detachMangaSourceProvider,
+  detachPluginProvider,
 } from "./extension-providers";
 import { completeUnpacked, prepareUnpacked } from "./extension-unpacked";
 import { probeMedia, resolveFfprobe, skipPointsFrom } from "./media-probe";
@@ -523,6 +527,7 @@ export function registerDataIpc(): void {
         .catch((error) =>
           console.warn("[continue] Could not restore a resumed title:", error),
         );
+    void nativePlugins.emit("progress:changed");
     void emitAniList((sync) => sync.progress(saved));
     return saved;
   });
@@ -711,7 +716,11 @@ export function registerDataIpc(): void {
    * identifying them leaves the library in a state the UI cannot present:
    * paths with no titles, no artwork and nothing to link to.
    */
-  handle("library:scan", () => refreshLocalLibrary());
+  handle("library:scan", async () => {
+    const result = await refreshLocalLibrary();
+    void nativePlugins.emit("library:changed");
+    return result;
+  });
 
   /**
    * Identify everything again, including files that already carry a match.
@@ -757,17 +766,47 @@ export function registerDataIpc(): void {
 
   handle("extensions:list", () => listLoadedExtensions());
 
-  handle("extensions:call", (id: unknown, method: unknown, args: unknown) => {
-    const extensionId = parse(z.string().min(1).max(200), id, "extension id");
-    const methodName = parse(z.string().min(1).max(100), method, "method name");
+  handle(
+    "extensions:call",
+    async (id: unknown, method: unknown, args: unknown) => {
+      const extensionId = parse(z.string().min(1).max(200), id, "extension id");
+      const methodName = parse(
+        z.string().min(1).max(100),
+        method,
+        "method name",
+      );
 
-    return callExtension(
-      extensionId,
-      methodName,
-      Array.isArray(args) ? args : [],
-    );
-  });
+      if (
+        (await listInstalled(getDriver())).some(
+          (record) =>
+            record.id === extensionId && record.manifest.role === "plugin",
+        )
+      )
+        throw Error(
+          "Use the validated plugin panel and action APIs for native plugins.",
+        );
+      return callExtension(
+        extensionId,
+        methodName,
+        Array.isArray(args) ? args : [],
+      );
+    },
+  );
 
+  handle("plugins:list", () => nativePlugins.list());
+  handle("plugins:panel", (id: unknown, panel: unknown) =>
+    nativePlugins.getPanel(
+      z.string().min(1).max(100).parse(id),
+      pluginIdSchema.parse(panel),
+    ),
+  );
+  handle("plugins:action", (id: unknown, panel: unknown, action: unknown) =>
+    nativePlugins.runAction(
+      z.string().min(1).max(100).parse(id),
+      pluginIdSchema.parse(panel),
+      pluginIdSchema.parse(action),
+    ),
+  );
   handle("extensions:installed", () => listInstalled(getDriver()));
   const extensionUpdater = new ExtensionUpdater(
     getDriver(),
@@ -776,6 +815,7 @@ export function registerDataIpc(): void {
       detachExtensionProvider(record.id);
       detachStreamSourceProvider(record.id);
       detachMangaSourceProvider(record.id);
+      detachPluginProvider(record.id);
       await unloadExtension(record.id);
       if (record.enabled === false) return;
       const methods = await loadExtension({
@@ -784,12 +824,17 @@ export function registerDataIpc(): void {
         grant: record.grant,
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
+        pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginActions: record.manifest.plugin?.panels.some(
+          (p) => p.actions.length > 0,
+        ),
       });
       getProviderRegistry().setEnabled(`ext-${record.id}`, true);
       getStreamSourceRegistry().setEnabled(`ext-${record.id}`, true);
       attachExtensionProvider(record, methods);
       attachStreamSourceProvider(record, methods);
       attachMangaSourceProvider(record, methods);
+      attachPluginProvider(record, methods);
     },
     (id) => bundledManifestPath(bundledRoot(), id),
   );
@@ -947,6 +992,10 @@ export function registerDataIpc(): void {
         grant: record.grant,
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
+        pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginActions: record.manifest.plugin?.panels.some(
+          (p) => p.actions.length > 0,
+        ),
       });
 
       getProviderRegistry().setEnabled(`ext-${record.id}`, true);
@@ -954,6 +1003,7 @@ export function registerDataIpc(): void {
       attachExtensionProvider(record, methods);
       attachStreamSourceProvider(record, methods);
       attachMangaSourceProvider(record, methods);
+      attachPluginProvider(record, methods);
 
       return record;
     }),
@@ -973,6 +1023,7 @@ export function registerDataIpc(): void {
         detachExtensionProvider(id);
         detachStreamSourceProvider(id);
         detachMangaSourceProvider(id);
+        detachPluginProvider(id);
         await unloadExtension(id);
         return;
       }
@@ -987,6 +1038,10 @@ export function registerDataIpc(): void {
         grant: record.grant,
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
+        pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginActions: record.manifest.plugin?.panels.some(
+          (p) => p.actions.length > 0,
+        ),
       });
       try {
         getProviderRegistry().setEnabled(`ext-${record.id}`, true);
@@ -994,11 +1049,13 @@ export function registerDataIpc(): void {
         attachExtensionProvider(record, methods);
         attachStreamSourceProvider(record, methods);
         attachMangaSourceProvider(record, methods);
+        attachPluginProvider(record, methods);
         await setInstalledEnabled(driver, id, true);
       } catch (error) {
         detachExtensionProvider(id);
         detachStreamSourceProvider(id);
         detachMangaSourceProvider(id);
+        detachPluginProvider(id);
         await unloadExtension(id);
         throw error;
       }
@@ -1012,6 +1069,7 @@ export function registerDataIpc(): void {
       detachExtensionProvider(id);
       detachStreamSourceProvider(id);
       detachMangaSourceProvider(id);
+      detachPluginProvider(id);
       await unloadExtension(id);
       await removeInstalled(getDriver(), id);
 
@@ -1064,6 +1122,10 @@ export function registerDataIpc(): void {
         grant: record.grant,
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
+        pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginActions: record.manifest.plugin?.panels.some(
+          (p) => p.actions.length > 0,
+        ),
       });
 
       getProviderRegistry().setEnabled(`ext-${record.id}`, true);
@@ -1071,6 +1133,7 @@ export function registerDataIpc(): void {
       attachExtensionProvider(record, methods);
       attachStreamSourceProvider(record, methods);
       attachMangaSourceProvider(record, methods);
+      attachPluginProvider(record, methods);
 
       return record;
     }),

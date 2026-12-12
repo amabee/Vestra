@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { mediaKindSchema } from "@vestra/types";
+import { pluginContributionSchema } from "./plugin";
 import { discoveryManifestSchema } from "./discovery";
 
 /**
@@ -47,6 +48,7 @@ export const extensionRoleSchema = z.enum([
   "metadata",
   "stream-source",
   "manga-source",
+  "plugin",
 ]);
 
 export type ExtensionRole = z.infer<typeof extensionRoleSchema>;
@@ -94,6 +96,7 @@ export const extensionManifestSchema = z
     /** SDK 1.5: host supplies public metadata; credentials never enter the guest. */
     catalogueSource: z.literal("tmdb").optional(),
     discovery: discoveryManifestSchema.optional(),
+    plugin: pluginContributionSchema.optional(),
     author: z.string().max(120).optional(),
     homepage: z.string().url().optional(),
     description: z.string().max(2000).optional(),
@@ -113,6 +116,31 @@ export const extensionManifestSchema = z
       .optional(),
   })
   .superRefine((manifest, ctx) => {
+    if (manifest.role === "plugin") {
+      if (!/^1\.(?:[89]|[1-9]\d+)\./.test(manifest.sdkVersion))
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Native plugins require SDK 1.8 or newer.",
+        });
+      if (
+        !manifest.plugin ||
+        manifest.kinds.length ||
+        manifest.discovery ||
+        manifest.catalogueSource
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["plugin"],
+          message:
+            "Plugins must declare panels and cannot act as media sources.",
+        });
+    } else if (manifest.plugin)
+      ctx.addIssue({
+        code: "custom",
+        path: ["plugin"],
+        message: "Only plugins may contribute panels, actions and events.",
+      });
     if (
       manifest.catalogueSource &&
       (!/^1\.(?:[5-9]|[1-9]\d+)\./.test(manifest.sdkVersion) ||

@@ -15,6 +15,7 @@ import {
   SearchRoute,
   WatchlistRoute,
 } from "@/routes/collections";
+import { PluginsRoute } from "@/routes/plugins";
 import { ExtensionsRoute } from "@/routes/extensions";
 import { HomeRoute } from "@/routes/home";
 import { MangaRoute } from "@/routes/manga";
@@ -100,6 +101,7 @@ const router = createHashRouter([
       { path: "manga", element: <MangaRoute /> },
       { path: "watchlist", element: <WatchlistRoute /> },
       { path: "history", element: <HistoryRoute /> },
+      { path: "plugins", element: <PluginsRoute /> },
       { path: "extensions", element: <ExtensionsRoute /> },
       { path: "sources", element: <Navigate to="/extensions" replace /> },
       {

@@ -53,12 +53,15 @@ export async function prepareExtensionReview(
       version:
         typeof document.version === "string" ? document.version : "0.0.0",
       type:
-        document.role === "manga-source" || document.type === "manga-provider"
-          ? "manga-provider"
-          : document.role === "stream-source" ||
-              document.type === "onlinestream-provider"
-            ? "onlinestream-provider"
-            : "custom-source",
+        document.role === "plugin"
+          ? "plugin"
+          : document.role === "manga-source" ||
+              document.type === "manga-provider"
+            ? "manga-provider"
+            : document.role === "stream-source" ||
+                document.type === "onlinestream-provider"
+              ? "onlinestream-provider"
+              : "custom-source",
       manifestURI: url,
       payloadURI: "",
       registryUrl: "direct:manifest",

@@ -22,6 +22,8 @@ async function runner(config) {
     let pauses = 0;
     for (const action of ["list", "dismiss", "restore"])
       handleIpc("continue-shelf:" + action, () => ({}));
+    for (const action of ["list", "panel", "action"])
+      handleIpc("plugins:" + action, () => []);
     handleIpc("extensions:updates", () => []);
     handleIpc("app:version", () => "fixture");
     handleIpc("anilist-account:status", () => ({ connected: false }));
@@ -66,6 +68,10 @@ async function runner(config) {
       await main.webContents.executeJavaScript("vestra.continueShelf.list()"),
       {},
     );
+    assert.deepEqual(
+      await main.webContents.executeJavaScript("vestra.plugins.list()"),
+      [],
+    );
     const rogue = create(config.preload);
     await rogue.loadFile(page);
     assert.equal(
@@ -93,9 +99,22 @@ async function runner(config) {
         ),
         true,
       );
+    for (const action of ["list", "panel", "action"])
+      assert.equal(
+        await rogue.webContents.executeJavaScript(
+          "vestra.plugins." +
+            action +
+            '("test","main","run").then(()=>false,()=>true)',
+        ),
+        true,
+      );
     const player = create(config.playerPreload);
     secureWindow(player, "player", pathToFileURL(page).href);
     await player.loadFile(page);
+    assert.equal(
+      await player.webContents.executeJavaScript("typeof vestra.plugins"),
+      "undefined",
+    );
     assert.equal(
       await player.webContents.executeJavaScript("typeof vestra.continueShelf"),
       "undefined",
