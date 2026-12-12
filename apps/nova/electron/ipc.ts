@@ -1,4 +1,7 @@
-import { pluginIdSchema } from "@vestra/extension-host/plugin";
+import {
+  pluginIdSchema,
+  pluginAnimeIdSchema,
+} from "@vestra/extension-host/plugin";
 import { nativePlugins } from "./native-plugins";
 import { getContinueShelf } from "./continue-shelf";
 import { continueTargetSchema } from "../shared/continue-shelf";
@@ -794,10 +797,11 @@ export function registerDataIpc(): void {
   );
 
   handle("plugins:list", () => nativePlugins.list());
-  handle("plugins:panel", (id: unknown, panel: unknown) =>
+  handle("plugins:panel", (id: unknown, panel: unknown, animeId: unknown) =>
     nativePlugins.getPanel(
       z.string().min(1).max(100).parse(id),
       pluginIdSchema.parse(panel),
+      pluginAnimeIdSchema.optional().parse(animeId),
     ),
   );
   handle("plugins:action", (id: unknown, panel: unknown, action: unknown) =>

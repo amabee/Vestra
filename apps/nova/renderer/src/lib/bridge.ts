@@ -254,7 +254,7 @@ interface RawBridge {
   };
   plugins: {
     list: () => Promise<unknown>;
-    panel: (id: string, panel: string) => Promise<unknown>;
+    panel: (id: string, panel: string, animeId?: number) => Promise<unknown>;
     preview: (id: string, panel: string, item: string) => Promise<unknown>;
     action: (id: string, panel: string, action: string) => Promise<unknown>;
   };
@@ -1015,8 +1015,8 @@ export const bridge = {
         .array(pluginSummarySchema)
         .max(100)
         .parse(await raw().plugins.list()),
-    panel: async (id: string, panel: string) =>
-      pluginPanelSchema.parse(await raw().plugins.panel(id, panel)),
+    panel: async (id: string, panel: string, animeId?: number) =>
+      pluginPanelSchema.parse(await raw().plugins.panel(id, panel, animeId)),
     action: async (id: string, panel: string, action: string) =>
       pluginPanelSchema.parse(await raw().plugins.action(id, panel, action)),
   },

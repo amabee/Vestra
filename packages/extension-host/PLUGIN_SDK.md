@@ -28,3 +28,7 @@ A panel may return `layout: "news"` for a featured story and responsive image-ca
 Nova binds requests to the current panel’s items, validates the preview object, requires network permission and an exact approved HTTPS host, and downloads image bytes through its DNS-guarded transport. Redirects, credentials, nonstandard ports, SVG and non-raster responses are refused. PNG, JPEG and WebP are accepted up to 2 MiB with an eight-second download budget. The renderer receives a validated image data URL, never a guest-supplied remote image address. A bounded 32-entry / 16 MiB memory cache reduces repeat downloads. Disabling or replacing a plugin invalidates pending results. No publisher HTML is mounted or executed. Image failures retain an accessible text-first fallback card.
 
 List panels remain the default for SDK 1.8 plugins. The preview update requires a new Nova build; v0.2.14 implements SDK 1.8.
+
+## Anime context (SDK 1.10)
+
+A manifest panel can declare `context: "anilist-anime"`. When opened for a selected AniList anime, Nova passes `{ animeId }` as the second argument to `getPanel`. This value is a positive numeric AniList ID. Opening the panel from Plugins may omit context; return an instruction in that case. Context panels currently support read-only list results without actions or previews.

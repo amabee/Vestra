@@ -25,6 +25,7 @@ export const pluginContributionSchema = z
             title: z.string().min(1).max(80),
             actions: z.array(pluginActionSchema).max(8).default([]),
             previews: z.boolean().default(false),
+            context: z.literal("anilist-anime").optional(),
           })
           .strict(),
       )
@@ -87,12 +88,19 @@ export type PluginPanel = z.infer<typeof pluginPanelSchema>;
 export const pluginPreviewSchema = z
   .object({ imageUrl: linkSchema.optional() })
   .strict();
+export const pluginAnimeIdSchema = z.number().int().min(1).max(2147483647);
 export const pluginSummarySchema = z.object({
   id: z.string().min(1).max(100),
   name: z.string().min(1).max(120),
   description: z.string().max(2000),
   panels: z
-    .array(z.object({ id: pluginIdSchema, title: z.string().min(1).max(80) }))
+    .array(
+      z.object({
+        id: pluginIdSchema,
+        title: z.string().min(1).max(80),
+        context: z.literal("anilist-anime").optional(),
+      }),
+    )
     .max(8),
 });
 export type PluginSummary = z.infer<typeof pluginSummarySchema>;
@@ -168,9 +176,10 @@ export class NativePluginRegistry {
         id: r.id,
         name: r.name,
         description: r.manifest.description ?? "",
-        panels: r.manifest.plugin!.panels.map(({ id, title }) => ({
+        panels: r.manifest.plugin!.panels.map(({ id, title, context }) => ({
           id,
           title,
+          ...(context ? { context } : {}),
         })),
       }));
   }
@@ -252,13 +261,17 @@ export class NativePluginRegistry {
       return this.loadImage(preview.imageUrl, grant);
     });
   }
-  getPanel(id: string, panelId: string) {
+  getPanel(id: string, panelId: string, animeId?: number) {
     return this.enqueue(id, async (entry) => {
-      this.panel(entry, panelId);
+      const declared = this.panel(entry, panelId);
+      const args: unknown[] = [panelId];
+      if (declared.context === "anilist-anime" && animeId !== undefined) {
+        args.push({ animeId: pluginAnimeIdSchema.parse(animeId) });
+      }
       return this.validate(
         entry,
         panelId,
-        await this.call(id, "getPanel", [panelId]),
+        await this.call(id, "getPanel", args),
       );
     });
   }

@@ -74,6 +74,20 @@ export function AnimeDetails() {
   const { data: settings } = useSettings();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
   const identity = ref ? mediaKey(ref) : "";
+  const aniListId =
+    ref?.source === "anilist" &&
+    /^[1-9]\d{0,9}$/.test(ref.sourceId) &&
+    Number(ref.sourceId) <= 2147483647
+      ? ref.sourceId
+      : null;
+  const plugins = useQuery({
+    queryKey: ["plugins"],
+    queryFn: () => bridge.plugins.list(),
+    enabled: !!aniListId,
+  });
+  const watchOrder = plugins.data
+    ?.find((p) => p.id === "vestra-watch-order")
+    ?.panels.find((p) => p.context === "anilist-anime");
   const extensions = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -558,6 +572,23 @@ export function AnimeDetails() {
                 <ListPlus size={17} />
                 Add to playlist
               </button>
+              {aniListId && watchOrder && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate(
+                      "/plugins?" +
+                        new URLSearchParams({
+                          plugin: "vestra-watch-order",
+                          panel: watchOrder.id,
+                          animeId: aniListId,
+                        }),
+                    )
+                  }
+                >
+                  <Film size={17} /> Watch order
+                </button>
+              )}
             </div>
             {params.has("resumeEpisode") && !recovery && !busy && (
               <p role="status" className="anime-message">

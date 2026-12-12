@@ -118,6 +118,24 @@ export const extensionManifestSchema = z
   .superRefine((manifest, ctx) => {
     if (manifest.role === "plugin") {
       if (
+        manifest.plugin?.panels.some(
+          (p) =>
+            p.context &&
+            (!/^1\.(?:1[0-9]|[2-9][0-9]|[1-9][0-9]{2,})\./.test(
+              manifest.sdkVersion,
+            ) ||
+              p.actions.length ||
+              p.previews),
+        )
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["plugin"],
+          message:
+            "Anime context requires SDK 1.10 or newer and a panel without actions or previews.",
+        });
+      }
+      if (
         manifest.plugin?.panels.some((p) => p.previews) &&
         !/^1\.(?:9|[1-9]\d+)\./.test(manifest.sdkVersion)
       )
