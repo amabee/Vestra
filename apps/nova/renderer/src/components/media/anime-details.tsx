@@ -97,6 +97,7 @@ export function AnimeDetails() {
       label: "Similar anime",
       icon: Sparkles,
     },
+    { id: "vestra-anime-trailers", label: "Trailer", icon: Film },
   ].flatMap((tool) => {
     const panel = plugins.data
       ?.find((plugin) => plugin.id === tool.id)
