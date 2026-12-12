@@ -67,7 +67,7 @@ export function NavRail() {
   return (
     <nav
       aria-label="Main navigation"
-      className="nova-nav-rail flex min-h-0 w-14 shrink-0 flex-col items-center gap-4 border-r rule py-4"
+      className="nova-nav-rail select-none flex min-h-0 w-14 shrink-0 flex-col items-center gap-4 border-r rule py-4"
     >
       <div className="nova-nav-sections flex min-h-0 w-full flex-col items-center gap-6 overflow-y-auto overflow-x-hidden">
         {SECTIONS.map((section) => (
@@ -146,6 +146,7 @@ function RailLink({
   return (
     <NavLink
       ref={anchor}
+      draggable={false}
       onMouseEnter={() => {
         if (mode === "intent" || mode === "faster-intent")
           timer.current = setTimeout(preload, mode === "intent" ? 180 : 40);

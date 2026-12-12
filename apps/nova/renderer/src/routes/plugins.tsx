@@ -106,6 +106,7 @@ function PluginPanelView({
 }) {
   const cache = useQueryClient(),
     key = ["plugin-panel", id, panelId, animeId];
+  const [playing, setPlaying] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const content = useQuery({
     queryKey: key,
@@ -226,6 +227,24 @@ function PluginPanelView({
                           )}
                         </div>
                       </div>
+                      {id === "vestra-anime-themes" &&
+                        item.url &&
+                        isThemeClip(item.url) && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-pressed={playing === item.url}
+                            onClick={() =>
+                              setPlaying(
+                                playing === item.url ? null : item.url!,
+                              )
+                            }
+                          >
+                            {playing === item.url
+                              ? "Close player"
+                              : "Play theme"}
+                          </button>
+                        )}
                       {item.url && (
                         <button
                           className="btn btn-ghost btn-sm"
@@ -246,6 +265,19 @@ function PluginPanelView({
                         </button>
                       )}
                     </div>
+                    {id === "vestra-anime-themes" &&
+                      item.url &&
+                      item.url === playing &&
+                      isThemeClip(item.url) && (
+                        <video
+                          className="mt-3 max-h-96 w-full max-w-2xl rounded-lg bg-black"
+                          src={item.url}
+                          controls
+                          autoPlay
+                          playsInline
+                          aria-label={item.title}
+                        />
+                      )}
                   </li>
                 ))}
               </ul>
@@ -255,4 +287,8 @@ function PluginPanelView({
       )}
     </section>
   );
+}
+
+function isThemeClip(url: string) {
+  return /^https:\/\/v\.animethemes\.moe\/[A-Za-z0-9_.-]+\.webm$/.test(url);
 }

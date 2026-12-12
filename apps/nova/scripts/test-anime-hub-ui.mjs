@@ -119,6 +119,8 @@ try {
  await until('fixture.location.pathname==="/" && document.querySelector(".nova-home")');
  await run('fixture.navigate("/?source=ext-one")');
  await until('[...document.querySelectorAll("select")].find(el=>el.getAttribute("aria-label")==="Streaming extension")?.value==="ext-one"');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-nav-rail")).userSelect'),"none");
+ assert.equal(await run('document.querySelector(".nova-nav-link[aria-current=page]").draggable'),false);
  console.log('PASS Home carousel, landscape Continue cards, shared Ctrl+K search, source retention, theme switch, and rail navigation');
  await until('document.querySelector("#continue-heading") && document.querySelectorAll(".hub-card").length>=5');
  await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Remove Watching Anime from Continue").click()');
