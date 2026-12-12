@@ -1,27 +1,47 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "d56c409cb393984de787ba43bf047588869e6f2b",
+  "revision": "17a7f3e3b9f67dbfcc578a242522c77c196083c8",
   "files": [
     {
       "path": "extensions/README.md",
       "sha256": "51cce45bc588f1887f93ea6a53a3ff6912deb3bfd51617cac227aab75613aa72"
     },
     {
+      "path": "extensions/anilist-forums/README.md",
+      "sha256": "53b61a630498c8e85f1111f44b4a550d11c370c285e394f6ba785be7f34e041e"
+    },
+    {
+      "path": "extensions/anilist-forums/icon.svg",
+      "sha256": "3f849c70b21675a4e63cd044b7d06d92d0019d4fddaff1ce9835e994c51b44a9"
+    },
+    {
+      "path": "extensions/anilist-forums/index.js",
+      "sha256": "151221eb1a104317ac0fb97e3e3d35f02863214d0fad56e9115ce73cf41af6cd"
+    },
+    {
+      "path": "extensions/anilist-forums/manifest.json",
+      "sha256": "1e83dd8a94706849b281f3aace8493318981884b3a38567a58c436d8a4a8d44b"
+    },
+    {
+      "path": "extensions/anilist-forums/src/source.js",
+      "sha256": "1e719b791c374d4fd4f19e3ccf08ba0f804c656de1adf79c6e022c371c2ce2bd"
+    },
+    {
       "path": "extensions/anime-news/README.md",
-      "sha256": "7d064b8dfc1142d348425d4ab3d753b23dd85d4d9cfc449a149a4fcea213c7f7"
+      "sha256": "f3158d653ff84cfb45458dd68a6dfd6c814e37192b3ee792275d6b8a3177f797"
     },
     {
       "path": "extensions/anime-news/index.js",
-      "sha256": "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376"
+      "sha256": "123af0f9b0ae87b3b396a0a6931189499e762001ee0db34af3bd3d9c2e6dfcd9"
     },
     {
       "path": "extensions/anime-news/manifest.json",
-      "sha256": "98c93ca87c1025c499aabd1a11deb9243066d471abb8acb44962a85e0af24ba4"
+      "sha256": "d275c1b6942e83e9665c58121bda31c03f31b311e632f37ddfc6f91d2b57854c"
     },
     {
       "path": "extensions/anime-news/src/source.js",
-      "sha256": "cb54c1871ac0221f7e76dcea92ecd2cdcbc46d6a8336fa5b4a7e12012af0488f"
+      "sha256": "267ceda9d7ea8ab5b160ed8c85a72d616cc0e098733d9be442ca2b5f621f6679"
     },
     {
       "path": "extensions/animeav1/README.md",
@@ -825,7 +845,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "90357a0891f409dfc44a2975904753b7d4f9bcb31f344063f360bf29ed7c4ed9"
+      "sha256": "c13a1d256e218d84b336d72c436db1c19667d5dfe74a7438ff077465d3a4fc37"
     },
     {
       "path": "extensions/shiro/README.md",

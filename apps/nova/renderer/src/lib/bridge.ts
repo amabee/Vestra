@@ -255,6 +255,7 @@ interface RawBridge {
   plugins: {
     list: () => Promise<unknown>;
     panel: (id: string, panel: string) => Promise<unknown>;
+    preview: (id: string, panel: string, item: string) => Promise<unknown>;
     action: (id: string, panel: string, action: string) => Promise<unknown>;
   };
   extensions: {
@@ -1002,6 +1003,13 @@ export const bridge = {
   },
 
   plugins: {
+    preview: async (id: string, panel: string, item: string) =>
+      z
+        .string()
+        .max(2800000)
+        .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
+        .nullable()
+        .parse(await raw().plugins.preview(id, panel, item)),
     list: async () =>
       z
         .array(pluginSummarySchema)

@@ -44,6 +44,115 @@ const panel = () => ({
   actions: [{ id: "increment", label: "Increment" }],
 });
 const methods = ["getPanel", "runAction", "onEvent"];
+describe("plugin previews", () => {
+  const make = () =>
+    ({
+      ...record(),
+      manifest: extensionManifestSchema.parse({
+        ...definition,
+        sdkVersion: "1.9.0",
+        permissions: ["network"],
+        hosts: ["example.org"],
+        plugin: {
+          ...definition.plugin,
+          panels: [{ ...definition.plugin.panels[0], previews: true }],
+        },
+      }),
+      grant: {
+        extensionId: definition.id,
+        granted: ["network"],
+        allowedHosts: ["example.org"],
+        grantedForVersion: "1.0.0",
+        grantedAt: new Date().toISOString(),
+      },
+    }) as InstalledExtension;
+  it("requires declared preview methods and SDK 1.9", () => {
+    expect(
+      extensionManifestSchema.safeParse({
+        ...make().manifest,
+        sdkVersion: "1.8.0",
+      }).success,
+    ).toBe(false);
+    expect(() =>
+      new NativePluginRegistry(
+        async () => panel(),
+        () => true,
+      ).attach(make(), methods),
+    ).toThrow("getPreview");
+  });
+  it("binds images to current items and exact approved hosts, never accepting renderer URLs", async () => {
+    let raw: unknown = { imageUrl: "https://example.org/image.jpg" };
+    const image = vi.fn(async () => "data:image/jpeg;base64,/9j/"),
+      registry = new NativePluginRegistry(
+        async (_, method) =>
+          method === "getPanel" ? { ...panel(), layout: "news" } : raw,
+        () => true,
+        undefined,
+        image,
+      );
+    registry.attach(make(), [...methods, "getPreview"]);
+    await expect(
+      registry.getPreview(definition.id, "main", "one"),
+    ).rejects.toThrow("current");
+    await registry.getPanel(definition.id, "main");
+    expect(await registry.getPreview(definition.id, "main", "one")).toContain(
+      "data:image",
+    );
+    for (const imageUrl of [
+      "https://example.org.evil.test/a",
+      "https://example.org:8443/a",
+      "http://example.org/a",
+      "file:///secret",
+      "https://user:pass@example.org/a",
+    ]) {
+      raw = { imageUrl };
+      await expect(
+        registry.getPreview(definition.id, "main", "one"),
+      ).rejects.toThrow();
+    }
+    raw = {};
+    expect(await registry.getPreview(definition.id, "main", "one")).toBeNull();
+    await expect(
+      registry.getPreview(definition.id, "main", "other"),
+    ).rejects.toThrow("current");
+    expect(image).toHaveBeenCalledTimes(1);
+    const denied = make();
+    denied.grant = { ...denied.grant, granted: [] };
+    registry.attach(denied, [...methods, "getPreview"]);
+    await registry.getPanel(definition.id, "main");
+    await expect(
+      registry.getPreview(definition.id, "main", "one"),
+    ).rejects.toThrow("permission");
+  });
+  it("rejects an image that finishes after a plugin is disabled", async () => {
+    let release!: (value: string) => void;
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const registry = new NativePluginRegistry(
+      async (_, method) =>
+        method === "getPanel"
+          ? panel()
+          : { imageUrl: "https://example.org/a.jpg" },
+      () => true,
+      undefined,
+      async () => {
+        started();
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      },
+    );
+    registry.attach(make(), [...methods, "getPreview"]);
+    await registry.getPanel(definition.id, "main");
+    const pending = registry.getPreview(definition.id, "main", "one");
+    await ready;
+    registry.detach(definition.id);
+    release("data:image/jpeg;base64,/9j/");
+    await expect(pending).rejects.toThrow("disabled");
+  });
+});
 describe("native plugin boundary", () => {
   it("requires SDK 1.8, declared panels and a separate role", () => {
     expect(extensionManifestSchema.safeParse(definition).success).toBe(true);

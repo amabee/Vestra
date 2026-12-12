@@ -1,8 +1,8 @@
 {
   "id": "vestra-anime-news",
   "name": "Anime News",
-  "version": "1.0.0",
-  "sdkVersion": "1.8.0",
+  "version": "1.1.0",
+  "sdkVersion": "1.9.0",
   "main": "index.js",
   "role": "plugin",
   "kinds": [],
@@ -14,13 +14,14 @@
   ],
   "author": "Vestra contributors",
   "homepage": "https://www.animenewsnetwork.com",
-  "description": "Read the latest anime news from Anime News Network in Vestra. Requires Nova native plugin support (SDK 1.8+).",
+  "description": "Anime news with visual story previews from Anime News Network. Requires Nova SDK 1.9 or newer.",
   "plugin": {
     "panels": [
       {
         "id": "latest",
         "title": "Latest anime news",
-        "actions": []
+        "actions": [],
+        "previews": true
       }
     ],
     "events": []

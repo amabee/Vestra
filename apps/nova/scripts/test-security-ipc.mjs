@@ -22,7 +22,7 @@ async function runner(config) {
     let pauses = 0;
     for (const action of ["list", "dismiss", "restore"])
       handleIpc("continue-shelf:" + action, () => ({}));
-    for (const action of ["list", "panel", "action"])
+    for (const action of ["list", "panel", "action", "preview"])
       handleIpc("plugins:" + action, () => []);
     handleIpc("extensions:updates", () => []);
     handleIpc("app:version", () => "fixture");
@@ -99,7 +99,7 @@ async function runner(config) {
         ),
         true,
       );
-    for (const action of ["list", "panel", "action"])
+    for (const action of ["list", "panel", "action", "preview"])
       assert.equal(
         await rogue.webContents.executeJavaScript(
           "vestra.plugins." +

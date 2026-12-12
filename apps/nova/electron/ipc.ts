@@ -807,6 +807,13 @@ export function registerDataIpc(): void {
       pluginIdSchema.parse(action),
     ),
   );
+  handle("plugins:preview", (id: unknown, panel: unknown, item: unknown) =>
+    nativePlugins.getPreview(
+      z.string().min(1).max(100).parse(id),
+      pluginIdSchema.parse(panel),
+      z.string().min(1).max(120).parse(item),
+    ),
+  );
   handle("extensions:installed", () => listInstalled(getDriver()));
   const extensionUpdater = new ExtensionUpdater(
     getDriver(),
@@ -825,6 +832,7 @@ export function registerDataIpc(): void {
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
         pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
         pluginActions: record.manifest.plugin?.panels.some(
           (p) => p.actions.length > 0,
         ),
@@ -993,6 +1001,7 @@ export function registerDataIpc(): void {
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
         pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
         pluginActions: record.manifest.plugin?.panels.some(
           (p) => p.actions.length > 0,
         ),
@@ -1039,6 +1048,7 @@ export function registerDataIpc(): void {
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
         pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
         pluginActions: record.manifest.plugin?.panels.some(
           (p) => p.actions.length > 0,
         ),
@@ -1123,6 +1133,7 @@ export function registerDataIpc(): void {
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
         pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
         pluginActions: record.manifest.plugin?.panels.some(
           (p) => p.actions.length > 0,
         ),

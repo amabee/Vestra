@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { Page, PageHeader } from "@/components/layout/page";
+import { NewsPanel } from "@/components/plugins/news-panel";
 export function PluginsRoute() {
   const [params, setParams] = useSearchParams();
   const list = useQuery({
@@ -176,6 +177,24 @@ function PluginPanelView({
               <p className="mt-6 rounded-box border rule p-6">
                 {content.data.emptyMessage}
               </p>
+            ) : content.data.layout === "news" ? (
+              <NewsPanel
+                id={id}
+                panelId={panelId}
+                items={content.data.items}
+                onOpen={(url) => {
+                  setLinkError(null);
+                  void bridge.shell
+                    .openExternal(url)
+                    .catch((error) =>
+                      setLinkError(
+                        error instanceof Error
+                          ? error.message
+                          : "Browser unavailable.",
+                      ),
+                    );
+                }}
+              />
             ) : (
               <ul className="mt-6 divide-y divide-base-content/10">
                 {content.data.items.map((item) => (

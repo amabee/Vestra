@@ -222,6 +222,8 @@ export interface ExtensionManifest {
       id: string;
       title: string;
       actions?: { id: string; label: string }[];
+      /** SDK 1.9 lazy article-image previews. */
+      previews?: boolean;
     }[];
     events?: ("app:ready" | "library:changed" | "progress:changed")[];
   };
