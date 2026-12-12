@@ -44,6 +44,35 @@ const panel = () => ({
   actions: [{ id: "increment", label: "Increment" }],
 });
 const methods = ["getPanel", "runAction", "onEvent"];
+it("passes only the selected AniList ID to a declared context panel", async () => {
+  const call = vi.fn(async () => ({ title: "Watch order", items: [] }));
+  const registry = new NativePluginRegistry(call, () => true);
+  registry.attach(record(), methods);
+  await registry.getPanel(definition.id, "main", 16498);
+  expect(call).toHaveBeenLastCalledWith(definition.id, "getPanel", ["main"]);
+  const contextual = {
+    ...definition,
+    sdkVersion: "1.10.0",
+    plugin: {
+      panels: [{ id: "main", title: "Watch order", context: "anilist-anime" }],
+    },
+  };
+  expect(
+    extensionManifestSchema.safeParse({ ...contextual, sdkVersion: "1.9.0" })
+      .success,
+  ).toBe(false);
+  registry.attach(
+    { ...record(), manifest: extensionManifestSchema.parse(contextual) },
+    ["getPanel"],
+  );
+  await registry.getPanel(definition.id, "main", 16498);
+  expect(call).toHaveBeenLastCalledWith(definition.id, "getPanel", [
+    "main",
+    { animeId: 16498 },
+  ]);
+  await expect(registry.getPanel(definition.id, "main", -1)).rejects.toThrow();
+});
+
 describe("plugin previews", () => {
   const make = () =>
     ({
