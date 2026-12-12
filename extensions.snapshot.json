@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "1769defab587ca3f8027610a7fdfe6b9bdbb3c6d",
+  "revision": "d56c409cb393984de787ba43bf047588869e6f2b",
   "files": [
     {
       "path": "extensions/README.md",
@@ -737,11 +737,11 @@
     },
     {
       "path": "extensions/moviebox/index.js",
-      "sha256": "eeb7cf32fe00188c0373e79b79606efad61bb9751bbd214b50626c7908bb9a63"
+      "sha256": "9ff7f2fd6d69e51a3fc738cd2778c7c1782780c07c5ff49876c314b5871543e3"
     },
     {
       "path": "extensions/moviebox/manifest.json",
-      "sha256": "29de105ad6151c243e82e7b89f10ca4de5ae79473f4959259330c588306128cd"
+      "sha256": "a2b5cb98d056c6d8e1a0e2bcdd63c26867586483d1b1239445cf33f013b838be"
     },
     {
       "path": "extensions/mynimeku/README.md",
@@ -825,7 +825,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "3a7061dfb45327e6b46b4dcaa0fa907a28ad07ec93f8baef7bfa878d5060298f"
+      "sha256": "90357a0891f409dfc44a2975904753b7d4f9bcb31f344063f360bf29ed7c4ed9"
     },
     {
       "path": "extensions/shiro/README.md",
