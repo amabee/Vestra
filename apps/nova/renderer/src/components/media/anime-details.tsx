@@ -32,8 +32,9 @@ import {
   RotateCcw,
   Star,
   Sparkles,
+  ChevronDown,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
@@ -87,11 +88,21 @@ export function AnimeDetails() {
     queryFn: () => bridge.plugins.list(),
     enabled: !!aniListId,
   });
+  const animeToolsId = useId();
   const animeTools = [
     { id: "vestra-watch-order", label: "Watch order", icon: Film },
     { id: "vestra-anime-themes", label: "Openings & endings", icon: Music2 },
-    { id: "vestra-anime-recommendations", label: "Similar anime", icon: Sparkles },
-  ];
+    {
+      id: "vestra-anime-recommendations",
+      label: "Similar anime",
+      icon: Sparkles,
+    },
+  ].flatMap((tool) => {
+    const panel = plugins.data
+      ?.find((plugin) => plugin.id === tool.id)
+      ?.panels.find((panel) => panel.context === "anilist-anime");
+    return panel ? [{ ...tool, panelId: panel.id }] : [];
+  });
   const extensions = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -576,31 +587,38 @@ export function AnimeDetails() {
                 <ListPlus size={17} />
                 Add to playlist
               </button>
-              {aniListId &&
-                animeTools.map(({ id, label, icon: Icon }) => {
-                  const panel = plugins.data
-                    ?.find((plugin) => plugin.id === id)
-                    ?.panels.find((panel) => panel.context === "anilist-anime");
-                  if (!panel) return null;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() =>
-                        navigate(
-                          "/plugins?" +
+              {aniListId && animeTools.length > 0 && (
+                <>
+                  <button type="button" popoverTarget={animeToolsId}>
+                    <Sparkles size={17} aria-hidden="true" />
+                    Anime tools
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </button>
+                  <ul
+                    id={animeToolsId}
+                    popover="auto"
+                    className="anime-tools-popover"
+                    aria-label="Anime tools"
+                  >
+                    {animeTools.map(({ id, label, icon: Icon, panelId }) => (
+                      <li key={id}>
+                        <Link
+                          to={
+                            "/plugins?" +
                             new URLSearchParams({
                               plugin: id,
-                              panel: panel.id,
+                              panel: panelId,
                               animeId: aniListId,
-                            }),
-                        )
-                      }
-                    >
-                      <Icon size={17} /> {label}
-                    </button>
-                  );
-                })}
+                            })
+                          }
+                        >
+                          <Icon size={17} aria-hidden="true" /> {label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
             {params.has("resumeEpisode") && !recovery && !busy && (
               <p role="status" className="anime-message">
