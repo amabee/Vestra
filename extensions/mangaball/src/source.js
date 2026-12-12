@@ -1,6 +1,6 @@
 // Adapted from Seanime Providers (MIT), Copyright (c) 2025 Pal.
 import {reader,pageOptions,asset,pages} from "../../../lib/manga-common.js";
-const ORIGIN="https://mangaball.com",HOSTS=["mangaball.com","bulbasaur.poke-black-and-white.net","cdn.mangaupdates.com"];
+const ORIGIN="https://mangaball.net",HOSTS=["mangaball.net","bulbasaur.poke-black-and-white.net","cdn.mangaupdates.com"];
 function identity(value){if(typeof value!=="string"||!/^[a-z0-9_-]{1,200}$/i.test(value))throw Error("Invalid MangaBall identity.");return value;}
 export function activate({host}) {
  const read=reader(host,ORIGIN);

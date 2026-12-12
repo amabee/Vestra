@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "6c70dda9f0443e7d696d0cefa07e4c6ea0f467f9",
+  "revision": "e4f557a94de28e83dda6f7543e449bfd34c1a82e",
   "files": [
     {
       "path": "extensions/README.md",
@@ -62,6 +62,38 @@
     {
       "path": "extensions/anime-news/src/source.js",
       "sha256": "267ceda9d7ea8ab5b160ed8c85a72d616cc0e098733d9be442ca2b5f621f6679"
+    },
+    {
+      "path": "extensions/anime-recommendations/README.md",
+      "sha256": "3005bcb316a778ce43330c624627c97add3e96fa5b04612a9355a986f4ffac53"
+    },
+    {
+      "path": "extensions/anime-recommendations/index.js",
+      "sha256": "38db22d4316afc9df8c3ea27b194f39f4cb0c658392ca01ea22c15ff3739a043"
+    },
+    {
+      "path": "extensions/anime-recommendations/manifest.json",
+      "sha256": "d592e034d038ad1de66f7120f26f59be2ea734d27f19fb1652473f8eb8fd9d0f"
+    },
+    {
+      "path": "extensions/anime-recommendations/src/source.js",
+      "sha256": "fb2dc048107b675d3638bcf7d96038ca133340a0621fe1798ad6e4417c7d00b1"
+    },
+    {
+      "path": "extensions/anime-themes/README.md",
+      "sha256": "ddf55777fe9862ae57ad1e237913ecd4457dc73878e11b6266a53361a82118eb"
+    },
+    {
+      "path": "extensions/anime-themes/index.js",
+      "sha256": "f04c8cff14c30bcdcc367f43e356d498901d3fa16f140727bbed2fae936e7375"
+    },
+    {
+      "path": "extensions/anime-themes/manifest.json",
+      "sha256": "f997bde0abe4004e20c82f5a7fb4719dbf48eb5963ddacdab727fce405afdb4e"
+    },
+    {
+      "path": "extensions/anime-themes/src/source.js",
+      "sha256": "b9b99b1b8caf6ac27afabca6f205bbee0a311039d568bc195622eef29ec3f23f"
     },
     {
       "path": "extensions/animeav1/README.md",
@@ -242,6 +274,22 @@
     {
       "path": "extensions/animeunitymirror/src/source.js",
       "sha256": "da69d0f76c79bc99dc215006d3d9a72ce7258b22b7b259b7fe59f5c9701ab619"
+    },
+    {
+      "path": "extensions/animeworld/README.md",
+      "sha256": "1a0f2af86403caca88f9dcdf4404b116750ddb5cd506ea98e030854f4a858ac0"
+    },
+    {
+      "path": "extensions/animeworld/index.js",
+      "sha256": "a9307ce7c639ffdc160874f248961c6b45383d85abcf21e429f3d31fbc61be81"
+    },
+    {
+      "path": "extensions/animeworld/manifest.json",
+      "sha256": "60141d0890c1dbeaafe98788bd66abd352fe6be1e36eae73bb73ce6fc32b1bbe"
+    },
+    {
+      "path": "extensions/animeworld/src/source.js",
+      "sha256": "bc749e8191b34bd676651c56d8cccc424bc02a87e7d34c78d0c46538693e95d3"
     },
     {
       "path": "extensions/anitube/README.md",
@@ -557,15 +605,15 @@
     },
     {
       "path": "extensions/mangaball/index.js",
-      "sha256": "dd9cef2c0f032c58a7b46d17cd3342bdd57d89986c8792f2923fe190611114a1"
+      "sha256": "c18a3c83bb0176785daeb90528ca755adf8a221b1c800edcb5124164fe96e11d"
     },
     {
       "path": "extensions/mangaball/manifest.json",
-      "sha256": "bc055dafc3e9d972b8acf07640716a0d8ab70bd83441f5de691aff1b753f74c7"
+      "sha256": "75564431780715f82614f4c1baaaa4429e5753d6c5636e3e80c216fbbd3aec74"
     },
     {
       "path": "extensions/mangaball/src/source.js",
-      "sha256": "d3863e2100858a5fc060588dd0645b988a0d516e4f4eb236621f49e17f130c1e"
+      "sha256": "5cd9891fefd5b1b5162ace6806e599b62785a2e8aaf938c55e8b20a13ac9fd40"
     },
     {
       "path": "extensions/mangabuddy/README.md",
@@ -885,7 +933,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "3da8dc6a5b5bdbf4cf571ae5e1d80d69171eb9917afce013ae5a870d1ddd7fc1"
+      "sha256": "5e293d65e29fe3985ca801b8a19e605b2d6b3b9fdf04e12dc727f1cd03bb043e"
     },
     {
       "path": "extensions/shiro/README.md",

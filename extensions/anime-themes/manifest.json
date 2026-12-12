@@ -1,0 +1,28 @@
+{
+  "id": "vestra-anime-themes",
+  "name": "AnimeThemes Player",
+  "version": "1.0.0",
+  "sdkVersion": "1.10.0",
+  "main": "index.js",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "hosts": [
+    "graphql.animethemes.moe",
+    "v.animethemes.moe"
+  ],
+  "author": "Vestra contributors",
+  "homepage": "https://animethemes.moe",
+  "description": "Browse openings and endings on AniList anime pages. Play clips in supported Nova builds or open them in your browser.",
+  "plugin": {
+    "panels": [
+      {
+        "id": "themes",
+        "title": "Openings & endings",
+        "context": "anilist-anime"
+      }
+    ]
+  }
+}
