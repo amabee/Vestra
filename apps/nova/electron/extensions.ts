@@ -207,6 +207,7 @@ export async function loadExtension(input: {
   discovery?: boolean;
   pluginEvents?: boolean;
   pluginActions?: boolean;
+  pluginPreviews?: boolean;
 }): Promise<string[]> {
   // The fetcher is built here, from the grant, and stays here. The worker only
   // ever receives the outcome of a request it asked for.
@@ -232,6 +233,7 @@ export async function loadExtension(input: {
       names,
       input.pluginEvents,
       input.pluginActions,
+      input.pluginPreviews,
     );
     assertMangaSourceMethods(input.role, names);
     assertDiscoveryMethods(!!input.discovery, names);
@@ -323,6 +325,7 @@ export async function loadInstalledExtensions(
         role: record.manifest.role,
         discovery: !!record.manifest.discovery,
         pluginEvents: !!record.manifest.plugin?.events.length,
+        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
         pluginActions: record.manifest.plugin?.panels.some(
           (p) => p.actions.length > 0,
         ),

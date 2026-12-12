@@ -337,6 +337,8 @@ export const api = {
   plugins: {
     list: () => invoke("plugins:list"),
     panel: (id: string, panel: string) => invoke("plugins:panel", id, panel),
+    preview: (id: string, panel: string, item: string) =>
+      invoke("plugins:preview", id, panel, item),
     action: (id: string, panel: string, action: string) =>
       invoke("plugins:action", id, panel, action),
   },

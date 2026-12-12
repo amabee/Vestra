@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { InstalledExtension } from "./install";
+import { can, type PermissionGrant } from "./permissions";
 
 export const pluginIdSchema = z
   .string()
@@ -23,6 +24,7 @@ export const pluginContributionSchema = z
             id: pluginIdSchema,
             title: z.string().min(1).max(80),
             actions: z.array(pluginActionSchema).max(8).default([]),
+            previews: z.boolean().default(false),
           })
           .strict(),
       )
@@ -62,6 +64,7 @@ export const pluginPanelSchema = z
   .object({
     title: z.string().min(1).max(120),
     description: z.string().max(2000).default(""),
+    layout: z.enum(["list", "news"]).default("list"),
     items: z
       .array(
         z
@@ -81,6 +84,9 @@ export const pluginPanelSchema = z
   })
   .strict();
 export type PluginPanel = z.infer<typeof pluginPanelSchema>;
+export const pluginPreviewSchema = z
+  .object({ imageUrl: linkSchema.optional() })
+  .strict();
 export const pluginSummarySchema = z.object({
   id: z.string().min(1).max(100),
   name: z.string().min(1).max(120),
@@ -95,12 +101,14 @@ export function assertPluginMethods(
   methods: readonly string[],
   hasEvents = false,
   hasActions = false,
+  hasPreviews = false,
 ) {
   if (role !== "plugin") return;
   for (const method of [
     "getPanel",
     ...(hasEvents ? ["onEvent"] : []),
     ...(hasActions ? ["runAction"] : []),
+    ...(hasPreviews ? ["getPreview"] : []),
   ])
     if (!methods.includes(method))
       throw Error(`Native plugin must export ${method}().`);
@@ -110,6 +118,7 @@ interface Entry {
   queue: Promise<unknown>;
   pendingEvents: Set<string>;
   pendingCalls: number;
+  panels: Map<string, PluginPanel>;
 }
 /** Only validated data crosses this boundary. No guest HTML, JS or host objects enter the UI. */
 export class NativePluginRegistry {
@@ -122,6 +131,10 @@ export class NativePluginRegistry {
     ) => Promise<unknown>,
     private isLoaded: (id: string) => boolean,
     private onWarning = (message: string) => console.warn(message),
+    private loadImage?: (
+      url: string,
+      grant: PermissionGrant,
+    ) => Promise<string>,
   ) {}
   attach(record: InstalledExtension, methods: readonly string[]) {
     this.detach(record.id);
@@ -133,6 +146,7 @@ export class NativePluginRegistry {
       methods,
       contribution.events.length > 0,
       contribution.panels.some((p) => p.actions.length > 0),
+      contribution.panels.some((p) => p.previews),
     );
     if (this.entries.size >= 100)
       throw Error("At most 100 native plugins can be enabled at once.");
@@ -141,6 +155,7 @@ export class NativePluginRegistry {
       queue: Promise.resolve(),
       pendingEvents: new Set(),
       pendingCalls: 0,
+      panels: new Map(),
     });
   }
   detach(id: string) {
@@ -202,7 +217,40 @@ export class NativePluginRegistry {
       value.actions.some((a) => !declared.actions.some((d) => d.id === a.id))
     )
       throw Error("Plugin returned an undeclared action.");
+    if (
+      value.layout === "news" &&
+      !/^1\.(?:9|[1-9]\d+)\./.test(entry.record.manifest.sdkVersion)
+    )
+      throw Error("News panels require SDK 1.9 or newer.");
+    entry.panels.set(id, value);
     return value;
+  }
+  getPreview(id: string, panelId: string, itemId: string) {
+    return this.enqueue(id, async (entry) => {
+      if (
+        !this.panel(entry, panelId).previews ||
+        !entry.panels.get(panelId)?.items.some((i) => i.id === itemId)
+      )
+        throw Error("This preview is not part of the current plugin panel.");
+      const grant = entry.record.grant;
+      if (!can(grant, "network"))
+        throw Error("Plugin previews require network permission.");
+      const preview = pluginPreviewSchema.parse(
+        await this.call(id, "getPreview", [panelId, itemId]),
+      );
+      if (!preview.imageUrl) return null;
+      const url = new URL(preview.imageUrl);
+      if (
+        (url.port && url.port !== "443") ||
+        !grant.allowedHosts.includes(url.hostname.toLowerCase())
+      )
+        throw Error("Preview images must use an approved plugin host.");
+      if (!this.loadImage) return null;
+      // Do not start privileged work for a replaced or disabled plugin.
+      if (this.entries.get(id) !== entry || !this.isLoaded(id))
+        throw Error("This plugin was disabled.");
+      return this.loadImage(preview.imageUrl, grant);
+    });
   }
   getPanel(id: string, panelId: string) {
     return this.enqueue(id, async (entry) => {

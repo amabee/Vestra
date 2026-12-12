@@ -117,6 +117,15 @@ export const extensionManifestSchema = z
   })
   .superRefine((manifest, ctx) => {
     if (manifest.role === "plugin") {
+      if (
+        manifest.plugin?.panels.some((p) => p.previews) &&
+        !/^1\.(?:9|[1-9]\d+)\./.test(manifest.sdkVersion)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Plugin previews require SDK 1.9 or newer.",
+        });
       if (!/^1\.(?:[89]|[1-9]\d+)\./.test(manifest.sdkVersion))
         ctx.addIssue({
           code: "custom",
