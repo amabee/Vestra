@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
 import { SourceHealthPanel } from "@/components/settings/source-health";
 import {
@@ -71,6 +72,8 @@ function splitByKind<T extends CategorizedExtension>(
 ): KindGroup<T>[] {
   const isAnime = (type: string) => type === "onlinestream-provider";
   const isManga = (type: string) => type === "manga-provider";
+  const isPlugin = (entry: CategorizedExtension) =>
+    entry.manifest ? entry.manifest.role === "plugin" : entry.type === "plugin";
   return [
     {
       label: "Anime streaming",
@@ -87,9 +90,14 @@ function splitByKind<T extends CategorizedExtension>(
       ),
     },
     {
+      label: "Plugins",
+      items: entries.filter(isPlugin),
+    },
+    {
       label: "Other",
       items: entries.filter(
         (entry) =>
+          !isPlugin(entry) &&
           !isAnime(entry.type) &&
           !isManga(entry.type) &&
           !extensionKinds(entry).some((k) => k === "movie" || k === "tv"),
@@ -519,6 +527,7 @@ export function ExtensionsRoute() {
             <option value="manga-provider">Manga</option>
             <option value="movie">Movies</option>
             <option value="tv">Series</option>
+            <option value="plugin">Plugins</option>
             <option value="other">Other</option>
           </select>
         </div>
@@ -606,6 +615,15 @@ export function ExtensionsRoute() {
                             </p>
                           )}
                           <p className="filename truncate">{entry.id}</p>
+                          {entry.manifest.role === "plugin" &&
+                            runningIds.has(entry.id) && (
+                              <Link
+                                className="btn btn-ghost btn-sm mt-3"
+                                to={`/plugins?plugin=${encodeURIComponent(entry.id)}`}
+                              >
+                                Open plugin
+                              </Link>
+                            )}
 
                           <p className="meta mt-1 break-words">
                             {entry.grant.granted.length === 0

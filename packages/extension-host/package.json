@@ -14,7 +14,8 @@
     "./install": "./src/install.ts",
     "./store": "./src/store.ts",
     "./engine": "./src/runtime/engine.ts",
-    "./quickjs": "./src/runtime/quickjs.ts"
+    "./quickjs": "./src/runtime/quickjs.ts",
+    "./plugin": "./src/plugin.ts"
   },
   "scripts": {
     "lint": "eslint .",

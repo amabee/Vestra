@@ -1,0 +1,72 @@
+import { build } from "esbuild";
+import { spawn } from "node:child_process";
+import { mkdtemp, writeFile, readdir, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const nova = resolve(dirname(fileURLToPath(import.meta.url)), ".."),
+  scratch = await mkdtemp(join(nova, "node_modules/.plugin-ui-"));
+try {
+  await build({
+    stdin: {
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {createQueryClient} from './renderer/src/lib/query-client';import {MemoryRouter,useNavigate} from 'react-router';import {PluginsRoute} from './renderer/src/routes/plugins';function Probe(){fixture.cache=useQueryClient();fixture.navigate=useNavigate();return <PluginsRoute/>;}createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><Probe/></MemoryRouter></QueryClientProvider>);`,
+      resolveDir: nova,
+      loader: "tsx",
+    },
+    tsconfig: join(nova, "renderer/tsconfig.json"),
+    bundle: true,
+    format: "iife",
+    outfile: join(scratch, "fixture.js"),
+    plugins: [
+      {
+        name: "bridge",
+        setup(b) {
+          b.onResolve({ filter: /^@\/lib\/bridge$/ }, () => ({
+            path: "bridge",
+            namespace: "fixture",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+            contents: "export const bridge=window.fixtureBridge;",
+            loader: "js",
+          }));
+        },
+      },
+    ],
+  });
+  const css = (await readdir(join(nova, "dist-renderer/assets"))).find(
+    (n) => n.startsWith("theme-") && n.endsWith(".css"),
+  );
+  await writeFile(
+    join(scratch, "index.html"),
+    `<!doctype html><html data-theme="vestra"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", css)).href}"></head><body><div id="root"></div><script>window.fixture={enabled:true,count:0,urls:[]};const panel=()=>({title:'Anime News',description:'Public news',items:fixture.empty?[]:[{id:'one',title:'<img src=x onerror=alert(1)>',description:'Plain feed text',url:'https://www.animenewsnetwork.com/news/fixture'}],actions:[{id:'increment',label:'Increment '+fixture.count}],emptyMessage:'No news available.'});window.fixtureBridge={plugins:{list:async()=>{if(fixture.listFailure)throw Error('Plugin listing unavailable');return fixture.enabled?[{id:'news',name:'Anime News',panels:[{id:'latest',title:'Latest'}]}]:[];},panel:async()=>{if(fixture.panelFailure)throw Error('Source offline');if(fixture.hold)await new Promise(resolve=>fixture.release=resolve);return panel();},action:async()=>{if(fixture.actionFailure)throw Error('Action refused');fixture.count++;return panel();}},shell:{openExternal:async url=>fixture.urls.push(url)}};</script><script src="fixture.js"></script></body></html>`,
+  );
+  await writeFile(
+    join(scratch, "runner.cjs"),
+    `const {app,BrowserWindow}=require('electron'),assert=require('node:assert/strict');app.setPath('userData',${JSON.stringify(join(scratch, "profile"))});app.commandLine.appendSwitch('disable-gpu');app.whenReady().then(async()=>{let win;try{win=new BrowserWindow({show:false,width:1280,height:900,webPreferences:{offscreen:true,contextIsolation:false,nodeIntegration:false}});const run=s=>win.webContents.executeJavaScript(s);const until=async s=>{for(let i=0;i<250;i++){if(await run('Boolean('+s+')'))return;await new Promise(r=>setTimeout(r,20));}throw Error('UI did not reach '+s);};const click=label=>run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==='+JSON.stringify(label)+').click()');await win.loadFile(${JSON.stringify(join(scratch, "index.html"))});await until('document.querySelector("li")');assert.equal(await run('document.querySelectorAll("li img").length'),0);assert.equal(await run('document.querySelector("li h3").textContent'),'<img src=x onerror=alert(1)>');await click('Open link');await until('fixture.urls.length===1');await click('Increment 0');await until('fixture.count===1 && document.body.textContent.includes("Increment 1")');await run('fixture.actionFailure=true');await click('Increment 1');await until('document.body.textContent.includes("Action refused")');await run('fixture.actionFailure=false;fixture.panelFailure=true');await click('Refresh panel');await until('document.body.textContent.includes("Source offline")');await run('fixture.panelFailure=false');await click('Retry panel');await until('document.querySelector("li")');await run('fixture.empty=true');await click('Refresh panel');await until('document.body.textContent.includes("No news available.")');await run('fixture.empty=false;fixture.hold=true');await click('Refresh panel');await until('document.body.textContent.includes("Refreshing…")');await run('fixture.hold=false;fixture.release()');await until('document.querySelector("li")');for(const width of [1280,700,375]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,100));assert.equal(await run('document.documentElement.scrollWidth<=innerWidth'),true,'Overflow '+width);}await run('fixture.enabled=false;fixture.cache.invalidateQueries({queryKey:["plugins"]})');await until('document.body.textContent.includes("No enabled plugins yet")');await run('fixture.listFailure=true;fixture.cache.invalidateQueries({queryKey:["plugins"]})');await until('document.body.textContent.includes("Plugin listing unavailable")');await run('fixture.listFailure=false');await click('Retry plugins');await until('document.body.textContent.includes("No enabled plugins yet")');console.log('PASS plugin UI: escaped text, actions, links, refresh/loading/empty/error/retry, disable and responsive layout');win.destroy();app.exit(0);}catch(e){console.error(e);win?.destroy();app.exit(1);}});`,
+  );
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  await new Promise((resolve, reject) => {
+    const child = spawn(
+      createRequire(import.meta.url)("electron"),
+      [join(scratch, "runner.cjs")],
+      { env, windowsHide: true, stdio: "inherit" },
+    );
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(Error("Plugin UI test timed out"));
+    }, 60000);
+    child.on("error", reject);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      code === 0 ? resolve() : reject(Error("Plugin UI failed: " + code));
+    });
+  });
+} finally {
+  await rm(scratch, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 100,
+  });
+}

@@ -96,7 +96,9 @@
     "test:reliability": "node apps/nova/scripts/test-playback-reliability.mjs",
     "test:reliability:ui": "node apps/nova/scripts/test-playback-reliability-ui.mjs",
     "test:updater:prompt": "node apps/nova/scripts/test-update-prompt-ui.mjs",
-    "test:foundry:packaged": "node apps/nova/scripts/test-packaged-foundry.mjs && node apps/nova/scripts/test-bundled-extensions.mjs --resources apps/nova/release/win-unpacked/resources"
+    "test:foundry:packaged": "node apps/nova/scripts/test-packaged-foundry.mjs && node apps/nova/scripts/test-bundled-extensions.mjs --resources apps/nova/release/win-unpacked/resources",
+    "test:plugins": "vitest run packages/extension-host/src/plugin.test.ts apps/nova/electron/extension-data.test.ts && node apps/nova/scripts/test-plugin-runtime.mjs",
+    "test:plugins:ui": "node apps/nova/scripts/test-plugin-ui.mjs"
   },
   "devDependencies": {
     "cross-env": "^10.1.0",

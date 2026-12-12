@@ -22,9 +22,23 @@ import type { LoadedExtension } from "@vestra/extension-host/engine";
  */
 
 type Incoming =
-  | { kind: "load"; id: string; extensionId: string; source: string; grant: PermissionGrant }
-  | { kind: "call"; id: string; extensionId: string; method: string; args: unknown[] }
+  | {
+      kind: "load";
+      id: string;
+      extensionId: string;
+      source: string;
+      grant: PermissionGrant;
+    }
+  | {
+      kind: "call";
+      id: string;
+      extensionId: string;
+      method: string;
+      args: unknown[];
+    }
   | { kind: "unload"; id: string; extensionId: string }
+  | { kind: "read-result"; id: string; ok: true; value: unknown }
+  | { kind: "read-result"; id: string; ok: false; error: string }
   | { kind: "fetch-result"; id: string; ok: true; value: unknown }
   | { kind: "fetch-result"; id: string; ok: false; error: string };
 
@@ -32,6 +46,12 @@ type Outgoing =
   | { kind: "result"; id: string; ok: true; value: unknown }
   | { kind: "result"; id: string; ok: false; error: string }
   | { kind: "fetch"; id: string; extensionId: string; request: unknown }
+  | {
+      kind: "read";
+      id: string;
+      extensionId: string;
+      resource: "library" | "progress";
+    }
   | { kind: "log"; extensionId: string; level: string; message: string };
 
 const runtime = createQuickJSRuntime();
@@ -63,7 +83,13 @@ function relayTransport(extensionId: string): GuardedTransport {
         const id = `relay-${(relaySequence += 1)}`;
         pendingRelays.set(id, {
           resolve: (value) =>
-            resolve(value as { status: number; headers: Record<string, string>; body: string }),
+            resolve(
+              value as {
+                status: number;
+                headers: Record<string, string>;
+                body: string;
+              },
+            ),
           reject,
         });
         send({ kind: "fetch", id, extensionId, request: input });
@@ -71,17 +97,27 @@ function relayTransport(extensionId: string): GuardedTransport {
   };
 }
 
-async function handleLoad(message: Extract<Incoming, { kind: "load" }>): Promise<unknown> {
+function relayRead(
+  extensionId: string,
+  resource: "library" | "progress",
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const id = `relay-${++relaySequence}`;
+    pendingRelays.set(id, { resolve, reject });
+    send({ kind: "read", id, extensionId, resource });
+  });
+}
+
+async function handleLoad(
+  message: Extract<Incoming, { kind: "load" }>,
+): Promise<unknown> {
   loaded.get(message.extensionId)?.dispose();
   loaded.delete(message.extensionId);
 
   const bridge = createHostBridge(message.grant, {
     transport: relayTransport(message.extensionId),
-    // Library and progress reads are not relayed yet — granting them would be
-    // a lie until the parent implements them, and a capability that silently
-    // returns nothing is worse than one that is absent.
-    readLibrary: () => Promise.reject(new Error("Library access is not available yet.")),
-    readProgress: () => Promise.reject(new Error("Progress access is not available yet.")),
+    readLibrary: () => relayRead(message.extensionId, "library"),
+    readProgress: () => relayRead(message.extensionId, "progress"),
     log: (extensionId, level, text) =>
       send({ kind: "log", extensionId, level, message: text }),
   });
@@ -101,18 +137,25 @@ async function handleLoad(message: Extract<Incoming, { kind: "load" }>): Promise
   return { loaded: true, methods };
 }
 
-async function handleCall(message: Extract<Incoming, { kind: "call" }>): Promise<unknown> {
+async function handleCall(
+  message: Extract<Incoming, { kind: "call" }>,
+): Promise<unknown> {
   const instance = loaded.get(message.extensionId);
-  if (!instance) throw new Error(`Extension "${message.extensionId}" is not loaded.`);
+  if (!instance)
+    throw new Error(`Extension "${message.extensionId}" is not loaded.`);
 
   // The isolate enforces its own deadline; this is the outer bound.
-  return instance.call(message.method, message.args, AbortSignal.timeout(30_000));
+  return instance.call(
+    message.method,
+    message.args,
+    AbortSignal.timeout(30_000),
+  );
 }
 
 process.parentPort?.on("message", (event) => {
   const message = event.data as Incoming;
 
-  if (message.kind === "fetch-result") {
+  if (message.kind === "fetch-result" || message.kind === "read-result") {
     const pending = pendingRelays.get(message.id);
     if (!pending) return;
     pendingRelays.delete(message.id);
@@ -146,7 +189,8 @@ process.parentPort?.on("message", (event) => {
         kind: "result",
         id: message.id,
         ok: false,
-        error: error instanceof Error ? error.message : "Extension call failed.",
+        error:
+          error instanceof Error ? error.message : "Extension call failed.",
       });
     }
   })();

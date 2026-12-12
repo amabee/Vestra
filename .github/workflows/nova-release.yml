@@ -67,6 +67,7 @@ jobs:
       - run: pnpm test:anime:runtime
       - run: pnpm audit --audit-level=low
       - run: pnpm --filter @vestra/nova build:electron
+      - run: pnpm test:plugins
       - run: pnpm test:security
       - name: Select Windows signing mode
         id: signing
@@ -97,6 +98,7 @@ jobs:
       - run: pnpm test:startup
       - run: pnpm test:startup:ui
       - run: pnpm test:screen:ui
+      - run: pnpm test:plugins:ui
       - run: pnpm test:anime:hub:ui
       - run: pnpm test:anime:ui
       - run: node apps/nova/scripts/test-reader-ui.mjs

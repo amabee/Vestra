@@ -106,7 +106,11 @@ export async function prepareUnpacked(folder: string): Promise<InstallPlan> {
     );
   }
 
-  if (manifest.kinds.length === 0 && manifest.role !== "manga-source") {
+  if (
+    manifest.kinds.length === 0 &&
+    manifest.role !== "manga-source" &&
+    manifest.role !== "plugin"
+  ) {
     warnings.push(
       "Declares no content kinds, so it will load but will not be offered as a search source.",
     );

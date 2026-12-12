@@ -1,3 +1,4 @@
+import { nativePlugins } from "./native-plugins";
 import { getSettings } from "@vestra/storage";
 import { pathToFileURL } from "node:url";
 import { handleIpc, secureWindow } from "./ipc-security";
@@ -30,6 +31,7 @@ import {
   attachExtensionProvider,
   attachStreamSourceProvider,
   attachMangaSourceProvider,
+  attachPluginProvider,
 } from "./extension-providers";
 import { backfillMediaInfo, pruneThumbnails } from "./media-info";
 import { registerMpvIpc, shutdownMpv } from "./mpv/ipc";
@@ -443,6 +445,7 @@ if (!gotLock) {
 
         announced = now;
         mainWindow?.webContents.send("library:changed");
+        void nativePlugins.emit("library:changed");
       })
         .then((filled) => {
           if (filled > 0) console.info(`[nova] filled in ${filled} file(s)`);
@@ -474,7 +477,9 @@ if (!gotLock) {
             attachExtensionProvider(record, report.methods[record.id] ?? []);
             attachStreamSourceProvider(record, report.methods[record.id] ?? []);
             attachMangaSourceProvider(record, report.methods[record.id] ?? []);
+            attachPluginProvider(record, report.methods[record.id] ?? []);
           }
+          void nativePlugins.emit("app:ready");
           startup?.gate.step(
             "extensions",
             report.skipped.length ? "warning" : "ready",

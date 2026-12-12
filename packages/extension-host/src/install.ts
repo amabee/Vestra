@@ -152,6 +152,9 @@ export async function prepareInstall(
     throw new InstallError(`The manifest is not valid:\n${errors.join("\n")}`);
   }
 
+  if (manifest.role === "plugin" && candidate.type !== "plugin")
+    throw new InstallError("Native plugins must be listed as plugins.");
+
   // A manifest that claims a different id than the registry listing is either
   // broken or trying to install itself over something else.
   if (manifest.id !== candidate.id) {

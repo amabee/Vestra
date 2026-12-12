@@ -212,6 +212,19 @@ export interface ExtensionManifest {
   main: string;
   /** Minimum SDK version the extension was built against. */
   sdkVersion: string;
+  /** Native extension role and reviewed network hosts. */
+  role?: "metadata" | "stream-source" | "manga-source" | "plugin";
+  hosts?: string[];
+  kinds?: MediaKind[];
+  /** SDK 1.8 native, data-only plugin contributions. */
+  plugin?: {
+    panels: {
+      id: string;
+      title: string;
+      actions?: { id: string; label: string }[];
+    }[];
+    events?: ("app:ready" | "library:changed" | "progress:changed")[];
+  };
   /** Host-owned TMDb catalogue for native Movies/TV sources (SDK 1.5). */
   catalogueSource?: "tmdb";
   permissions: ExtensionPermission[];

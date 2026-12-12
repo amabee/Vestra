@@ -334,6 +334,12 @@ export const api = {
     },
   },
 
+  plugins: {
+    list: () => invoke("plugins:list"),
+    panel: (id: string, panel: string) => invoke("plugins:panel", id, panel),
+    action: (id: string, panel: string, action: string) =>
+      invoke("plugins:action", id, panel, action),
+  },
   extensions: {
     checkUpdates: (): Promise<unknown> => invoke("extensions:updates"),
     prepareUpdate: (id: string): Promise<unknown> =>
