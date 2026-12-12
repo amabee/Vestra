@@ -26,7 +26,7 @@ import {
   loadInstalledExtensions,
   stopExtensionWorker,
 } from "./extensions";
-import { registerDataIpc } from "./ipc";
+import { bundledRoot, registerDataIpc } from "./ipc";
 import {
   attachExtensionProvider,
   attachStreamSourceProvider,
@@ -458,7 +458,7 @@ if (!gotLock) {
       // Extensions are not required for the app to work, so a failure here is
       // reported and moved past rather than blocking startup.
       startup.gate.step("extensions", "loading");
-      void loadInstalledExtensions(resolveDataDir())
+      void loadInstalledExtensions(resolveDataDir(), bundledRoot())
         .then((report) => {
           for (const skipped of report.skipped) {
             console.warn(

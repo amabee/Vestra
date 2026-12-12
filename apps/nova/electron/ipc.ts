@@ -205,7 +205,7 @@ const bookmarkInputSchema = z.object({
  * and arrives via the renderer. The URLs are checked again by the transport,
  * and the type is checked again by `assertLoadable` inside the install.
  */
-function bundledRoot() {
+export function bundledRoot() {
   return app.isPackaged
     ? join(process.resourcesPath, "extensions")
     : join(app.getAppPath(), "../../extensions");

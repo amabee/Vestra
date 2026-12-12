@@ -19,6 +19,7 @@ export const repository = "amabee/Foundry";
 const lockName = "extensions.snapshot.json";
 const allowedPath =
   /^extensions\/(?:README\.md|registry\.json|LICENSE(?:\.md)?|[a-z0-9-]+\/(?:README\.md|LICENSE(?:\.md)?|manifest\.json|index\.js|icon\.(?:png|jpg|jpeg|webp|gif|ico|svg)|src\/[a-z0-9-]+\.js))$/;
+const MAX_SNAPSHOT_FILES = 512;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 export function validateLock(lock) {
@@ -28,7 +29,7 @@ export function validateLock(lock) {
     !/^[0-9a-f]{40}$/.test(lock.revision) ||
     !Array.isArray(lock.files) ||
     lock.files.length < 1 ||
-    lock.files.length > 256
+    lock.files.length > MAX_SNAPSHOT_FILES
   )
     throw Error("Invalid Foundry snapshot lock.");
   const seen = new Set();
@@ -182,7 +183,7 @@ async function syncSnapshot(revision) {
       .sort();
     if (
       !paths.length ||
-      paths.length > 256 ||
+      paths.length > MAX_SNAPSHOT_FILES ||
       paths.some((path) => !allowedPath.test(path))
     )
       throw Error("Unexpected Foundry snapshot file inventory.");

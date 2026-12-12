@@ -6,6 +6,9 @@ export const BUNDLED_REGISTRY = "vestra:bundled";
 const SOURCES = [
   "anime-news",
   "anilist-forums",
+  "anilist-timetable",
+  "mangapill",
+  "watch-order",
   "moviebox",
   "kisskh",
   "internet-archive",

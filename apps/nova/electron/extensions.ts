@@ -1,3 +1,6 @@
+import { prepareBundled } from "./bundled-extensions";
+import { completeUnpacked } from "./extension-unpacked";
+import { serializeExtensionChange } from "./extension-updates";
 import { getSettings, getLocalFiles, getAllProgress } from "@vestra/storage";
 import { readExtensionData } from "./extension-data";
 import { getDriver } from "./services";
@@ -13,7 +16,11 @@ import {
   type GuardedTransport,
 } from "@vestra/extension-host/net";
 import type { PermissionGrant } from "@vestra/extension-host/permissions";
-import { listInstalled, readSource } from "@vestra/extension-host/store";
+import {
+  listInstalled,
+  readSource,
+  saveInstalled,
+} from "@vestra/extension-host/store";
 import type { InstalledExtension } from "@vestra/extension-host/install";
 import { NodeDriver } from "@vestra/storage";
 import { utilityProcess, type UtilityProcess } from "electron";
@@ -286,8 +293,15 @@ export interface StartupReport {
  * rather than run. One bad extension never stops the others — this returns a
  * report instead of throwing.
  */
-export async function loadInstalledExtensions(
+export function loadInstalledExtensions(dataDir: string, bundledRoot?: string) {
+  return serializeExtensionChange(() =>
+    startInstalledExtensions(dataDir, bundledRoot),
+  );
+}
+
+async function startInstalledExtensions(
   dataDir: string,
+  bundledRoot?: string,
 ): Promise<StartupReport> {
   const driver = new NodeDriver(dataDir);
   const report: StartupReport = {
@@ -296,53 +310,80 @@ export async function loadInstalledExtensions(
     methods: {},
     records: [],
   };
-
-  let records;
-  try {
-    records = await listInstalled(driver);
-  } catch {
-    return report;
-  }
-
-  for (const record of records) {
-    if (record.enabled === false) continue;
+  const records = await listInstalled(driver).catch(() => []);
+  for (const original of records) {
+    if (original.enabled === false) continue;
     try {
-      const source = await readSource(driver, record);
-
-      if (source === null) {
-        report.skipped.push({
-          id: record.id,
-          reason:
-            "Stored code does not match the fingerprint recorded at install.",
-        });
-        continue;
+      const source = await readSource(driver, original);
+      if (source === null)
+        throw Error(
+          "Stored code does not match the fingerprint recorded at install.",
+        );
+      let record = original;
+      let methods: string[] | undefined;
+      // Only migrate the exact v1.0 payload previously shipped by Nova and Foundry.
+      if (
+        bundledRoot &&
+        original.id === "vestra-anime-news" &&
+        original.version === "1.0.0" &&
+        original.manifest.role === "plugin" &&
+        original.integrity ===
+          "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376"
+      ) {
+        try {
+          const plan = await prepareBundled(bundledRoot, original.id);
+          if (
+            plan.manifest.version === "1.1.0" &&
+            plan.manifest.role === "plugin" &&
+            plan.requested.every((permission) =>
+              original.grant.granted.includes(permission),
+            ) &&
+            plan.hosts.every((host) =>
+              original.grant.allowedHosts.includes(host),
+            )
+          ) {
+            const built = await completeUnpacked(plan, plan.requested);
+            const next = {
+              ...built.record,
+              enabled: original.enabled,
+              installedAt: original.installedAt,
+            };
+            const newMethods = await loadStoredExtension(next, built.source);
+            await saveInstalled(driver, next, built.source);
+            record = next;
+            methods = newMethods;
+          }
+        } catch (error) {
+          console.warn("[nova] could not upgrade bundled Anime News", error);
+        }
       }
-
-      const methods = await loadExtension({
-        extensionId: record.id,
-        source,
-        grant: record.grant,
-        role: record.manifest.role,
-        discovery: !!record.manifest.discovery,
-        pluginEvents: !!record.manifest.plugin?.events.length,
-        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
-        pluginActions: record.manifest.plugin?.panels.some(
-          (p) => p.actions.length > 0,
-        ),
-      });
-
+      methods ??= await loadStoredExtension(record, source);
       report.loaded.push(record.id);
       report.methods[record.id] = methods;
       report.records.push(record);
     } catch (error) {
       report.skipped.push({
-        id: record.id,
+        id: original.id,
         reason: error instanceof Error ? error.message : "Failed to load.",
       });
     }
   }
-
   return report;
+}
+
+function loadStoredExtension(record: InstalledExtension, source: string) {
+  return loadExtension({
+    extensionId: record.id,
+    source,
+    grant: record.grant,
+    role: record.manifest.role,
+    discovery: !!record.manifest.discovery,
+    pluginEvents: !!record.manifest.plugin?.events.length,
+    pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
+    pluginActions: record.manifest.plugin?.panels.some(
+      (p) => p.actions.length > 0,
+    ),
+  });
 }
 
 /** Called on quit. Killing the worker disposes every isolate with it. */
