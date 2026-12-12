@@ -25,6 +25,7 @@ import {
   CheckCheck,
   ExternalLink,
   Film,
+  Users,
   Music2,
   Play,
   ListPlus,
@@ -98,6 +99,7 @@ export function AnimeDetails() {
       icon: Sparkles,
     },
     { id: "vestra-anime-trailers", label: "Trailer", icon: Film },
+    { id: "vestra-voice-cast", label: "Voice cast", icon: Users },
   ].flatMap((tool) => {
     const panel = plugins.data
       ?.find((plugin) => plugin.id === tool.id)
