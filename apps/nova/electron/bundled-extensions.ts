@@ -5,6 +5,7 @@ import { prepareUnpacked } from "./extension-unpacked";
 export const BUNDLED_REGISTRY = "vestra:bundled";
 const SOURCES = [
   "anime-news",
+  "anilist-forums",
   "moviebox",
   "kisskh",
   "internet-archive",
