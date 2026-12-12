@@ -1,6 +1,6 @@
 import { build } from "esbuild";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -210,6 +210,53 @@ test("bundled updates require the exact shipped path and direct installs keep th
   const review = await updater.prepare("fixture");
   assert.equal(review.plan.candidate.registryUrl, FOUNDRY_REGISTRY_URL);
   assert.equal(review.version, "2.0.0");
+});
+test("an installed bundled plugin can review its newer shipped version offline", async () => {
+  const f = await fixture();
+  const dir = join(scratch, "offline-bundle");
+  await mkdir(dir);
+  const shipped = join(dir, "manifest.json");
+  const record = await getInstalled(f.driver, "fixture");
+  const plugin = {
+    ...record.manifest,
+    role: "plugin",
+    sdkVersion: "1.8.0",
+    kinds: [],
+    plugin: { panels: [{ id: "main", title: "Fixture" }] },
+  };
+  await saveInstalled(
+    f.driver,
+    {
+      ...record,
+      type: "plugin",
+      manifest: plugin,
+      manifestURI: shipped,
+      registryUrl: "local:unpacked",
+    },
+    "// 1.0.0",
+  );
+  await writeFile(
+    shipped,
+    JSON.stringify({ ...plugin, version: "1.1.0", hosts: ["new.example"] }),
+  );
+  await writeFile(join(dir, "index.js"), "// shipped update");
+  const updater = new ExtensionUpdater(
+    f.driver,
+    {
+      request: async () => {
+        throw Error("offline");
+      },
+    },
+    async () => {},
+    () => shipped,
+  );
+  const review = await updater.prepare("fixture");
+  assert.equal(review.version, "1.1.0");
+  assert.deepEqual(review.addedHosts, ["new.example"]);
+  assert.equal((await getInstalled(f.driver, "fixture")).version, "1.0.0");
+  const next = await updater.apply(review.token, []);
+  assert.deepEqual(next.grant.allowedHosts, []);
+  assert.equal(await readSource(f.driver, next), "// shipped update");
 });
 test("checking is read-only; review pins bytes and requires explicit new permission consent", async () => {
   const f = await fixture();

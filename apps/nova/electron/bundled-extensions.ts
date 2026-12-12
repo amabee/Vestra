@@ -147,6 +147,7 @@ export async function listBundled(root: string) {
 }
 
 export function bundledManifestPath(root: string, id: string): string | null {
+  if (id === "vestra-streamflix") return null;
   const name = SOURCES.find((name) => "vestra-" + name === id);
   return name ? join(root, name, "manifest.json") : null;
 }

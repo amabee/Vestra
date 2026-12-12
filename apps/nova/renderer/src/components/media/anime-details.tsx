@@ -25,6 +25,7 @@ import {
   CheckCheck,
   ExternalLink,
   Film,
+  Music2,
   Play,
   ListPlus,
   Search,
@@ -85,9 +86,10 @@ export function AnimeDetails() {
     queryFn: () => bridge.plugins.list(),
     enabled: !!aniListId,
   });
-  const watchOrder = plugins.data
-    ?.find((p) => p.id === "vestra-watch-order")
-    ?.panels.find((p) => p.context === "anilist-anime");
+  const animeTools = [
+    { id: "vestra-watch-order", label: "Watch order", icon: Film },
+    { id: "vestra-anime-themes", label: "Openings & endings", icon: Music2 },
+  ];
   const extensions = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -572,23 +574,31 @@ export function AnimeDetails() {
                 <ListPlus size={17} />
                 Add to playlist
               </button>
-              {aniListId && watchOrder && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    navigate(
-                      "/plugins?" +
-                        new URLSearchParams({
-                          plugin: "vestra-watch-order",
-                          panel: watchOrder.id,
-                          animeId: aniListId,
-                        }),
-                    )
-                  }
-                >
-                  <Film size={17} /> Watch order
-                </button>
-              )}
+              {aniListId &&
+                animeTools.map(({ id, label, icon: Icon }) => {
+                  const panel = plugins.data
+                    ?.find((plugin) => plugin.id === id)
+                    ?.panels.find((panel) => panel.context === "anilist-anime");
+                  if (!panel) return null;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          "/plugins?" +
+                            new URLSearchParams({
+                              plugin: id,
+                              panel: panel.id,
+                              animeId: aniListId,
+                            }),
+                        )
+                      }
+                    >
+                      <Icon size={17} /> {label}
+                    </button>
+                  );
+                })}
             </div>
             {params.has("resumeEpisode") && !recovery && !busy && (
               <p role="status" className="anime-message">
