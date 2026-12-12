@@ -1,0 +1,27 @@
+{
+  "id": "vestra-voice-cast",
+  "name": "Voice Cast",
+  "version": "1.0.0",
+  "sdkVersion": "1.10.0",
+  "main": "index.js",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "hosts": [
+    "graphql.anilist.co"
+  ],
+  "author": "Vestra contributors",
+  "homepage": "https://anilist.co",
+  "description": "See Japanese and English voice credits for the selected AniList anime in supported Nova builds.",
+  "plugin": {
+    "panels": [
+      {
+        "id": "cast",
+        "title": "Voice cast",
+        "context": "anilist-anime"
+      }
+    ]
+  }
+}
