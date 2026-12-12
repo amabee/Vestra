@@ -31,6 +31,7 @@ import {
   Search,
   RotateCcw,
   Star,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -89,6 +90,7 @@ export function AnimeDetails() {
   const animeTools = [
     { id: "vestra-watch-order", label: "Watch order", icon: Film },
     { id: "vestra-anime-themes", label: "Openings & endings", icon: Music2 },
+    { id: "vestra-anime-recommendations", label: "Similar anime", icon: Sparkles },
   ];
   const extensions = useQuery({
     queryKey: ["anime-sources"],
