@@ -1,11 +1,27 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "2edd6399fb43a4a1f4acba573cdd6338736871c6",
+  "revision": "1769defab587ca3f8027610a7fdfe6b9bdbb3c6d",
   "files": [
     {
       "path": "extensions/README.md",
       "sha256": "51cce45bc588f1887f93ea6a53a3ff6912deb3bfd51617cac227aab75613aa72"
+    },
+    {
+      "path": "extensions/anime-news/README.md",
+      "sha256": "7d064b8dfc1142d348425d4ab3d753b23dd85d4d9cfc449a149a4fcea213c7f7"
+    },
+    {
+      "path": "extensions/anime-news/index.js",
+      "sha256": "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376"
+    },
+    {
+      "path": "extensions/anime-news/manifest.json",
+      "sha256": "98c93ca87c1025c499aabd1a11deb9243066d471abb8acb44962a85e0af24ba4"
+    },
+    {
+      "path": "extensions/anime-news/src/source.js",
+      "sha256": "cb54c1871ac0221f7e76dcea92ecd2cdcbc46d6a8336fa5b4a7e12012af0488f"
     },
     {
       "path": "extensions/animeav1/README.md",
@@ -721,7 +737,7 @@
     },
     {
       "path": "extensions/moviebox/index.js",
-      "sha256": "d1b0378e7b663174aa58599af95a9fa5fba273fd7f6425759a92d6699bdd7123"
+      "sha256": "eeb7cf32fe00188c0373e79b79606efad61bb9751bbd214b50626c7908bb9a63"
     },
     {
       "path": "extensions/moviebox/manifest.json",
@@ -809,7 +825,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "9e65f240a4897338c91d4b09919dff6a340532e4f80e81337ca1e46b35e1fedf"
+      "sha256": "3a7061dfb45327e6b46b4dcaa0fa907a28ad07ec93f8baef7bfa878d5060298f"
     },
     {
       "path": "extensions/shiro/README.md",

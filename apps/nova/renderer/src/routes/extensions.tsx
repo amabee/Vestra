@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
 import { SourceHealthPanel } from "@/components/settings/source-health";
 import {
@@ -614,6 +615,15 @@ export function ExtensionsRoute() {
                             </p>
                           )}
                           <p className="filename truncate">{entry.id}</p>
+                          {entry.manifest.role === "plugin" &&
+                            runningIds.has(entry.id) && (
+                              <Link
+                                className="btn btn-ghost btn-sm mt-3"
+                                to={`/plugins?plugin=${encodeURIComponent(entry.id)}`}
+                              >
+                                Open plugin
+                              </Link>
+                            )}
 
                           <p className="meta mt-1 break-words">
                             {entry.grant.granted.length === 0
