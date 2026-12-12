@@ -41,8 +41,8 @@ try {
       : join(root, "extensions");
   const catalogue = await m.listBundled(sourceRoot);
   assert.deepEqual(catalogue.errors, []);
-  assert.equal(catalogue.entries.length, 57);
-  assert.equal(new Set(catalogue.entries.map((e) => e.id)).size, 57);
+  assert.equal(catalogue.entries.length, 59);
+  assert.equal(new Set(catalogue.entries.map((e) => e.id)).size, 59);
   assert(
     catalogue.entries.some(
       (e) => e.id === "vestra-vixsrc" && e.kinds.includes("tv"),
@@ -66,11 +66,13 @@ try {
     catalogue.entries.filter((e) => e.type === "manga-provider").length,
     26,
   );
-  assert.equal(catalogue.entries.filter((e) => e.type === "plugin").length, 6);
+  assert.equal(catalogue.entries.filter((e) => e.type === "plugin").length, 8);
   for (const name of [
     "anime-news",
     "anime-recommendations",
     "anilist-forums",
+    "anime-trailers",
+    "voice-cast",
     "watch-order",
     "vidlink",
     "desiflix",
@@ -110,7 +112,12 @@ try {
       const methods = await loaded.listMethods(AbortSignal.timeout(5000));
       for (const method of name === "anime-news"
         ? ["getPanel", "getPreview"]
-        : ["watch-order", "anime-recommendations"].includes(name)
+        : [
+              "watch-order",
+              "anime-recommendations",
+              "anime-trailers",
+              "voice-cast",
+            ].includes(name)
           ? ["getPanel"]
           : name === "anilist-forums"
             ? ["getPanel", "runAction"]
@@ -143,7 +150,7 @@ try {
   // Exercise the same source paths after copying the release resources.
   const packaged = join(scratch, "resources/extensions");
   await cp(sourceRoot, packaged, { recursive: true });
-  assert.equal((await m.listBundled(packaged)).entries.length, 57);
+  assert.equal((await m.listBundled(packaged)).entries.length, 59);
   const manifestPath = join(packaged, "vidlink/manifest.json");
   const bad = JSON.parse(await readFile(manifestPath, "utf8"));
   bad.id = "different";
@@ -153,10 +160,10 @@ try {
     /identity mismatch/,
   );
   const partial = await m.listBundled(packaged);
-  assert.equal(partial.entries.length, 56);
+  assert.equal(partial.entries.length, 58);
   assert.equal(partial.errors.length, 1);
   console.log(
-    "PASS: 57 bundled listings, offline review/install, sandbox exports, experimental warnings, fixed identities, packaged paths and partial failure",
+    "PASS: 59 bundled listings, offline review/install, sandbox exports, experimental warnings, fixed identities, packaged paths and partial failure",
   );
 } finally {
   await rm(scratch, { recursive: true, force: true });

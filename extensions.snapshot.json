@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "e4f557a94de28e83dda6f7543e449bfd34c1a82e",
+  "revision": "1e9bf1482cad1cfd968132d277d1a500ea9be42b",
   "files": [
     {
       "path": "extensions/README.md",
@@ -94,6 +94,22 @@
     {
       "path": "extensions/anime-themes/src/source.js",
       "sha256": "b9b99b1b8caf6ac27afabca6f205bbee0a311039d568bc195622eef29ec3f23f"
+    },
+    {
+      "path": "extensions/anime-trailers/README.md",
+      "sha256": "77393a0de68013063c4b73059da25d126ce6ef2669ce0a501270749971d32908"
+    },
+    {
+      "path": "extensions/anime-trailers/index.js",
+      "sha256": "59a012573cd22d6e2ae5ef28cbdc453d0230bfed3adb2623fbc8559d89f28e2b"
+    },
+    {
+      "path": "extensions/anime-trailers/manifest.json",
+      "sha256": "695a52dcffc3abe94559f33c49c6f0e4b495b010cd65afc79ae92f6ba8f330b9"
+    },
+    {
+      "path": "extensions/anime-trailers/src/source.js",
+      "sha256": "c30aaaca16c299e245bb80fe1ab3d5c3a8146d9d5fb9aaacfdbbf8c12c06acc1"
     },
     {
       "path": "extensions/animeav1/README.md",
@@ -933,7 +949,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "5e293d65e29fe3985ca801b8a19e605b2d6b3b9fdf04e12dc727f1cd03bb043e"
+      "sha256": "569eaf30a19bbd17358c72ca0aaae898e67c1b7953d70704fb3490dc7a980571"
     },
     {
       "path": "extensions/shiro/README.md",
@@ -1030,6 +1046,22 @@
     {
       "path": "extensions/vixsrc/manifest.json",
       "sha256": "87f328573e74145b64a9c56662260cd4759c5fa9714aac266ff4da3ecadfe13c"
+    },
+    {
+      "path": "extensions/voice-cast/README.md",
+      "sha256": "bc2fc19218cf09400cf38d27072996dc97eb3ad173c5e66d2b86b0ff15c1955b"
+    },
+    {
+      "path": "extensions/voice-cast/index.js",
+      "sha256": "d22875aa1271c0fbdb375f49b5397af87f32ed479e7c2a9604704a2ea1e3e05e"
+    },
+    {
+      "path": "extensions/voice-cast/manifest.json",
+      "sha256": "e01e2d69f7416f1b4c238b2dc0575a5e61d9a07d6ba11315239e017df92d7cb6"
+    },
+    {
+      "path": "extensions/voice-cast/src/source.js",
+      "sha256": "d6e2d4c719e6273109acbb813fc9898c2f36689b1a0d6819ae21c984bc203a12"
     },
     {
       "path": "extensions/watch-order/README.md",
