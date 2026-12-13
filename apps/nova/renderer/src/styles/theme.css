@@ -248,7 +248,7 @@
   align-items: stretch;
 }
 :root[data-sidebar-labels="on"] .nova-nav-sections > div,
-:root[data-expand-sidebar-on-hover="on"]
+:root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"]
   .nova-nav-rail:hover
   .nova-nav-sections
   > div {
@@ -330,22 +330,22 @@
 :root[data-opaque-sidebar="on"] .nova-nav-rail {
   background: var(--color-base-100);
 }
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover {
+:root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover {
   --nova-rail-width: 12rem;
   width: 12rem;
   align-items: stretch;
 }
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover > div {
+:root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover > div {
   align-items: stretch;
   padding-inline: 0.6rem;
 }
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-link {
+:root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-link {
   width: 100%;
   display: flex;
   gap: 0.8rem;
   padding-inline: 0.5rem;
 }
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-label {
+:root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-label {
   position: static;
   opacity: 1;
   background: none;
