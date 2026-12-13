@@ -9,7 +9,7 @@ const scratch = await mkdtemp(join(nova, "node_modules/.settings-ui-"));
 try {
   await build({
     stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import {MemoryRouter,Routes,Route} from 'react-router';import {DEFAULT_SETTINGS} from '@vestra/types';import {SettingsRoute} from './renderer/src/routes/system';import {DownloadsRoute} from './renderer/src/routes/downloads';import {AppearanceController} from './renderer/src/components/chrome/appearance';import {NavRail} from './renderer/src/components/chrome/nav-rail';fixture.openSidebar=()=>fixtureRoot.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><div className="nova-shell" style={{height:'100vh',display:'flex'}}><NavRail/></div></MemoryRouter></QueryClientProvider>);fixture.settings=structuredClone(DEFAULT_SETTINGS);window.fixtureRoot=createRoot(document.getElementById('root'));fixtureRoot.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/settings']}><AppearanceController/><Routes><Route path="/settings" element={<SettingsRoute/>}/><Route path="/downloads" element={<DownloadsRoute/>}/></Routes></MemoryRouter></QueryClientProvider>);`,
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import {MemoryRouter,Routes,Route} from 'react-router';import {DEFAULT_SETTINGS} from '@vestra/types';import {SettingsRoute} from './renderer/src/routes/system';import {DownloadsRoute} from './renderer/src/routes/downloads';import {AppearanceController} from './renderer/src/components/chrome/appearance';import {NavRail} from './renderer/src/components/chrome/nav-rail';fixture.openSidebar=()=>fixtureRoot.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><AppearanceController/><div className="nova-shell" style={{height:'100vh',display:'flex'}}><NavRail/></div></MemoryRouter></QueryClientProvider>);fixture.settings=structuredClone(DEFAULT_SETTINGS);window.fixtureRoot=createRoot(document.getElementById('root'));fixtureRoot.render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/settings']}><AppearanceController/><Routes><Route path="/settings" element={<SettingsRoute/>}/><Route path="/downloads" element={<DownloadsRoute/>}/></Routes></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -113,18 +113,19 @@ try {
  await wait("document.querySelector('.nova-sidebar-account img')?.complete");assert.equal(await run("document.querySelector('.nova-sidebar-account summary').getAttribute('aria-label')"),'Sidebar fixture');
  if(process.env.VESTRA_SIDEBAR_SCREENSHOT){const fs=require('node:fs');win.setContentSize(700,700);await new Promise(r=>setTimeout(r,150));fs.writeFileSync(process.env.VESTRA_SIDEBAR_SCREENSHOT,(await win.webContents.capturePage()).toPNG());}
  await run("document.querySelector('.nova-sidebar-account img').dispatchEvent(new Event('error'))");await wait("!document.querySelector('.nova-sidebar-account img')");
- await run("Object.assign(document.documentElement.dataset,{sidebarLabels:'on',expandSidebarOnHover:'on',glass:'on',opaqueSidebar:'on'})");
+ const setSidebar = (patch) => run("fixtureBridge.settings.patch({appearance:" + JSON.stringify(patch) + "})");
+ await setSidebar({sidebarLabels:true,expandSidebarOnHover:true,glassEffects:true,opaqueSidebar:true});
  await wait("getComputedStyle(document.querySelector('.nova-nav-rail')).getPropertyValue('--nova-rail-width').trim() === '10rem'");
  const railPoint=await run("(()=>{const r=document.querySelector('.nova-nav-rail').getBoundingClientRect();return {x:Math.round(r.left+7),y:Math.round(r.top+7)}})()");
  win.webContents.sendInputEvent({type:'mouseMove',...railPoint});
  await wait("document.querySelector('.nova-nav-rail').matches(':hover')");
  const railWidth="document.querySelector('.nova-nav-rail').getBoundingClientRect().width / parseFloat(getComputedStyle(document.documentElement).fontSize)";
- assert.equal(await run(railWidth),10);
+ await wait("(" + railWidth + ") === 10");
  assert.equal(await run("getComputedStyle(document.querySelector('.nova-nav-rail')).backdropFilter"),'none');
- await run("document.documentElement.dataset.opaqueSidebar='off'");
- assert.notEqual(await run("getComputedStyle(document.querySelector('.nova-nav-rail')).backdropFilter"),'none');
- await run("document.documentElement.dataset.sidebarLabels='off'");
- assert.equal(await run(railWidth),12);
+ await setSidebar({opaqueSidebar:false});
+ await wait("getComputedStyle(document.querySelector('.nova-nav-rail')).backdropFilter !== 'none'");
+ await setSidebar({sidebarLabels:false});
+ await wait("(" + railWidth + ") === 12");
  win.webContents.sendInputEvent({type:'mouseMove',x:350,y:200});
  await wait("!document.querySelector('.nova-nav-rail').matches(':hover')");
  assert.equal(await run(railWidth),3.5);
