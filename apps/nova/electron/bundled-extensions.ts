@@ -6,6 +6,7 @@ export const BUNDLED_REGISTRY = "vestra:bundled";
 const SOURCES = [
   "anime-news",
   "anime-recommendations",
+  "anime-reviews",
   "anime-themes",
   "anime-trailers",
   "animeworld",

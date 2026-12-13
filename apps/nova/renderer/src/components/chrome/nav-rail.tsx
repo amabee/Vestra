@@ -174,7 +174,7 @@ function RailLink({
           <span
             aria-hidden
             className={[
-              "absolute -left-[9px] h-5 w-[2px] rounded-full bg-primary transition-opacity",
+              "nova-nav-marker absolute -left-[9px] h-5 w-[2px] rounded-full bg-primary transition-opacity",
               isActive ? "opacity-100" : "opacity-0",
             ].join(" ")}
           />

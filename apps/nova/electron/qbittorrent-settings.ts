@@ -8,6 +8,11 @@ import { qbittorrent } from "@vestra/api";
 import { getSettings } from "@vestra/storage";
 import { z } from "zod";
 import { resolveDataDir, getDriver } from "./services";
+import {
+  archiveTorrentSearchId,
+  searchArchiveTorrents,
+} from "./archive-torrent-search";
+import { downloadId, offlineDownloads, torrentHash } from "./offline-downloads";
 const credentials = z
   .object({
     url: z
@@ -122,6 +127,61 @@ export function registerTorrentIpc() {
     return (
       await qbittorrent.listTorrents({ category: value.category })
     ).filter((row) => row.category === value.category);
+  });
+  handleIpc("torrents:offline-list", () =>
+    offlineDownloads(getDriver()).list(),
+  );
+  handleIpc("torrents:offline-video", (_event, raw) =>
+    offlineDownloads(getDriver()).video(downloadId.parse(raw)),
+  );
+  handleIpc("torrents:verify-offline", async (_event, raw) => {
+    const hash = torrentHash.parse(raw);
+    const { category } = await settings();
+    const rows = await qbittorrent.listTorrents({ category });
+    const transfer = rows.find(
+      (row) => row.hash.toLowerCase() === hash && row.category === category,
+    );
+    if (!transfer)
+      throw Error("This transfer is outside Vestra's download category.");
+    if (
+      transfer.progress !== 1 ||
+      transfer.state === "checking" ||
+      transfer.state === "error"
+    )
+      throw Error("Wait for qBittorrent to finish and verify this transfer.");
+    return offlineDownloads(getDriver()).index(
+      transfer,
+      await qbittorrent.getTorrentFiles(hash),
+    );
+  });
+  handleIpc("torrents:search-plugins", async () => {
+    await settings();
+    return [
+      { id: archiveTorrentSearchId, name: "Internet Archive · Classic films" },
+      ...(await qbittorrent.listSearchPlugins().catch(() => [])).filter(
+        ({ id }) => id !== archiveTorrentSearchId,
+      ),
+    ];
+  });
+  let searching = false;
+  handleIpc("torrents:search", async (_event, raw) => {
+    const { query, plugin } = z
+      .object({
+        query: z.string().trim().min(2).max(200),
+        plugin: z.string().min(1).max(120),
+      })
+      .parse(raw);
+    if (searching)
+      throw Error("Wait for the current torrent search to finish.");
+    searching = true;
+    try {
+      await settings();
+      return plugin === archiveTorrentSearchId
+        ? await searchArchiveTorrents(query)
+        : await qbittorrent.searchTorrents(query, plugin);
+    } finally {
+      searching = false;
+    }
   });
   handleIpc("torrents:add", async (_event, raw) => {
     const urls = z

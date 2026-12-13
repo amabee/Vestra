@@ -68,17 +68,23 @@ export function PluginsRoute() {
         <>
           <nav aria-label="Plugin panels" className="mt-8 flex flex-wrap gap-2">
             {list.data?.flatMap((p) =>
-              p.panels.map((view) => (
-                <button
-                  className={`btn btn-sm ${p.id === plugin.id && view.id === panel.id ? "btn-primary" : "btn-ghost"}`}
-                  key={p.id + ":" + view.id}
-                  aria-pressed={p.id === plugin.id && view.id === panel.id}
-                  onClick={() => setParams({ plugin: p.id, panel: view.id })}
-                >
-                  {p.name}
-                  {p.panels.length > 1 ? ` / ${view.title}` : ""}
-                </button>
-              )),
+              p.panels
+                .filter(
+                  (view) =>
+                    !view.context ||
+                    (p.id === plugin.id && view.id === panel.id),
+                )
+                .map((view) => (
+                  <button
+                    className={`btn btn-sm ${p.id === plugin.id && view.id === panel.id ? "btn-primary" : "btn-ghost"}`}
+                    key={p.id + ":" + view.id}
+                    aria-pressed={p.id === plugin.id && view.id === panel.id}
+                    onClick={() => setParams({ plugin: p.id, panel: view.id })}
+                  >
+                    {p.name}
+                    {p.panels.length > 1 ? ` / ${view.title}` : ""}
+                  </button>
+                )),
             )}
           </nav>
           <PluginPanelView

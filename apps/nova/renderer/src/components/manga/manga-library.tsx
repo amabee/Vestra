@@ -148,7 +148,9 @@ function MangaShelf({
   const location = useLocation();
   const navigate = useNavigate();
   const parent = (
-    location.state as { mangaParent?: "library" | "details" } | null
+    location.state as {
+      mangaParent?: "library" | "details" | "downloads";
+    } | null
   )?.mangaParent;
   const [params, setParams] = useSearchParams();
   const [book, setBook] = useState<(MangaBook & { source: string }) | null>(
@@ -476,7 +478,7 @@ function MangaShelf({
     ) : undefined;
   const backToLibrary = () => {
     setChoosingSource(false);
-    if (parent === "library") {
+    if (parent === "library" || parent === "downloads") {
       void navigate(-1);
       return;
     }
@@ -505,7 +507,11 @@ function MangaShelf({
         activeBook.data,
         params.get("resume") === "1" ? backToLibrary : backToDetails,
         params.get("chapter") || undefined,
-        params.get("resume") === "1" ? "Library" : "Details",
+        params.get("resume") === "1"
+          ? parent === "downloads"
+            ? "Downloads"
+            : "Library"
+          : "Details",
         () => {
           if (parent === "details") void navigate(-1);
           else change({ read: null, chapter: null, resume: null }, true);

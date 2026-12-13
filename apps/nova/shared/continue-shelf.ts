@@ -7,6 +7,14 @@ export const continueTargetSchema = z.discriminatedUnion("kind", [
     ref: mediaRefSchema.extend({ kind: z.literal("anime") }),
   }),
   z.object({
+    kind: z.literal("movie"),
+    ref: mediaRefSchema.extend({ kind: z.literal("movie") }),
+  }),
+  z.object({
+    kind: z.literal("tv"),
+    ref: mediaRefSchema.extend({ kind: z.literal("tv") }),
+  }),
+  z.object({
     kind: z.literal("manga"),
     source: z.string().min(1).max(120),
     book: z.string().min(1).max(4096),
@@ -19,9 +27,9 @@ export const continueDismissalsSchema = z.record(
   z.number().finite().nonnegative(),
 );
 export function continueKey(target: ContinueTarget): string {
-  return target.kind === "anime"
-    ? JSON.stringify(["anime", mediaKey(target.ref)])
-    : JSON.stringify(["manga", target.source, target.book]);
+  return target.kind === "manga"
+    ? JSON.stringify(["manga", target.source, target.book])
+    : JSON.stringify([target.kind, mediaKey(target.ref)]);
 }
 export function hiddenFromContinue(
   target: ContinueTarget,

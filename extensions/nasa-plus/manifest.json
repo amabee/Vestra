@@ -1,0 +1,15 @@
+{
+  "id": "vestra-nasa-plus",
+  "name": "NASA+ Documentaries",
+  "version": "0.1.0",
+  "main": "index.js",
+  "sdkVersion": "1.4.0",
+  "role": "stream-source",
+  "kinds": ["movie", "tv"],
+  "permissions": [],
+  "hosts": [],
+  "author": "Vestra",
+  "description": "Explore four NASA+ documentaries and four original series with 37 episodes. Watch NASA's public on-demand streams with no account.",
+  "homepage": "https://plus.nasa.gov/topics/documentaries/",
+  "discovery": { "categories": ["popular"] }
+}
