@@ -89,7 +89,7 @@
   backdrop-filter: blur(8px);
 }
 
-:root[data-opaque-sidebar="on"] .nova-shell .nova-nav-rail {
+:root[data-opaque-sidebar="on"] .nova-shell nav.nova-nav-rail {
   background: var(--nova-glass-surface);
   backdrop-filter: none;
 }
