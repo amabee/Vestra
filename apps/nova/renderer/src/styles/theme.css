@@ -234,13 +234,13 @@
 }
 .nova-nav-rail {
   --nova-rail-width: 3.5rem;
+  width: var(--nova-rail-width);
 }
 .nova-sidebar-account > div {
   width: min(16rem, calc(100vw - var(--nova-rail-width) - 1.5rem));
 }
 :root[data-sidebar-labels="on"] .nova-nav-rail {
   --nova-rail-width: 10rem;
-  width: 10rem;
   align-items: stretch;
   padding-inline: 0.75rem;
 }
@@ -332,7 +332,6 @@
 }
 :root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover {
   --nova-rail-width: 12rem;
-  width: 12rem;
   align-items: stretch;
 }
 :root[data-sidebar-labels="off"][data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover > div {
