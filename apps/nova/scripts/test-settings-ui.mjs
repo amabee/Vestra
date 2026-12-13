@@ -34,13 +34,16 @@ try {
     ],
   });
   // Build the app stylesheet through Vite rather than treating Tailwind directives as ordinary CSS.
-  const { readdir } = await import("node:fs/promises");
-  const theme = (await readdir(join(nova, "dist-renderer/assets"))).find(
-    (name) => name.startsWith("theme-") && name.endsWith(".css"),
-  );
+  const { readFile } = await import("node:fs/promises");
+  const renderer = join(nova, "dist-renderer");
+  const entry = await readFile(join(renderer, "index.html"), "utf8");
+  const styleLinks = [...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)]
+    .map(([, href]) => '<link rel="stylesheet" href="' + pathToFileURL(join(renderer, href)).href + '">')
+    .join("");
+  if (!styleLinks) throw Error("No built renderer stylesheets found.");
   await writeFile(
     join(scratch, "index.html"),
-    `<!doctype html><html data-theme="vestra"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", theme)).href}"><link rel="stylesheet" href="${pathToFileURL(join(nova, "renderer/src/routes/settings.css")).href}"><link rel="stylesheet" href="${pathToFileURL(join(nova, "renderer/src/styles/nova-glass.css")).href}"></head><body style="height:auto;overflow:auto"><div id="root"></div><script>
+    `<!doctype html><html data-theme="vestra"><head>${styleLinks}<link rel="stylesheet" href="${pathToFileURL(join(nova, "renderer/src/routes/settings.css")).href}"></head><body style="height:auto;overflow:auto"><div id="root"></div><script>
  window.fixture={accountListeners:new Set(),signIns:0,settings:null,listeners:new Set(),patches:[],reject:false,account:{login:{configured:true,phase:"idle",message:null},connected:false,user:null,encryptionAvailable:true,needsReconnect:false,loadError:false,backingUp:false,lastBackupAt:null,lastBackupError:null,nextBackupAttemptAt:null,backupCount:0}};
  window.fixtureBridge={anilistAccount:{status:async()=>structuredClone(fixture.account),onChanged:listener=>{fixture.accountListeners.add(listener);return()=>fixture.accountListeners.delete(listener)},signIn:async()=>{fixture.signIns++;fixture.account={...fixture.account,login:{configured:true,phase:'waiting',message:null}};return fixture.account},cancelSignIn:async()=>{fixture.account={...fixture.account,login:{configured:true,phase:'idle',message:null}};return fixture.account},disconnect:async()=>{fixture.account={...fixture.account,connected:false,user:null,backupCount:0,login:{configured:true,phase:'idle',message:null}};return fixture.account},backup:async()=>{fixture.account={...fixture.account,lastBackupAt:Date.now(),backupCount:1};return fixture.account},exportLatest:async()=>true},extensions:{installed:async()=>[{id:'fixture',version:'1.0.0',registryUrl:'registry-fixture'}],browse:async()=>({entries:[{id:'fixture',version:'9.0.0',registryUrl:'other-registry'},{id:'fixture',version:'1.1.0',registryUrl:'registry-fixture'}],errors:[]})},anime:{sources:async()=>[{id:"fixture-source",name:"Fixture source"}]},settings:{folderStatus:async()=>[],get:async()=>structuredClone(fixture.settings),onChanged:fn=>{fixture.listeners.add(fn);return()=>fixture.listeners.delete(fn);},patch:async patch=>{if(fixture.reject)throw Error('disk failure');fixture.patches.push(patch);for(const [key,value] of Object.entries(patch))fixture.settings[key]={...fixture.settings[key],...value};for(const fn of fixture.listeners)fn(structuredClone(fixture.settings));return structuredClone(fixture.settings);}},app:{diagnostics:async()=>({providers:[],counts:{localFiles:2},dataDir:'fixture',extensions:[]}),sourceHealth:async()=>[{id:'ext-fixture',name:'Fixture source',enabled:true,loaded:true,kind:'native',observation:{state:'failed',at:new Date().toISOString(),durationMs:10,code:'timeout'}}],playbackDiagnostics:async()=>[],copyPlaybackDiagnostics:async()=>{}},torrents:{configuration:async()=>({configured:false,saved:false,encryptionAvailable:true,url:'http://localhost:8080',username:'',source:'none'}),test:async()=>({connected:true,version:'v5',error:null}),save:async()=>{},list:async()=>[{hash:'a'.repeat(40),name:'Fixture download',state:'downloading',progress:.5,sizeBytes:100,downloadedBytes:50,downloadSpeed:10,uploadSpeed:0}],pause:async hash=>{fixture.paused=hash},resume:async()=>{},add:async urls=>{fixture.added=urls}},updates:{state:async()=>({phase:'disabled',currentVersion:'0.1.2',message:'Installed builds only'}),onChanged:()=>()=>{}},library:{folders:async()=>[]}};
  </script><script src="ui.js"></script></body></html>`,
@@ -111,7 +114,7 @@ try {
  if(process.env.VESTRA_SIDEBAR_SCREENSHOT){const fs=require('node:fs');win.setContentSize(700,700);await new Promise(r=>setTimeout(r,150));fs.writeFileSync(process.env.VESTRA_SIDEBAR_SCREENSHOT,(await win.webContents.capturePage()).toPNG());}
  await run("document.querySelector('.nova-sidebar-account img').dispatchEvent(new Event('error'))");await wait("!document.querySelector('.nova-sidebar-account img')");
  await run("Object.assign(document.documentElement.dataset,{sidebarLabels:'on',expandSidebarOnHover:'on',glass:'on',opaqueSidebar:'on'})");
- await run("document.querySelector('.nova-sidebar-account summary').getBoundingClientRect()");
+ await wait("getComputedStyle(document.querySelector('.nova-nav-rail')).getPropertyValue('--nova-rail-width').trim() === '10rem'");
  const railPoint=await run("(()=>{const r=document.querySelector('.nova-nav-rail').getBoundingClientRect();return {x:Math.round(r.left+7),y:Math.round(r.top+7)}})()");
  win.webContents.sendInputEvent({type:'mouseMove',...railPoint});
  await wait("document.querySelector('.nova-nav-rail').matches(':hover')");
