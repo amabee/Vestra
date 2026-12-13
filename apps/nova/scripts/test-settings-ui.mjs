@@ -128,7 +128,7 @@ try {
  await wait("(" + railWidth + ") === 12");
  win.webContents.sendInputEvent({type:'mouseMove',x:350,y:200});
  await wait("!document.querySelector('.nova-nav-rail').matches(':hover')");
- assert.equal(await run(railWidth),3.5);
+ await wait("(" + railWidth + ") === 3.5");
  for(const labels of ['off','on']){await run("document.documentElement.dataset.sidebarLabels="+JSON.stringify(labels));for(const height of [900,460]){win.setContentSize(700,height);await new Promise(r=>setTimeout(r,80));assert.equal(await run("(()=>{const r=document.querySelector('.nova-sidebar-account').getBoundingClientRect();return r.bottom<=innerHeight && r.top>innerHeight-70})()"),true);assert.equal(await run('document.documentElement.scrollWidth<=innerWidth'),true);}}
  await run("document.querySelector('.nova-sidebar-account summary').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");assert.equal(await run("document.querySelector('.nova-sidebar-account').open"),false);
  await run("document.querySelector('.nova-sidebar-account summary').click()");await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Disconnect AniList').click()");await wait("document.querySelector('.nova-sidebar-account summary').getAttribute('aria-label')==='Sign in with AniList'");
