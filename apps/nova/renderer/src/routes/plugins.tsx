@@ -114,6 +114,13 @@ function PluginPanelView({
     retry: false,
     staleTime: 60000,
   });
+  const refreshPanel = async () => {
+    const result = await content.refetch();
+    if (result.isSuccess && result.data.layout === "news")
+      await cache.invalidateQueries({
+        queryKey: ["plugin-preview", id, panelId],
+      });
+  };
   const action = useMutation({
     mutationFn: (actionId: string) =>
       bridge.plugins.action(id, panelId, actionId),
@@ -132,7 +139,7 @@ function PluginPanelView({
         </div>
         <button
           className="btn btn-ghost btn-sm"
-          onClick={() => void content.refetch()}
+          onClick={refreshPanel}
           disabled={content.isFetching || action.isPending}
         >
           {content.isFetching ? "Refreshing…" : "Refresh panel"}
@@ -148,10 +155,7 @@ function PluginPanelView({
           className="mt-6 rounded-box border border-error/40 p-5"
         >
           <p>Could not load this panel: {content.error.message}</p>
-          <button
-            className="btn btn-sm mt-3"
-            onClick={() => void content.refetch()}
-          >
+          <button className="btn btn-sm mt-3" onClick={refreshPanel}>
             Retry panel
           </button>
         </div>

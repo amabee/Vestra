@@ -18,7 +18,7 @@ function StoryImage({
 }) {
   const element = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [broken, setBroken] = useState(false);
+  const [brokenImage, setBrokenImage] = useState<string | null>(null);
   useEffect(() => {
     const node = element.current;
     if (!node) return;
@@ -38,7 +38,7 @@ function StoryImage({
     queryKey: ["plugin-preview", id, panelId, item.id, item.url],
     queryFn: () => bridge.plugins.preview(id, panelId, item.id),
     enabled: visible,
-    retry: false,
+    retry: 1,
     staleTime: 30 * 60000,
     gcTime: 5 * 60000,
   });
@@ -64,12 +64,12 @@ function StoryImage({
           {preview.isFetching ? "Loading story image" : "The latest in anime"}
         </span>
       </div>
-      {preview.data && !broken && (
+      {preview.data && preview.data !== brokenImage && (
         <img
           src={preview.data}
           alt=""
           decoding="async"
-          onError={() => setBroken(true)}
+          onError={() => setBrokenImage(preview.data ?? null)}
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 motion-reduce:transition-none group-hover:scale-[1.025] motion-reduce:group-hover:scale-100"
         />
       )}
