@@ -50,7 +50,7 @@ export const SUPPORTED_EXTENSION_TYPES: readonly ExtensionType[] =
 export const EXTENSION_TYPE_LABEL: Record<ExtensionType, string> = {
   plugin: "Plugins",
   "custom-source": "Custom Sources",
-  "anime-torrent-provider": "Anime Torrents",
+  "anime-torrent-provider": "Torrents",
   "onlinestream-provider": "Online Streaming",
   "manga-provider": "Manga",
 };

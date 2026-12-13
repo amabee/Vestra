@@ -32,7 +32,7 @@ try {
             contents:
               args.path === "services"
                 ? `const store=new Map();const driver={read:async key=>store.get(key)??null,write:async(key,value)=>{store.set(key,value);}};export const getDriver=()=>driver;export const resolveDataDir=()=>${JSON.stringify(scratch)};`
-                : `import {createCipheriv,createDecipheriv} from 'node:crypto';const key=Buffer.alloc(32,8),iv=Buffer.alloc(16,3);export const shell={openExternal:async()=>{}};export const ipcMain={handle:(name,handler)=>globalThis.handlers.set(name,handler)};export const safeStorage={isEncryptionAvailable:()=>globalThis.encryption!==false,getSelectedStorageBackend:()=> 'secret_service',encryptString:value=>{const cipher=createCipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]);},decryptString:value=>{const cipher=createDecipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]).toString();}};`,
+                : `import {createCipheriv,createDecipheriv} from 'node:crypto';const key=Buffer.alloc(32,8),iv=Buffer.alloc(16,3);export const utilityProcess={};export const shell={openExternal:async()=>{}};export const ipcMain={handle:(name,handler)=>globalThis.handlers.set(name,handler)};export const safeStorage={isEncryptionAvailable:()=>globalThis.encryption!==false,getSelectedStorageBackend:()=> 'secret_service',encryptString:value=>{const cipher=createCipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]);},decryptString:value=>{const cipher=createDecipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]).toString();}};`,
           }));
         },
       },

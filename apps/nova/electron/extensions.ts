@@ -243,6 +243,8 @@ export async function loadExtension(input: {
       input.pluginPreviews,
     );
     assertMangaSourceMethods(input.role, names);
+    if (input.role === "torrent-source" && !names.includes("searchTorrents"))
+      throw Error("A torrent source must export searchTorrents().");
     assertDiscoveryMethods(!!input.discovery, names);
     return names;
   } catch (error) {

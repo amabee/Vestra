@@ -48,6 +48,7 @@ export const extensionRoleSchema = z.enum([
   "metadata",
   "stream-source",
   "manga-source",
+  "torrent-source",
   "plugin",
 ]);
 
@@ -116,6 +117,19 @@ export const extensionManifestSchema = z
       .optional(),
   })
   .superRefine((manifest, ctx) => {
+    if (
+      manifest.role === "torrent-source" &&
+      (!/^1\.(?:1[1-9]|[2-9]\d|[1-9]\d{2,})\./.test(manifest.sdkVersion) ||
+        manifest.kinds.length ||
+        manifest.permissions.some((permission) => permission !== "network"))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["role"],
+        message:
+          "Torrent sources require SDK 1.11+, no catalogue kinds, and at most network permission.",
+      });
+    }
     if (manifest.role === "plugin") {
       if (
         manifest.plugin?.panels.some(

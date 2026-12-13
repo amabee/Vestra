@@ -155,6 +155,14 @@ export async function prepareInstall(
   if (manifest.role === "plugin" && candidate.type !== "plugin")
     throw new InstallError("Native plugins must be listed as plugins.");
 
+  if (
+    manifest.role === "torrent-source" &&
+    candidate.type !== "anime-torrent-provider"
+  )
+    throw new InstallError(
+      "Native torrent sources must be listed as torrent providers.",
+    );
+
   // A manifest that claims a different id than the registry listing is either
   // broken or trying to install itself over something else.
   if (manifest.id !== candidate.id) {
