@@ -24,6 +24,8 @@ import {
   lstStatus,
   saveLstToken,
   searchLstTorrents,
+  torrentClawStatus,
+  saveTorrentClawKey,
 } from "./tracker-torrents";
 const credentials = z
   .object({
@@ -125,6 +127,10 @@ export async function saveQbittorrentSettings(raw: unknown) {
 export function registerTorrentIpc() {
   handleIpc("torrents:lst-status", () => lstStatus());
   handleIpc("torrents:lst-save", (_event, token) => saveLstToken(token));
+  handleIpc("torrents:torrentclaw-status", () => torrentClawStatus());
+  handleIpc("torrents:torrentclaw-save", (_event, key) =>
+    saveTorrentClawKey(key),
+  );
   handleIpc("torrents:configuration", () => qbittorrentSettingsStatus());
   handleIpc("torrents:save", (_event, value) => saveQbittorrentSettings(value));
   handleIpc("torrents:test", () => qbittorrent.getQbittorrentStatus());

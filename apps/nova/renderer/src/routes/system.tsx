@@ -28,6 +28,7 @@ import {
 } from "@/components/settings/source-health";
 import {
   LstConnection,
+  TorrentClawConnection,
   TorrentConnection,
 } from "@/components/settings/torrent-connection";
 import { AppUpdatesPanel } from "@/components/updates/app-updates";
@@ -393,6 +394,7 @@ export function SettingsRoute() {
                     </section>
                     <TorrentConnection />
                     <LstConnection />
+                    <TorrentClawConnection />
                   </>
                 )}
                 {showing("library") && (

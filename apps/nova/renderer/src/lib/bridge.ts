@@ -177,6 +177,8 @@ interface RawBridge {
   torrents: {
     lstStatus: () => Promise<unknown>;
     saveLst: (token: string | null) => Promise<unknown>;
+    torrentClawStatus: () => Promise<unknown>;
+    saveTorrentClaw: (key: string | null) => Promise<unknown>;
     configuration: () => Promise<unknown>;
     save: (value: unknown) => Promise<unknown>;
     test: () => Promise<unknown>;
@@ -761,6 +763,14 @@ export const bridge = {
         loadError: boolean;
       },
     saveLst: (token: string | null) => raw().torrents.saveLst(token),
+    torrentClawStatus: async () =>
+      (await raw().torrents.torrentClawStatus()) as {
+        configured: boolean;
+        encryptionAvailable: boolean;
+        loadError: boolean;
+      },
+    saveTorrentClaw: (key: string | null) =>
+      raw().torrents.saveTorrentClaw(key),
     configuration: async () =>
       (await raw().torrents.configuration()) as TorrentConfiguration,
     save: (value: { url: string; username: string; password: string } | null) =>

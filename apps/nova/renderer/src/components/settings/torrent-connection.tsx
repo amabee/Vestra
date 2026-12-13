@@ -173,31 +173,76 @@ export function TorrentConnection() {
 }
 
 export function LstConnection() {
+  return (
+    <TrackerConnection
+      name="LST"
+      statusQuery={bridge.torrents.lstStatus}
+      saveKey={bridge.torrents.saveLst}
+    />
+  );
+}
+
+export function TorrentClawConnection() {
+  return (
+    <TrackerConnection
+      name="TorrentClaw"
+      statusQuery={bridge.torrents.torrentClawStatus}
+      saveKey={bridge.torrents.saveTorrentClaw}
+      keyGuide="https://torrentclaw.com/help/developers/api-key"
+    />
+  );
+}
+
+function TrackerConnection({
+  name,
+  statusQuery,
+  saveKey,
+  keyGuide,
+}: {
+  name: string;
+  statusQuery: typeof bridge.torrents.lstStatus;
+  saveKey: typeof bridge.torrents.saveLst;
+  keyGuide?: string;
+}) {
   const client = useQueryClient();
   const [token, setToken] = useState("");
   const status = useQuery({
-    queryKey: ["lst-connection"],
-    queryFn: bridge.torrents.lstStatus,
+    queryKey: ["tracker-connection", name],
+    queryFn: statusQuery,
     retry: false,
   });
   const save = useMutation({
     mutationFn: ({ remove }: { remove: boolean }) =>
-      bridge.torrents.saveLst(remove ? null : token),
+      saveKey(remove ? null : token),
     onSuccess: async () => {
       setToken("");
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["lst-connection"] }),
+        client.invalidateQueries({ queryKey: ["tracker-connection", name] }),
         client.invalidateQueries({ queryKey: ["torrent-search-plugins"] }),
       ]);
     },
   });
   return (
     <section className="settings-section">
-      <h2 className="font-serif text-2xl">LST connection</h2>
+      <h2 className="font-serif text-2xl">{name} connection</h2>
       <p className="mt-2 text-sm text-base-content/55">
-        Enter your LST API key to search your tracker from Downloads. Nova
-        stores the key encrypted on this device.
+        Enter your own {name} API key to search from Downloads. Nova stores the
+        key encrypted on this device.
       </p>
+      {keyGuide && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-link btn-sm px-0"
+            onClick={() => void bridge.shell.openExternal(keyGuide)}
+          >
+            Get a free API key
+          </button>
+          <Link to="/extensions" className="btn btn-link btn-sm">
+            Find TorrentClaw in Extensions
+          </Link>
+        </div>
+      )}
       <form
         className="mt-4 grid max-w-xl gap-3"
         onSubmit={(event) => {
@@ -206,7 +251,7 @@ export function LstConnection() {
         }}
       >
         <label className="grid gap-2 text-sm">
-          LST API key
+          {name} API key
           <input
             className="input w-full"
             type="password"
@@ -227,7 +272,7 @@ export function LstConnection() {
               !status.data?.encryptionAvailable
             }
           >
-            {status.data?.configured ? "Replace key" : "Connect to LST"}
+            {status.data?.configured ? "Replace key" : "Connect to " + name}
           </button>
           {(status.data?.configured || status.data?.loadError) && (
             <button
@@ -243,7 +288,7 @@ export function LstConnection() {
       </form>
       {status.data?.configured && (
         <p role="status" className="mt-3 text-sm text-success">
-          LST connected.
+          {name} connected.
         </p>
       )}
       {status.data && !status.data.encryptionAvailable && (
@@ -256,7 +301,7 @@ export function LstConnection() {
           {save.error?.message.replace(
             /^Error invoking remote method '[^']+': Error: /,
             "",
-          ) ?? "Could not read the saved LST connection."}
+          ) ?? "Could not read the saved connection."}
         </p>
       )}
     </section>

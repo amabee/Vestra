@@ -6,6 +6,12 @@ const fixtures = vi.hoisted(() => ({
   installed: vi.fn(),
   call: vi.fn(),
   active: vi.fn(),
+  claw: vi.fn(),
+}));
+vi.mock("./tracker-torrents", () => ({
+  searchTorrentClaw: fixtures.claw,
+  torrentClawHost: "torrentclaw.com",
+  torrentClawId: "vestra-torrentclaw",
 }));
 vi.mock("@vestra/extension-host/store", () => ({
   listInstalled: fixtures.installed,
@@ -28,6 +34,29 @@ const manifest = {
 };
 
 describe("native torrent search", () => {
+  it("uses TorrentClaw in the main process only after its network grant is approved", async () => {
+    const id = "vestra-torrentclaw";
+    const record = {
+      id,
+      manifest: { role: "torrent-source" },
+      integrity: "initial",
+      grant: { granted: ["network"], allowedHosts: ["torrentclaw.com"] },
+    };
+    fixtures.active.mockReturnValue([id]);
+    fixtures.installed.mockResolvedValue([record]);
+    fixtures.claw.mockResolvedValue([]);
+    fixtures.call.mockClear();
+    await expect(searchTorrentExtension(id, "Title")).resolves.toEqual([]);
+    expect(fixtures.claw).toHaveBeenCalledWith("Title");
+    expect(fixtures.call).not.toHaveBeenCalled();
+    fixtures.installed.mockResolvedValue([
+      { ...record, grant: { ...record.grant, allowedHosts: [] } },
+    ]);
+    await expect(searchTorrentExtension(id, "Title")).rejects.toThrow(
+      "extension permissions",
+    );
+    expect(fixtures.claw).toHaveBeenCalledTimes(1);
+  });
   it("limits the extension role to its API and basic network grants", () => {
     expect(parseManifest(manifest).errors).toEqual([]);
     expect(
