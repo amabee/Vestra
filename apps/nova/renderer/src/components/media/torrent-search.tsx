@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
 
 export function TorrentSearch() {
@@ -41,6 +42,9 @@ export function TorrentSearch() {
           )}
           {plugins.data && (
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <Link className="btn btn-link btn-sm" to="/extensions">
+                Browse Foundry extensions
+              </Link>
               {plugins.data.every(({ id }) => id === "vestra-archive") && (
                 <p>Enable plugins in qBittorrent to add more search sources.</p>
               )}

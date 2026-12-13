@@ -1,3 +1,7 @@
+import {
+  installedTorrentSources,
+  searchTorrentExtension,
+} from "./torrent-extensions";
 import { handleIpc } from "./ipc-security";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -158,6 +162,10 @@ export function registerTorrentIpc() {
     await settings();
     return [
       { id: archiveTorrentSearchId, name: "Internet Archive · Classic films" },
+      ...(await installedTorrentSources()).map(({ id, name }) => ({
+        id: "extension:" + id,
+        name,
+      })),
       ...(await qbittorrent.listSearchPlugins().catch(() => [])).filter(
         ({ id }) => id !== archiveTorrentSearchId,
       ),
@@ -176,6 +184,11 @@ export function registerTorrentIpc() {
     searching = true;
     try {
       await settings();
+      if (plugin.startsWith("extension:"))
+        return await searchTorrentExtension(
+          plugin.slice("extension:".length),
+          query,
+        );
       return plugin === archiveTorrentSearchId
         ? await searchArchiveTorrents(query)
         : await qbittorrent.searchTorrents(query, plugin);

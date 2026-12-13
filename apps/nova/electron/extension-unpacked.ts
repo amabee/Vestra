@@ -109,6 +109,7 @@ export async function prepareUnpacked(folder: string): Promise<InstallPlan> {
   if (
     manifest.kinds.length === 0 &&
     manifest.role !== "manga-source" &&
+    manifest.role !== "torrent-source" &&
     manifest.role !== "plugin"
   ) {
     warnings.push(
@@ -122,13 +123,15 @@ export async function prepareUnpacked(folder: string): Promise<InstallPlan> {
       name: manifest.name,
       version: manifest.version,
       type:
-        manifest.role === "manga-source"
-          ? "manga-provider"
-          : manifest.role === "stream-source"
-            ? manifest.kinds.some((kind) => kind === "movie" || kind === "tv")
-              ? "custom-source"
-              : "onlinestream-provider"
-            : "plugin",
+        manifest.role === "torrent-source"
+          ? "anime-torrent-provider"
+          : manifest.role === "manga-source"
+            ? "manga-provider"
+            : manifest.role === "stream-source"
+              ? manifest.kinds.some((kind) => kind === "movie" || kind === "tv")
+                ? "custom-source"
+                : "onlinestream-provider"
+              : "plugin",
       manifestURI: resolveInside(folder, MANIFEST_FILE),
       payloadURI: payload,
       registryUrl: LOCAL_REGISTRY,

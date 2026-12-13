@@ -213,7 +213,8 @@ export interface ExtensionManifest {
   /** Minimum SDK version the extension was built against. */
   sdkVersion: string;
   /** Native extension role and reviewed network hosts. */
-  role?: "metadata" | "stream-source" | "manga-source" | "plugin";
+  role?:
+    "metadata" | "stream-source" | "manga-source" | "torrent-source" | "plugin";
   hosts?: string[];
   kinds?: MediaKind[];
   /** SDK 1.8 native, data-only plugin contributions. */

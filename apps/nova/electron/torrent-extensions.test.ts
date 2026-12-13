@@ -1,0 +1,71 @@
+import { describe, expect, it, vi } from "vitest";
+import { parseManifest } from "@vestra/extension-host";
+import { searchTorrentExtension } from "./torrent-extensions";
+
+const fixtures = vi.hoisted(() => ({
+  installed: vi.fn(),
+  call: vi.fn(),
+  active: vi.fn(),
+}));
+vi.mock("@vestra/extension-host/store", () => ({
+  listInstalled: fixtures.installed,
+}));
+vi.mock("./extensions", () => ({
+  callExtension: fixtures.call,
+  listLoadedExtensions: fixtures.active,
+}));
+vi.mock("./services", () => ({ getDriver: () => ({}) }));
+
+const manifest = {
+  id: "test-torrents",
+  name: "Torrent fixture",
+  main: "index.js",
+  version: "1.0.0",
+  role: "torrent-source",
+  sdkVersion: "1.11.0",
+  permissions: ["network"],
+  hosts: ["archive.org"],
+};
+
+describe("native torrent search", () => {
+  it("limits the extension role to its API and basic network grants", () => {
+    expect(parseManifest(manifest).errors).toEqual([]);
+    expect(
+      parseManifest({ ...manifest, sdkVersion: "1.10.0" }).manifest,
+    ).toBeNull();
+    expect(
+      parseManifest({ ...manifest, permissions: ["network", "library:read"] })
+        .manifest,
+    ).toBeNull();
+  });
+
+  it("accepts only authorized downloads and ignores disabled sources", async () => {
+    const id = manifest.id;
+    const archive =
+      "https://archive.org/download/example/example_archive.torrent";
+    const base = "magnet:?xt=urn:btih:" + "a".repeat(40);
+    const record = {
+      id,
+      manifest,
+      integrity: "fixture",
+      grant: { granted: ["network"], allowedHosts: ["archive.org"] },
+    };
+    fixtures.active.mockReturnValue([id]);
+    fixtures.installed.mockResolvedValue([record]);
+    fixtures.call.mockResolvedValue(
+      [
+        archive,
+        base + "&ws=http://localhost",
+        "file:///bad",
+        "https://evil.example/payload.torrent",
+      ].map((link) => ({ name: "Torrent", seeds: null, link })),
+    );
+    const results = await searchTorrentExtension(id, "test");
+    expect(results.map(({ link }) => link)).toEqual([archive, base]);
+    expect(fixtures.call).toHaveBeenCalledWith(id, "searchTorrents", ["test"]);
+    fixtures.installed.mockResolvedValue([{ ...record, enabled: false }]);
+    await expect(searchTorrentExtension(id, "test")).rejects.toThrow(
+      "disabled",
+    );
+  });
+});

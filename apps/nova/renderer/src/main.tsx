@@ -142,6 +142,7 @@ function StartupReady({ warnings }: { warnings: number }) {
           "screen-feed",
           "anime-sources",
           "manga-sources",
+          "torrent-search-plugins",
           "providers",
         ])
           void queryClient.invalidateQueries({ queryKey: [key] });
