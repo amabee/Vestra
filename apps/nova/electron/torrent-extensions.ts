@@ -2,6 +2,11 @@ import { listInstalled } from "@vestra/extension-host/store";
 import { z } from "zod";
 import { callExtension, listLoadedExtensions } from "./extensions";
 import { getDriver } from "./services";
+import {
+  searchTorrentClaw,
+  torrentClawHost,
+  torrentClawId,
+} from "./tracker-torrents";
 
 const row = z.object({
   name: z.string().trim().min(1).max(300),
@@ -26,7 +31,18 @@ export async function searchTorrentExtension(id: string, query: string) {
   );
   if (!record)
     throw Error("This torrent extension is disabled or unavailable.");
-  const result = await callExtension(record.id, "searchTorrents", [query]);
+  const usesTorrentClaw = record.id === torrentClawId;
+  if (
+    usesTorrentClaw &&
+    (!record.grant.granted.includes("network") ||
+      !record.grant.allowedHosts.includes(torrentClawHost))
+  )
+    throw Error(
+      "Allow access to torrentclaw.com in the extension permissions.",
+    );
+  const result = usesTorrentClaw
+    ? await searchTorrentClaw(query)
+    : await callExtension(record.id, "searchTorrents", [query]);
   const current = (await installedTorrentSources()).find(
     (entry) => entry.id === id,
   );

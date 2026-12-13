@@ -134,6 +134,9 @@ export const api = {
   torrents: {
     lstStatus: () => invoke("torrents:lst-status"),
     saveLst: (token: string | null) => invoke("torrents:lst-save", token),
+    torrentClawStatus: () => invoke("torrents:torrentclaw-status"),
+    saveTorrentClaw: (key: string | null) =>
+      invoke("torrents:torrentclaw-save", key),
     configuration: () => invoke("torrents:configuration"),
     save: (value: unknown) => invoke("torrents:save", value),
     test: () => invoke("torrents:test"),
