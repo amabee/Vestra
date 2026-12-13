@@ -321,19 +321,22 @@ async function startInstalledExtensions(
         );
       let record = original;
       let methods: string[] | undefined;
-      // Only migrate the exact v1.0 payload previously shipped by Nova and Foundry.
+      // Upgrade only recognized Anime News payloads without expanding grants.
       if (
         bundledRoot &&
         original.id === "vestra-anime-news" &&
-        original.version === "1.0.0" &&
         original.manifest.role === "plugin" &&
-        original.integrity ===
-          "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376"
+        ((original.version === "1.0.0" &&
+          original.integrity ===
+            "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376") ||
+          (original.version === "1.1.0" &&
+            original.integrity ===
+              "123af0f9b0ae87b3b396a0a6931189499e762001ee0db34af3bd3d9c2e6dfcd9"))
       ) {
         try {
           const plan = await prepareBundled(bundledRoot, original.id);
           if (
-            plan.manifest.version === "1.1.0" &&
+            plan.manifest.version === "1.1.1" &&
             plan.manifest.role === "plugin" &&
             plan.requested.every((permission) =>
               original.grant.granted.includes(permission),

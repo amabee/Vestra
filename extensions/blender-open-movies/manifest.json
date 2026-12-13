@@ -1,0 +1,16 @@
+{
+  "id": "vestra-blender-open-movies",
+  "name": "Blender Open Movies",
+  "version": "0.1.0",
+  "main": "index.js",
+  "sdkVersion": "1.4.0",
+  "role": "stream-source",
+  "kinds": ["movie", "tv"],
+  "permissions": [],
+  "hosts": [],
+  "author": "Vestra",
+  "description": "Three Blender short films and the three-episode Caminandes series. Play the original shorts from Blender and the Internet Archive without an account.",
+  "homepage": "https://studio.blender.org/films/",
+  "icon": "https://video.blender.org/static/uploads/images/9bfe4a33-aa6d-43ef-b745-094d9c8f3b66.svg",
+  "discovery": { "categories": ["popular", "latest"] }
+}

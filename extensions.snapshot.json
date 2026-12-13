@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "1e9bf1482cad1cfd968132d277d1a500ea9be42b",
+  "revision": "5cbdd833c8feb8f135c4e0d6eb928d513d1fc444",
   "files": [
     {
       "path": "extensions/README.md",
@@ -53,15 +53,15 @@
     },
     {
       "path": "extensions/anime-news/index.js",
-      "sha256": "123af0f9b0ae87b3b396a0a6931189499e762001ee0db34af3bd3d9c2e6dfcd9"
+      "sha256": "960ba3429e9433b95bacf367de888b07a23b2eff9e67d8421f632004362f8cf4"
     },
     {
       "path": "extensions/anime-news/manifest.json",
-      "sha256": "d275c1b6942e83e9665c58121bda31c03f31b311e632f37ddfc6f91d2b57854c"
+      "sha256": "b43439204900ea503a43884f97839c50755109fabac2ae17946177376c9c322c"
     },
     {
       "path": "extensions/anime-news/src/source.js",
-      "sha256": "267ceda9d7ea8ab5b160ed8c85a72d616cc0e098733d9be442ca2b5f621f6679"
+      "sha256": "26506016272abed0a67fb560b89f3f458ea45c52f3d7b81018c0d6532806e2fb"
     },
     {
       "path": "extensions/anime-recommendations/README.md",
@@ -386,6 +386,18 @@
     {
       "path": "extensions/atsumaru/src/source.js",
       "sha256": "88d7b233d3f0df0f5becd8bc0cf555d672da23107db9f7acdf25668f91da4052"
+    },
+    {
+      "path": "extensions/blender-open-movies/README.md",
+      "sha256": "358a3057223865f6f90ce2a07ba72e5798b4e99ed8088e792e4720476b732fad"
+    },
+    {
+      "path": "extensions/blender-open-movies/index.js",
+      "sha256": "40a8eaa830535584dad32f6ebe222ab208958065de1a894d2de251370ea4d77d"
+    },
+    {
+      "path": "extensions/blender-open-movies/manifest.json",
+      "sha256": "974eaa5584a1e7076c2c066ee5e1579bbbdde0c6ac63721d2ded59e87a95692c"
     },
     {
       "path": "extensions/desiflix/README.md",
@@ -949,7 +961,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "569eaf30a19bbd17358c72ca0aaae898e67c1b7953d70704fb3490dc7a980571"
+      "sha256": "5c2b2cb3b6442eaacf2cfc4a874279ee3f16992dd711f05930e1a93ef61bb2e3"
     },
     {
       "path": "extensions/shiro/README.md",
