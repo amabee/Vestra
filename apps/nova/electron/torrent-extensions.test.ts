@@ -68,4 +68,31 @@ describe("native torrent search", () => {
       "disabled",
     );
   });
+
+  it("allows fixed ACG.RIP torrent paths only for the granted source", async () => {
+    const id = "vestra-acg-rip-torrents";
+    const link = "https://acg.rip/t/123.torrent";
+    const record = {
+      id,
+      manifest: { role: "torrent-source" },
+      integrity: "fixture",
+      grant: { granted: ["network"], allowedHosts: ["acg.rip"] },
+    };
+    fixtures.active.mockReturnValue([id]);
+    fixtures.call.mockResolvedValue(
+      [link, link + "?source=other"].map((value) => ({
+        link: value,
+        name: "Fixture",
+        seeds: null,
+      })),
+    );
+    fixtures.installed.mockResolvedValue([record]);
+    expect(await searchTorrentExtension(id, "fixture")).toEqual([
+      { link, name: "Fixture", seeds: null },
+    ]);
+    fixtures.installed.mockResolvedValue([
+      { ...record, grant: { granted: ["network"], allowedHosts: [] } },
+    ]);
+    expect(await searchTorrentExtension(id, "fixture")).toEqual([]);
+  });
 });

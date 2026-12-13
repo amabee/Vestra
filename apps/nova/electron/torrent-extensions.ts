@@ -43,6 +43,13 @@ export async function searchTorrentExtension(id: string, query: string) {
       /^magnet:\?xt=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)/i.exec(link);
     if (hash)
       return [{ ...parsed.data, link: "magnet:?xt=urn:btih:" + hash[1] }];
+    if (
+      record.id === "vestra-acg-rip-torrents" &&
+      record.grant.granted.includes("network") &&
+      record.grant.allowedHosts.includes("acg.rip") &&
+      /^https:\/\/acg\.rip\/t\/[1-9]\d{0,9}\.torrent$/.test(link)
+    )
+      return [parsed.data];
     const archive =
       /^https:\/\/archive\.org\/download\/([a-z0-9][a-z0-9._-]{0,99})\/\1_archive\.torrent$/i.exec(
         link,
