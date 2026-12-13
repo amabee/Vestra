@@ -369,7 +369,10 @@ export async function getTorrentFiles(hash: string): Promise<TorrentFile[]> {
  * Only http(s) and magnet schemes are accepted — anything else is rejected so a
  * crafted value can't reach the local filesystem via `file:`.
  */
-export async function addTorrent(input: AddTorrentInput): Promise<void> {
+export async function addTorrent(
+  input: AddTorrentInput,
+  files: readonly Uint8Array[] = [],
+): Promise<void> {
   for (const url of input.urls) {
     const isAllowed =
       url.startsWith("magnet:") ||
@@ -384,7 +387,13 @@ export async function addTorrent(input: AddTorrentInput): Promise<void> {
   }
 
   const form = new FormData();
-  form.append("urls", input.urls.join("\n"));
+  if (input.urls.length) form.append("urls", input.urls.join("\n"));
+  for (const bytes of files)
+    form.append(
+      "torrents",
+      new Blob([new Uint8Array(bytes)]),
+      "download.torrent",
+    );
   if (input.savePath) form.append("savepath", input.savePath);
   if (input.category) form.append("category", input.category);
   if (input.tags?.length) form.append("tags", input.tags.join(","));

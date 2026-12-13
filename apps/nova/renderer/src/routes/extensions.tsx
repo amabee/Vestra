@@ -168,6 +168,9 @@ export function ExtensionsRoute() {
     queryFn: () => bridge.extensions.browse(),
     enabled: registries.isSuccess,
   });
+  const artworkById = new Map(
+    browse.data?.entries.map(({ id, icon }) => [id, icon]),
+  );
 
   const refresh = () => {
     for (const queryKey of [
@@ -577,7 +580,9 @@ export function ExtensionsRoute() {
                       >
                         <ExtensionArtwork
                           name={entry.name}
-                          icon={entry.manifest.icon}
+                          icon={
+                            entry.manifest.icon || artworkById.get(entry.id)
+                          }
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">

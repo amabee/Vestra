@@ -17,6 +17,14 @@ import {
   searchArchiveTorrents,
 } from "./archive-torrent-search";
 import { downloadId, offlineDownloads, torrentHash } from "./offline-downloads";
+import {
+  fetchTrackerTorrent,
+  isTrackerTorrent,
+  lstSearchId,
+  lstStatus,
+  saveLstToken,
+  searchLstTorrents,
+} from "./tracker-torrents";
 const credentials = z
   .object({
     url: z
@@ -115,6 +123,8 @@ export async function saveQbittorrentSettings(raw: unknown) {
   }
 }
 export function registerTorrentIpc() {
+  handleIpc("torrents:lst-status", () => lstStatus());
+  handleIpc("torrents:lst-save", (_event, token) => saveLstToken(token));
   handleIpc("torrents:configuration", () => qbittorrentSettingsStatus());
   handleIpc("torrents:save", (_event, value) => saveQbittorrentSettings(value));
   handleIpc("torrents:test", () => qbittorrent.getQbittorrentStatus());
@@ -162,12 +172,15 @@ export function registerTorrentIpc() {
     await settings();
     return [
       { id: archiveTorrentSearchId, name: "Internet Archive · Classic films" },
+      ...((await lstStatus()).configured
+        ? [{ id: lstSearchId, name: "LST" }]
+        : []),
       ...(await installedTorrentSources()).map(({ id, name }) => ({
         id: "extension:" + id,
         name,
       })),
       ...(await qbittorrent.listSearchPlugins().catch(() => [])).filter(
-        ({ id }) => id !== archiveTorrentSearchId,
+        ({ id }) => id !== archiveTorrentSearchId && id !== lstSearchId,
       ),
     ];
   });
@@ -184,6 +197,7 @@ export function registerTorrentIpc() {
     searching = true;
     try {
       await settings();
+      if (plugin === lstSearchId) return await searchLstTorrents(query);
       if (plugin.startsWith("extension:"))
         return await searchTorrentExtension(
           plugin.slice("extension:".length),
@@ -203,11 +217,20 @@ export function registerTorrentIpc() {
       .max(20)
       .parse(raw);
     const value = await settings();
-    await qbittorrent.addTorrent({
-      urls,
-      category: value.category,
-      paused: false,
-    });
+    const files = [];
+    const links = [];
+    for (const url of urls) {
+      if (isTrackerTorrent(url)) files.push(await fetchTrackerTorrent(url));
+      else links.push(url);
+    }
+    await qbittorrent.addTorrent(
+      {
+        urls: links,
+        category: value.category,
+        paused: false,
+      },
+      files,
+    );
   });
   for (const action of ["pause", "resume"] as const)
     handleIpc(`torrents:${action}`, async (_event, raw) => {
