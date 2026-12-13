@@ -41,8 +41,8 @@ try {
       : join(root, "extensions");
   const catalogue = await m.listBundled(sourceRoot);
   assert.deepEqual(catalogue.errors, []);
-  assert.equal(catalogue.entries.length, 59);
-  assert.equal(new Set(catalogue.entries.map((e) => e.id)).size, 59);
+  assert.equal(catalogue.entries.length, 60);
+  assert.equal(new Set(catalogue.entries.map((e) => e.id)).size, 60);
   assert(
     catalogue.entries.some(
       (e) => e.id === "vestra-vixsrc" && e.kinds.includes("tv"),
@@ -66,12 +66,13 @@ try {
     catalogue.entries.filter((e) => e.type === "manga-provider").length,
     26,
   );
-  assert.equal(catalogue.entries.filter((e) => e.type === "plugin").length, 8);
+  assert.equal(catalogue.entries.filter((e) => e.type === "plugin").length, 9);
   for (const name of [
     "anime-news",
     "anime-recommendations",
     "anilist-forums",
     "anime-trailers",
+    "anime-reviews",
     "voice-cast",
     "watch-order",
     "vidlink",
@@ -116,6 +117,7 @@ try {
               "watch-order",
               "anime-recommendations",
               "anime-trailers",
+              "anime-reviews",
               "voice-cast",
             ].includes(name)
           ? ["getPanel"]
@@ -150,7 +152,7 @@ try {
   // Exercise the same source paths after copying the release resources.
   const packaged = join(scratch, "resources/extensions");
   await cp(sourceRoot, packaged, { recursive: true });
-  assert.equal((await m.listBundled(packaged)).entries.length, 59);
+  assert.equal((await m.listBundled(packaged)).entries.length, 60);
   const manifestPath = join(packaged, "vidlink/manifest.json");
   const bad = JSON.parse(await readFile(manifestPath, "utf8"));
   bad.id = "different";
@@ -160,10 +162,10 @@ try {
     /identity mismatch/,
   );
   const partial = await m.listBundled(packaged);
-  assert.equal(partial.entries.length, 58);
+  assert.equal(partial.entries.length, 59);
   assert.equal(partial.errors.length, 1);
   console.log(
-    "PASS: 59 bundled listings, offline review/install, sandbox exports, experimental warnings, fixed identities, packaged paths and partial failure",
+    "PASS: 60 bundled listings, offline review/install, sandbox exports, experimental warnings, fixed identities, packaged paths and partial failure",
   );
 } finally {
   await rm(scratch, { recursive: true, force: true });

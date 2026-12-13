@@ -4,6 +4,7 @@ import {
 } from "@vestra/extension-host/plugin";
 import { nativePlugins } from "./native-plugins";
 import { getContinueShelf } from "./continue-shelf";
+import { downloadId, offlineDownloads } from "./offline-downloads";
 import { continueTargetSchema } from "../shared/continue-shelf";
 import {
   ExtensionUpdater,
@@ -586,8 +587,9 @@ export function registerDataIpc(): void {
   handle("media:probe", async (raw: unknown) => {
     const fileId = parse(z.string().min(1).max(200), raw, "file id");
 
-    const files = await getLocalFiles(getDriver());
-    const file = files.find((entry) => entry.id === fileId);
+    const file = downloadId.safeParse(fileId).success
+      ? await offlineDownloads(getDriver()).file(fileId, "video")
+      : (await getLocalFiles(getDriver())).find((entry) => entry.id === fileId);
     if (!file) throw new Error("That file is not in the library.");
 
     const probe = await probeMedia(file.path);

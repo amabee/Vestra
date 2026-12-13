@@ -21,9 +21,11 @@ import {
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
+  MessageSquareText,
   Check,
   CheckCheck,
   ExternalLink,
+  Download,
   Film,
   Users,
   Music2,
@@ -75,6 +77,13 @@ export function AnimeDetails() {
   }, [source, id]);
 
   const cache = useQueryClient();
+  const downloadEpisode = useMutation({
+    mutationFn: (
+      input: Parameters<typeof bridge.torrents.downloadEpisode>[0],
+    ) => bridge.torrents.downloadEpisode(input),
+    onSuccess: () =>
+      void cache.invalidateQueries({ queryKey: ["offline-downloads"] }),
+  });
   const { data: settings } = useSettings();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
   const identity = ref ? mediaKey(ref) : "";
@@ -100,6 +109,7 @@ export function AnimeDetails() {
     },
     { id: "vestra-anime-trailers", label: "Trailer", icon: Film },
     { id: "vestra-voice-cast", label: "Voice cast", icon: Users },
+    { id: "vestra-anime-reviews", label: "Reviews", icon: MessageSquareText },
   ].flatMap((tool) => {
     const panel = plugins.data
       ?.find((plugin) => plugin.id === tool.id)
@@ -966,187 +976,242 @@ export function AnimeDetails() {
                   </button>
                 </div>
               ) : (
-                <ol className="anime-episode-list">
-                  {visible.slice(0, limit).map(({ entry, index }) => {
-                    const saves = saved(entry);
-                    const watched = saves?.completed;
-                    const percent = Math.round((saves?.percent ?? 0) * 100);
-                    const partial = !watched && percent >= 1;
-                    const current =
-                      !!episodeId(entry) &&
-                      !!selectedEntry &&
-                      episodeId(selectedEntry) === episodeId(entry);
-                    const isBookmarked = !!bookmarks.data?.[keyFor(entry)];
-                    const number = entry.episode ?? index + 1;
-                    const metadata =
-                      entry.episode != null
-                        ? episodeMetadata.get(
-                            `${entry.season ?? 1}:${entry.episode}`,
-                          )
-                        : undefined;
-                    const still =
-                      metadata?.still && !failedCovers.includes(metadata.still)
-                        ? metadata.still
-                        : null;
-                    const rowArtwork = settings?.privacy.hideAnimeSpoilers
-                      ? null
-                      : (still ?? backdrop);
-                    const duration =
-                      metadata?.durationSeconds ?? saves?.durationSeconds;
-                    const runtime = duration ? formatDuration(duration) : "";
-                    return (
-                      <li
-                        key={entry.locator}
-                        className={current ? "anime-episode-current" : ""}
-                        aria-current={current ? "true" : undefined}
-                      >
-                        <span className="anime-episode-number">
-                          {String(number).padStart(2, "0")}
-                        </span>
-                        <button
-                          type="button"
-                          className="anime-episode-thumb"
-                          aria-label={`Watch episode ${number}`}
-                          onClick={() => play(index)}
+                <>
+                  {downloadEpisode.isSuccess && (
+                    <p role="status" className="my-2 text-sm">
+                      Episode saved.{" "}
+                      <Link className="link" to="/downloads">
+                        Open Downloads
+                      </Link>
+                    </p>
+                  )}
+                  {downloadEpisode.isError && (
+                    <p role="alert" className="my-2 text-sm text-error">
+                      {downloadEpisode.error.message.replace(
+                        /^Error invoking remote method '[^']+': Error: /,
+                        "",
+                      )}
+                    </p>
+                  )}
+                  <ol className="anime-episode-list">
+                    {visible.slice(0, limit).map(({ entry, index }) => {
+                      const saves = saved(entry);
+                      const watched = saves?.completed;
+                      const percent = Math.round((saves?.percent ?? 0) * 100);
+                      const partial = !watched && percent >= 1;
+                      const current =
+                        !!episodeId(entry) &&
+                        !!selectedEntry &&
+                        episodeId(selectedEntry) === episodeId(entry);
+                      const isBookmarked = !!bookmarks.data?.[keyFor(entry)];
+                      const number = entry.episode ?? index + 1;
+                      const metadata =
+                        entry.episode != null
+                          ? episodeMetadata.get(
+                              `${entry.season ?? 1}:${entry.episode}`,
+                            )
+                          : undefined;
+                      const still =
+                        metadata?.still &&
+                        !failedCovers.includes(metadata.still)
+                          ? metadata.still
+                          : null;
+                      const rowArtwork = settings?.privacy.hideAnimeSpoilers
+                        ? null
+                        : (still ?? backdrop);
+                      const duration =
+                        metadata?.durationSeconds ?? saves?.durationSeconds;
+                      const runtime = duration ? formatDuration(duration) : "";
+                      return (
+                        <li
+                          key={entry.locator}
+                          className={current ? "anime-episode-current" : ""}
+                          aria-current={current ? "true" : undefined}
                         >
-                          {rowArtwork && (
-                            <img
-                              className={still ? undefined : "anime-series-art"}
-                              src={rowArtwork}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedCovers((values) => [
-                                  ...values,
-                                  rowArtwork,
-                                ])
-                              }
-                            />
-                          )}
-                          <span className="anime-thumb-episode">
-                            EP {String(number).padStart(2, "0")}
+                          <span className="anime-episode-number">
+                            {String(number).padStart(2, "0")}
                           </span>
-                          <Play
-                            size={20}
-                            className="anime-thumb-play fill-current"
-                          />
-                          {partial && (
-                            <span
-                              className="anime-episode-progress"
-                              style={{ width: `${percent}%` }}
-                            />
-                          )}
-                        </button>
-                        <div className="anime-episode-name">
-                          <span
-                            className={`anime-episode-state ${current ? "is-playing" : ""}`}
-                          >
-                            {current
-                              ? "Currently playing"
-                              : watched
-                                ? "Completed"
-                                : partial
-                                  ? "Continue watching"
-                                  : `Episode ${String(number).padStart(2, "0")}`}
-                            {metadata?.airDate && (
-                              <time dateTime={metadata.airDate}>
-                                {metadata.airDate.slice(0, 10)}
-                              </time>
-                            )}
-                          </span>
-                          <h3>
-                            {(settings?.privacy.hideAnimeSpoilers
-                              ? null
-                              : metadata?.title) ??
-                              (settings?.appearance.hideEpisodeFilename ||
-                              settings?.privacy.hideAnimeSpoilers
-                                ? null
-                                : entry.label) ??
-                              `Episode ${number}`}
-                          </h3>
-                          <span>
-                            {current
-                              ? "Now playing"
-                              : watched
-                                ? "Watched"
-                                : partial
-                                  ? `In progress, ${percent}%`
-                                  : "Not watched"}
-                          </span>
-                          {metadata?.overview &&
-                            !settings?.privacy.hideAnimeSpoilers &&
-                            !settings?.appearance.hideEpisodeSummary && (
-                              <p className="anime-episode-description">
-                                {metadata.overview}
-                              </p>
-                            )}
-                        </div>
-                        <span className="anime-episode-runtime">{runtime}</span>
-                        <div className="anime-row-actions">
                           <button
                             type="button"
-                            aria-label={`${isBookmarked ? "Remove bookmark for" : "Bookmark"} episode ${number}`}
-                            aria-pressed={isBookmarked}
-                            disabled={
-                              bookmark.isPending ||
-                              bookmarks.isPending ||
-                              !!bookmarks.error
-                            }
-                            onClick={() => bookmark.mutate(entry)}
-                          >
-                            {isBookmarked ? (
-                              <BookmarkCheck size={17} />
-                            ) : (
-                              <Bookmark size={17} />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Mark episode ${number} ${watched ? "unwatched" : "watched"}`}
-                            aria-pressed={!!watched}
-                            disabled={
-                              mark.isPending ||
-                              progress.isPending ||
-                              !!progress.error
-                            }
-                            onClick={() =>
-                              mark.mutate({ entry, watched: !watched })
-                            }
-                          >
-                            {watched ? (
-                              <RotateCcw size={17} />
-                            ) : (
-                              <Check size={17} />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            className="anime-play-episode"
-                            aria-label={`Play episode ${number}`}
-                            onPointerEnter={() => {
-                              if (entry.locator.startsWith("vestra-stream://"))
-                                void bridge.media
-                                  .streamQualities(entry.locator)
-                                  .catch(() => undefined);
-                            }}
-                            onFocus={() => {
-                              if (entry.locator.startsWith("vestra-stream://"))
-                                void bridge.media
-                                  .streamQualities(entry.locator)
-                                  .catch(() => undefined);
-                            }}
+                            className="anime-episode-thumb"
+                            aria-label={`Watch episode ${number}`}
                             onClick={() => play(index)}
                           >
-                            <Play size={15} className="fill-current" />
-                            <span>Play</span>
+                            {rowArtwork && (
+                              <img
+                                className={
+                                  still ? undefined : "anime-series-art"
+                                }
+                                src={rowArtwork}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setFailedCovers((values) => [
+                                    ...values,
+                                    rowArtwork,
+                                  ])
+                                }
+                              />
+                            )}
+                            <span className="anime-thumb-episode">
+                              EP {String(number).padStart(2, "0")}
+                            </span>
+                            <Play
+                              size={20}
+                              className="anime-thumb-play fill-current"
+                            />
+                            {partial && (
+                              <span
+                                className="anime-episode-progress"
+                                style={{ width: `${percent}%` }}
+                              />
+                            )}
                           </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
+                          <div className="anime-episode-name">
+                            <span
+                              className={`anime-episode-state ${current ? "is-playing" : ""}`}
+                            >
+                              {current
+                                ? "Currently playing"
+                                : watched
+                                  ? "Completed"
+                                  : partial
+                                    ? "Continue watching"
+                                    : `Episode ${String(number).padStart(2, "0")}`}
+                              {metadata?.airDate && (
+                                <time dateTime={metadata.airDate}>
+                                  {metadata.airDate.slice(0, 10)}
+                                </time>
+                              )}
+                            </span>
+                            <h3>
+                              {(settings?.privacy.hideAnimeSpoilers
+                                ? null
+                                : metadata?.title) ??
+                                (settings?.appearance.hideEpisodeFilename ||
+                                settings?.privacy.hideAnimeSpoilers
+                                  ? null
+                                  : entry.label) ??
+                                `Episode ${number}`}
+                            </h3>
+                            <span>
+                              {current
+                                ? "Now playing"
+                                : watched
+                                  ? "Watched"
+                                  : partial
+                                    ? `In progress, ${percent}%`
+                                    : "Not watched"}
+                            </span>
+                            {metadata?.overview &&
+                              !settings?.privacy.hideAnimeSpoilers &&
+                              !settings?.appearance.hideEpisodeSummary && (
+                                <p className="anime-episode-description">
+                                  {metadata.overview}
+                                </p>
+                              )}
+                          </div>
+                          <span className="anime-episode-runtime">
+                            {runtime}
+                          </span>
+                          <div className="anime-row-actions">
+                            {entry.kind === "stream" &&
+                              entry.locator.startsWith("vestra-stream://") && (
+                                <button
+                                  type="button"
+                                  title="Download episode for offline playback"
+                                  aria-label={
+                                    downloadEpisode.isPending &&
+                                    downloadEpisode.variables?.locator ===
+                                      entry.locator
+                                      ? `Downloading episode ${number}`
+                                      : `Download episode ${number}`
+                                  }
+                                  disabled={downloadEpisode.isPending}
+                                  onClick={() =>
+                                    downloadEpisode.mutate({
+                                      locator: entry.locator,
+                                      title: `${(data?.title ?? "Anime").slice(0, 70)} - S${entry.season ?? 1}E${number}`,
+                                      identity:
+                                        `${identity}:${keyFor(entry)}`.slice(
+                                          0,
+                                          800,
+                                        ),
+                                    })
+                                  }
+                                >
+                                  <Download size={16} />
+                                </button>
+                              )}
+                            <button
+                              type="button"
+                              aria-label={`${isBookmarked ? "Remove bookmark for" : "Bookmark"} episode ${number}`}
+                              aria-pressed={isBookmarked}
+                              disabled={
+                                bookmark.isPending ||
+                                bookmarks.isPending ||
+                                !!bookmarks.error
+                              }
+                              onClick={() => bookmark.mutate(entry)}
+                            >
+                              {isBookmarked ? (
+                                <BookmarkCheck size={17} />
+                              ) : (
+                                <Bookmark size={17} />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Mark episode ${number} ${watched ? "unwatched" : "watched"}`}
+                              aria-pressed={!!watched}
+                              disabled={
+                                mark.isPending ||
+                                progress.isPending ||
+                                !!progress.error
+                              }
+                              onClick={() =>
+                                mark.mutate({ entry, watched: !watched })
+                              }
+                            >
+                              {watched ? (
+                                <RotateCcw size={17} />
+                              ) : (
+                                <Check size={17} />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="anime-play-episode"
+                              aria-label={`Play episode ${number}`}
+                              onPointerEnter={() => {
+                                if (
+                                  entry.locator.startsWith("vestra-stream://")
+                                )
+                                  void bridge.media
+                                    .streamQualities(entry.locator)
+                                    .catch(() => undefined);
+                              }}
+                              onFocus={() => {
+                                if (
+                                  entry.locator.startsWith("vestra-stream://")
+                                )
+                                  void bridge.media
+                                    .streamQualities(entry.locator)
+                                    .catch(() => undefined);
+                              }}
+                              onClick={() => play(index)}
+                            >
+                              <Play size={15} className="fill-current" />
+                              <span>Play</span>
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </>
               )}
               {visible.length > limit && (
                 <button

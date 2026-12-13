@@ -7,6 +7,7 @@ import {
 import { MpvStatePublisher } from "./state-publisher";
 import { app, BrowserWindow } from "electron";
 import { getLocalFiles, getSettings } from "@vestra/storage";
+import { downloadId, offlineDownloads } from "../offline-downloads";
 import { z } from "zod";
 
 import { getDriver } from "../services";
@@ -155,6 +156,8 @@ const isDev = (): boolean =>
 
 /** Resolve a library file id to its path, refusing anything not indexed. */
 async function pathForFileId(fileId: string): Promise<string> {
+  if (downloadId.safeParse(fileId).success)
+    return (await offlineDownloads(getDriver()).file(fileId, "video")).path;
   const files = await getLocalFiles(getDriver());
   const file = files.find((entry) => entry.id === fileId);
   if (!file) throw new Error("That file is not in the library.");

@@ -52,6 +52,7 @@ import {
 } from "./csharp-providers";
 import { registerSourceIpc } from "./source-ipc";
 import { registerMangaIpc } from "./manga-ipc";
+import { registerEpisodeDownload } from "./episode-download";
 import { registerAnimeIpc } from "./anime-ipc";
 import { registerScreenIpc } from "./screen-ipc";
 
@@ -393,6 +394,7 @@ if (!gotLock) {
       registerMediaProtocolHandler();
       registerMangaIpc(fetchCSharpImage, getMangaBookmarks());
       registerAnimeIpc();
+      registerEpisodeDownload();
       registerScreenIpc();
       registerSourceIpc();
 

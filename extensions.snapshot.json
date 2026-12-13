@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "5cbdd833c8feb8f135c4e0d6eb928d513d1fc444",
+  "revision": "e8356fca9545d0f5bec4f9398ef0eef8413fcc80",
   "files": [
     {
       "path": "extensions/README.md",
@@ -78,6 +78,22 @@
     {
       "path": "extensions/anime-recommendations/src/source.js",
       "sha256": "fb2dc048107b675d3638bcf7d96038ca133340a0621fe1798ad6e4417c7d00b1"
+    },
+    {
+      "path": "extensions/anime-reviews/README.md",
+      "sha256": "770d44aa3234280bf90a9f11f675e69c226fd5013db12b3685e21eba37a32e12"
+    },
+    {
+      "path": "extensions/anime-reviews/index.js",
+      "sha256": "3addeb03e64400c6566ac2e71b2bcd31eeec46bd4ccb993c6ce54236d7c10133"
+    },
+    {
+      "path": "extensions/anime-reviews/manifest.json",
+      "sha256": "c0d082101296957bb04aa93ba3ed77ce281924a429c40ea6000605feb1190bab"
+    },
+    {
+      "path": "extensions/anime-reviews/src/source.js",
+      "sha256": "683b83debccc41b1a8bfbffbf855b899c7f56f20dd2c96494660ecb3a4761262"
     },
     {
       "path": "extensions/anime-themes/README.md",
@@ -920,6 +936,26 @@
       "sha256": "308122c3f7e802a8dbdc5e194a4b8e8fedd08d29305c75e5683d9df0498f9819"
     },
     {
+      "path": "extensions/nasa-plus/README.md",
+      "sha256": "57b067839c8c6e450ceacb9c809f11925d42e62a6aba3cc5c7a36e7c286a5d9a"
+    },
+    {
+      "path": "extensions/nasa-plus/index.js",
+      "sha256": "141dfecb0b016ac0cd5cbcfc4ce3075918ff18b79e50b9adc02293c90248aa89"
+    },
+    {
+      "path": "extensions/nasa-plus/manifest.json",
+      "sha256": "c3fec203e9c839d8571cd6d5720885c2a071cd8a74c339d734a2d6201b829330"
+    },
+    {
+      "path": "extensions/nasa-plus/src/catalogue.json",
+      "sha256": "d0e452c6e2b866426828c02d27deec6cc081cfd8d854aeb07bb24ade8640db20"
+    },
+    {
+      "path": "extensions/nasa-plus/src/source.js",
+      "sha256": "ae621d90916ed979e2eea25464951e4c7e42dd018bc75f4f1d5ed39e8135e530"
+    },
+    {
       "path": "extensions/nontonanime/README.md",
       "sha256": "07a8440d84b03be9eeb981716f9e870bb532abca297558d37557009c9c9e9a95"
     },
@@ -961,7 +997,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "5c2b2cb3b6442eaacf2cfc4a874279ee3f16992dd711f05930e1a93ef61bb2e3"
+      "sha256": "cd373326ab5d736d77b7bd6482f624c29443b5ad11f8efee90939e70156057f7"
     },
     {
       "path": "extensions/shiro/README.md",

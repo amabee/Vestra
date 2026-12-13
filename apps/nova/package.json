@@ -33,8 +33,9 @@
     "@vestra/storage": "workspace:*",
     "@vestra/types": "workspace:*",
     "electron-updater": "^6.8.11",
-    "zod": "catalog:",
-    "undici": "^7.30.1"
+    "undici": "^7.30.1",
+    "yauzl": "3.4.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "7zip-min": "^3.0.1",
@@ -47,6 +48,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@types/yauzl": "^3.4.0",
     "@vestra/tsconfig": "workspace:*",
     "@vitejs/plugin-react": "^5.2.0",
     "concurrently": "^10.0.4",

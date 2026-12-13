@@ -99,7 +99,7 @@
   background: var(--nova-glass-highlight);
 }
 
-.nova-shell .nova-nav-link[aria-current="page"] > span.absolute {
+.nova-shell .nova-nav-link[aria-current="page"] > .nova-nav-marker {
   background: var(--nova-glass-accent);
 }
 

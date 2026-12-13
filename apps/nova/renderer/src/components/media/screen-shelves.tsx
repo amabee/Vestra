@@ -1,5 +1,11 @@
 import { mediaKey, type MediaItem } from "@vestra/types";
 import { Link } from "react-router";
+import {
+  ContinueShelfNotice,
+  RemoveFromContinueButton,
+  useContinueShelf,
+} from "@/lib/use-continue-shelf";
+import type { ContinueTarget } from "../../../../shared/continue-shelf";
 
 import {
   useHistory,
@@ -11,7 +17,18 @@ import { screenDetailsHref } from "./anime-command";
 import type { ScreenKind } from "../../../../shared/screen";
 import { ScreenPoster } from "./screen-poster";
 
+function continueTarget(
+  item: Pick<MediaItem, "source" | "sourceId">,
+  kind: ScreenKind,
+): ContinueTarget {
+  const { source, sourceId } = item;
+  return kind === "movie"
+    ? { kind, ref: { source, sourceId, kind } }
+    : { kind, ref: { source, sourceId, kind } };
+}
+
 export function ScreenShelves({ kind }: { kind: ScreenKind }) {
+  const shelf = useContinueShelf();
   const history = useHistory();
   const progress = useProgress();
   const saved = useWatchlist();
@@ -22,7 +39,11 @@ export function ScreenShelves({ kind }: { kind: ScreenKind }) {
   )) {
     if (entry.ref?.kind !== kind) continue;
     const key = mediaKey(entry.ref);
-    if (!entry.completed && entry.percent >= 0.01)
+    if (
+      !entry.completed &&
+      entry.percent >= 0.01 &&
+      !shelf.hidden(continueTarget(entry.ref, kind), entry.updatedAt)
+    )
       incomplete.set(key, entry.percent);
   }
   const continuation = (history.data ?? [])
@@ -31,11 +52,14 @@ export function ScreenShelves({ kind }: { kind: ScreenKind }) {
 
   return (
     <>
+      <ContinueShelfNotice shelf={shelf} />
       <ScreenShelf
         name="Continue watching"
         id="continue"
-        items={continuation}
+        items={shelf.isPending ? [] : continuation}
         progress={incomplete}
+        onRemove={(item) => shelf.remove.mutate(continueTarget(item, kind))}
+        removing={shelf.remove.isPending}
       />
       <ScreenShelf
         name={kind === "movie" ? "Suggested movies" : "Suggested TV shows"}
@@ -60,11 +84,15 @@ function ScreenShelf({
   id,
   items,
   progress,
+  onRemove,
+  removing,
 }: {
   name: string;
   id: string;
   items: MediaItem[];
   progress?: Map<string, number>;
+  onRemove?: (item: MediaItem) => void;
+  removing?: boolean;
 }) {
   const titles = [
     ...new Map(items.map((item) => [mediaKey(item), item])).values(),
@@ -77,7 +105,7 @@ function ScreenShelf({
         {titles.map((item) => {
           const key = mediaKey(item);
           const watched = progress?.get(key);
-          return (
+          const card = (
             <Link
               key={key}
               className="screen-shelf-card"
@@ -96,6 +124,18 @@ function ScreenShelf({
               </div>
               <span>{item.title}</span>
             </Link>
+          );
+          return onRemove ? (
+            <div key={key}>
+              {card}
+              <RemoveFromContinueButton
+                title={item.title}
+                disabled={removing}
+                onClick={() => onRemove(item)}
+              />
+            </div>
+          ) : (
+            card
           );
         })}
       </div>

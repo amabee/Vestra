@@ -321,22 +321,13 @@ async function startInstalledExtensions(
         );
       let record = original;
       let methods: string[] | undefined;
-      // Upgrade only recognized Anime News payloads without expanding grants.
-      if (
-        bundledRoot &&
-        original.id === "vestra-anime-news" &&
-        original.manifest.role === "plugin" &&
-        ((original.version === "1.0.0" &&
-          original.integrity ===
-            "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376") ||
-          (original.version === "1.1.0" &&
-            original.integrity ===
-              "123af0f9b0ae87b3b396a0a6931189499e762001ee0db34af3bd3d9c2e6dfcd9"))
-      ) {
+      // Upgrade recognized bundled plugin payloads using their existing grants.
+      const nextVersion = bundledPluginUpgrade(original);
+      if (bundledRoot && nextVersion) {
         try {
           const plan = await prepareBundled(bundledRoot, original.id);
           if (
-            plan.manifest.version === "1.1.1" &&
+            plan.manifest.version === nextVersion &&
             plan.manifest.role === "plugin" &&
             plan.requested.every((permission) =>
               original.grant.granted.includes(permission),
@@ -357,7 +348,11 @@ async function startInstalledExtensions(
             methods = newMethods;
           }
         } catch (error) {
-          console.warn("[nova] could not upgrade bundled Anime News", error);
+          console.warn(
+            "[nova] could not upgrade bundled plugin",
+            original.id,
+            error,
+          );
         }
       }
       methods ??= await loadStoredExtension(record, source);
@@ -372,6 +367,27 @@ async function startInstalledExtensions(
     }
   }
   return report;
+}
+
+function bundledPluginUpgrade(record: InstalledExtension) {
+  if (record.manifest.role !== "plugin") return undefined;
+  if (
+    record.id === "vestra-anime-news" &&
+    ((record.version === "1.0.0" &&
+      record.integrity ===
+        "66ede13eef5b0195218b544f34e6efc752fba993726ef5e5b95a796501650376") ||
+      (record.version === "1.1.0" &&
+        record.integrity ===
+          "123af0f9b0ae87b3b396a0a6931189499e762001ee0db34af3bd3d9c2e6dfcd9"))
+  )
+    return "1.1.1";
+  if (
+    record.id === "vestra-anime-reviews" &&
+    record.version === "1.0.0" &&
+    record.integrity ===
+      "c267bd27481d0610175680c418b37187f95efd563ff06163c3f93467db24cb89"
+  )
+    return "1.1.0";
 }
 
 function loadStoredExtension(record: InstalledExtension, source: string) {

@@ -3,6 +3,11 @@ import { Download, Pause, Play } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Page, PageHeader, Notice } from "@/components/layout/page";
+import {
+  OfflineDownloads,
+  offlineDownloadsKey,
+} from "@/components/media/offline-downloads";
+import { TorrentSearch } from "@/components/media/torrent-search";
 import { bridge } from "@/lib/bridge";
 import { useSettings } from "@/lib/queries";
 const bytes = (value: number) =>
@@ -39,11 +44,18 @@ export function DownloadsRoute() {
       void cache.invalidateQueries({ queryKey: ["torrents"] });
     },
   });
+  const verify = useMutation({
+    mutationFn: bridge.torrents.verifyOffline,
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: offlineDownloadsKey });
+      void cache.invalidateQueries({ queryKey: ["manga", "sources"] });
+    },
+  });
   return (
     <Page>
       <PageHeader
         title="Downloads"
-        lead="Your transfers, managed through qBittorrent."
+        lead="Downloaded episodes, manga, and torrent transfers."
         actions={
           <Link
             className="btn btn-ghost btn-sm"
@@ -53,6 +65,7 @@ export function DownloadsRoute() {
           </Link>
         }
       />
+      <OfflineDownloads />
       {!enabled ? (
         <Notice
           title="Connect your torrent client"
@@ -60,6 +73,7 @@ export function DownloadsRoute() {
         />
       ) : (
         <>
+          <TorrentSearch />
           <div className="my-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-base-content/50">
               Category: {settings?.downloads.category}
@@ -183,6 +197,35 @@ export function DownloadsRoute() {
                     {bytes(torrent.uploadSpeed)}/s up
                   </span>
                 </div>
+                {torrent.progress === 1 &&
+                  torrent.state !== "checking" &&
+                  torrent.state !== "error" && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm mt-2"
+                      disabled={verify.isPending}
+                      onClick={() => verify.mutate(torrent.hash)}
+                    >
+                      {verify.isPending && verify.variables === torrent.hash
+                        ? "Checking files…"
+                        : "Check for offline use"}
+                    </button>
+                  )}
+                {verify.variables === torrent.hash && verify.isSuccess && (
+                  <p role="status" className="mt-2 text-sm">
+                    {verify.data.available} ready offline
+                    {verify.data.unavailable > 0 &&
+                      ` · ${verify.data.unavailable} could not be verified`}
+                  </p>
+                )}
+                {verify.variables === torrent.hash && verify.isError && (
+                  <p role="alert" className="mt-2 text-sm text-error">
+                    {verify.error.message.replace(
+                      /^Error invoking remote method '[^']+': Error: /,
+                      "",
+                    )}
+                  </p>
+                )}
               </article>
             ))}
           </div>

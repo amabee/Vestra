@@ -123,6 +123,33 @@ try {
     if (parsed.pathname.endsWith("/app/version")) return new Response("v5.0.0");
     if (parsed.pathname.endsWith("/torrents/info"))
       return Response.json([raw("mine"), raw("other")]);
+    if (parsed.pathname.endsWith("/search/plugins"))
+      return Response.json([
+        { name: "fixture", fullName: "Fixture search", enabled: true },
+        { name: "disabled", fullName: "Disabled", enabled: false },
+      ]);
+    if (parsed.pathname.endsWith("/search/start")) {
+      assert.equal(options.body.get("plugins"), "fixture");
+      return Response.json({ id: 12 });
+    }
+    if (parsed.pathname.endsWith("/search/results")) {
+      assert.equal(parsed.searchParams.get("id"), "12");
+      return Response.json({
+        status: "Stopped",
+        results: [
+          {
+            fileName: "Fixture",
+            fileUrl: "magnet:?xt=urn:btih:" + own,
+            nbSeeders: 3,
+          },
+          {
+            fileName: "Unsafe",
+            fileUrl: "file:///local.torrent",
+            nbSeeders: 99,
+          },
+        ],
+      });
+    }
     if (parsed.pathname.endsWith("/torrents/add"))
       return new Response(globalThis.addFails ? "Fails." : "Ok.");
     if (parsed.pathname.endsWith("/torrents/stop") && globalThis.stopFailure)
@@ -177,6 +204,20 @@ try {
     const listed = await invoke("torrents:list");
     assert.equal(listed.length, 1);
     assert.equal(listed[0].category, "mine");
+    assert.deepEqual(await invoke("torrents:search-plugins"), [
+      { id: "vestra-archive", name: "Internet Archive · Classic films" },
+      { id: "fixture", name: "Fixture search" },
+    ]);
+    await assert.rejects(
+      invoke("torrents:search", { query: "Fixture", plugin: "disabled" }),
+      /enabled/,
+    );
+    assert.deepEqual(
+      await invoke("torrents:search", { query: "Fixture", plugin: "fixture" }),
+      [{ name: "Fixture", link: "magnet:?xt=urn:btih:" + own, seeds: 3 }],
+    );
+    assert.ok(requests.some((row) => row.path.endsWith("/search/delete")));
+
     await assert.rejects(invoke("torrents:pause", other), /outside/);
     assert.ok(!requests.some((row) => row.path.endsWith("/torrents/stop")));
     await invoke("torrents:pause", own);

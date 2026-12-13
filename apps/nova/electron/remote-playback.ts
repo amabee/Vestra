@@ -51,6 +51,7 @@ export type RemotePlayback = z.infer<typeof remoteSchema>;
 export interface RemoteVariant {
   key: string;
   server?: string;
+  container?: "hls" | "mp4" | "mkv";
   label: string;
   playback: RemotePlayback;
 }
@@ -71,6 +72,7 @@ export function streamVariants(
       if (variants.length < 50)
         variants.push({
           server: result.server,
+          container: video.type,
           key: createHash("sha256")
             .update(
               JSON.stringify([
@@ -111,6 +113,7 @@ function register(entry: Entry): string {
 const variantSchema = z.object({
   key: z.string().min(1).max(512),
   server: z.string().min(1).max(240).optional(),
+  container: z.enum(["hls", "mp4", "mkv"]).optional(),
   label: z.string().min(1).max(240),
   playback: remoteSchema,
 });
@@ -376,4 +379,26 @@ export function remoteLoadOptions(remote?: RemotePlayback): {
       )
       .map((s) => s.url),
   };
+}
+
+export async function resolveDownloadVariant(locator: string) {
+  const entry = entries.get(locator) ?? qualityEntries.get(locator);
+  if (!entry)
+    throw Error("This episode expired. Reopen the anime and try again.");
+  const direct = (await variants(entry)).filter(
+    (row) => row.container === "mp4" || row.container === "mkv",
+  );
+  const selected = entry.selected
+    ? direct.find((row) => row.key === entry.selected)
+    : direct.length
+      ? automaticVariant(direct)
+      : undefined;
+  if (
+    !selected ||
+    (selected.container !== "mp4" && selected.container !== "mkv")
+  )
+    throw Error(
+      "This provider does not offer a downloadable MP4 or MKV for the episode.",
+    );
+  return { playback: selected.playback, extension: selected.container };
 }

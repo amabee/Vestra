@@ -6,6 +6,7 @@ import { getLocalFiles, getSettings } from "@vestra/storage";
 import { protocol } from "electron";
 
 import { getDriver } from "./services";
+import { downloadId, offlineDownloads } from "./offline-downloads";
 
 /**
  * `vestra-media://` — local file playback.
@@ -139,8 +140,11 @@ export function registerMediaProtocolHandler(): void {
 
     // The library index is the allowlist. A path is never taken from the URL,
     // so there is nothing to traverse out of.
-    const files = await getLocalFiles(getDriver());
-    const file = files.find((entry) => entry.id === fileId);
+    const file = downloadId.safeParse(fileId).success
+      ? await offlineDownloads(getDriver())
+          .file(fileId, "video")
+          .catch(() => null)
+      : (await getLocalFiles(getDriver())).find((entry) => entry.id === fileId);
     if (!file) return new Response("Not found", { status: 404 });
 
     let size: number;

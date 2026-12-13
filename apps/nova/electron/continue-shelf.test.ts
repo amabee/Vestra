@@ -84,4 +84,22 @@ describe("Continue shelf dismissal", () => {
         .success,
     ).toBe(true);
   });
+
+  it("dismisses a movie or TV title independently and exposes newer playback", async () => {
+    const shelf = new ContinueShelf(new MemoryDriver(), () => 100);
+    const movie = continueTargetSchema.parse({
+      kind: "movie",
+      ref: { kind: "movie", source: "tmdb", sourceId: "42" },
+    });
+    const tv = continueTargetSchema.parse({
+      kind: "tv",
+      ref: { kind: "tv", source: "tmdb", sourceId: "42" },
+    });
+    const rows = await shelf.change(tv, true);
+    expect(hiddenFromContinue(tv, 100, rows)).toBe(true);
+    expect(hiddenFromContinue(tv, 101, rows)).toBe(false);
+    expect(hiddenFromContinue(movie, 100, rows)).toBe(false);
+    await shelf.change(movie, true);
+    expect(await shelf.change(movie, false)).toEqual(rows);
+  });
 });

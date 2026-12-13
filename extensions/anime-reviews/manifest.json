@@ -1,0 +1,25 @@
+{
+  "id": "vestra-anime-reviews",
+  "name": "Anime Reviews",
+  "version": "1.1.0",
+  "main": "index.js",
+  "sdkVersion": "1.10.0",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": ["network"],
+  "hosts": ["graphql.anilist.co"],
+  "author": "Vestra contributors",
+  "description": "Browse recent and top-rated public AniList anime reviews in Nova. See summaries and scores and open full reviews on AniList.",
+  "homepage": "https://anilist.co/reviews",
+  "plugin": {
+    "panels": [
+      { "id": "recent", "title": "Recent reviews" },
+      { "id": "top", "title": "Top-rated reviews" },
+      {
+        "id": "title",
+        "title": "Reviews for this anime",
+        "context": "anilist-anime"
+      }
+    ]
+  }
+}
