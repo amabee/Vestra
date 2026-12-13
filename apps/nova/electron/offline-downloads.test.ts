@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -25,7 +25,9 @@ const episode = "Fixture.S02E01.mp4";
 const chapter = "Chapter 2.cbz";
 
 async function fixture() {
-  const folder = await mkdtemp(join(tmpdir(), "vestra-offline-"));
+  const folder = await realpath(
+    await mkdtemp(join(tmpdir(), "vestra-offline-")),
+  );
   directories.push(folder);
   await writeFile(join(folder, episode), "video fixture");
   await writeFile(join(folder, chapter), comic);
