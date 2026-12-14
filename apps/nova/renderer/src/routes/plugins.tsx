@@ -17,13 +17,19 @@ export function PluginsRoute() {
   const panel =
     plugin?.panels.find((p) => p.id === params.get("panel")) ??
     plugin?.panels[0];
-  const rawAnimeId = params.get("animeId") ?? "";
-  const animeId =
+  const rawId =
+    panel?.context === "anilist-manga"
+      ? params.get("mangaId")
+      : params.get("animeId");
+  const mediaId =
     panel?.context &&
-    /^[1-9]\d{0,9}$/.test(rawAnimeId) &&
-    Number(rawAnimeId) <= 2147483647
-      ? Number(rawAnimeId)
+    rawId &&
+    /^[1-9]\d{0,9}$/.test(rawId) &&
+    Number(rawId) <= 2147483647
+      ? Number(rawId)
       : undefined;
+  const animeId = panel?.context === "anilist-anime" ? mediaId : undefined;
+  const mangaId = panel?.context === "anilist-manga" ? mediaId : undefined;
   return (
     <Page>
       <PageHeader title="Plugins" lead="Tools that make Vestra yours." />
@@ -88,8 +94,9 @@ export function PluginsRoute() {
             )}
           </nav>
           <PluginPanelView
-            key={plugin.id + ":" + panel.id + ":" + (animeId ?? "")}
+            key={plugin.id + ":" + panel.id + ":" + (mediaId ?? "")}
             animeId={animeId}
+            mangaId={mangaId}
             id={plugin.id}
             panelId={panel.id}
             title={panel.title}
@@ -103,20 +110,22 @@ function PluginPanelView({
   id,
   panelId,
   animeId,
+  mangaId,
   title,
 }: {
   id: string;
   panelId: string;
   animeId?: number;
+  mangaId?: number;
   title: string;
 }) {
   const cache = useQueryClient(),
-    key = ["plugin-panel", id, panelId, animeId];
+    key = ["plugin-panel", id, panelId, animeId, mangaId];
   const [playing, setPlaying] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const content = useQuery({
     queryKey: key,
-    queryFn: () => bridge.plugins.panel(id, panelId, animeId),
+    queryFn: () => bridge.plugins.panel(id, panelId, animeId, mangaId),
     retry: false,
     staleTime: 60000,
   });

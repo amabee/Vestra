@@ -86,6 +86,19 @@ export function MangaDetailsPage({
   const [filter, setFilter] = useState("");
   const [limit, setLimit] = useState(50);
   const data = info.data;
+  const mangaId = catalogueId ?? data?.id;
+  const plugins = useQuery({
+    queryKey: ["plugins"],
+    queryFn: () => bridge.plugins.list(),
+    enabled: !!mangaId,
+  });
+  const mangaTools = mangaId
+    ? (plugins.data?.flatMap((plugin) =>
+        plugin.panels
+          .filter((panel) => panel.context === "anilist-manga")
+          .map((panel) => ({ plugin: plugin.id, panel })),
+      ) ?? [])
+    : [];
   const title =
     data?.title || book?.title || props.fallbackTitle || "Manga information";
   const [newest, setNewest] = useState(false);
@@ -233,6 +246,32 @@ export function MangaDetailsPage({
               </div>
             )}
             <div className="manga-info__actions">
+              {mangaTools.length > 0 && (
+                <details className="dropdown">
+                  <summary className="btn btn-ghost">Manga tools</summary>
+                  <ul
+                    className="menu dropdown-content z-20 w-max max-w-xs rounded-box border rule bg-base-200 p-2 shadow-lg"
+                    aria-label="Manga tools"
+                  >
+                    {mangaTools.map(({ plugin, panel }) => (
+                      <li key={plugin + ":" + panel.id}>
+                        <Link
+                          to={
+                            "/plugins?" +
+                            new URLSearchParams({
+                              plugin,
+                              panel: panel.id,
+                              mangaId: String(mangaId),
+                            })
+                          }
+                        >
+                          {panel.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {props.provider ? (
                 <button
                   className="btn btn-primary"

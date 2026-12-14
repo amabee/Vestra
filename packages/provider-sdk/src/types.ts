@@ -225,7 +225,7 @@ export interface ExtensionManifest {
       actions?: { id: string; label: string }[];
       /** SDK 1.9 lazy article-image previews. */
       previews?: boolean;
-      context?: "anilist-anime";
+      context?: "anilist-anime" | "anilist-manga";
     }[];
     events?: ("app:ready" | "library:changed" | "progress:changed")[];
   };
