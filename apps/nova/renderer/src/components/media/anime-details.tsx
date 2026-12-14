@@ -1,3 +1,4 @@
+import { AnimeToolDialog } from "../plugins/anime-tool-dialog";
 import { MediaCommand } from "./anime-command";
 import { MediaBanner, MediaPageBackground } from "./media-banner";
 import {
@@ -99,7 +100,15 @@ export function AnimeDetails() {
     enabled: !!aniListId,
   });
   const animeToolsId = useId();
-  const animeTools = [
+  const animeToolsMenu = useRef<HTMLUListElement>(null);
+  const animeToolsButton = useRef<HTMLButtonElement>(null);
+  const [selectedTool, setSelectedTool] = useState<{
+    id: string;
+    panelId: string;
+    label: string;
+    animeId: string;
+  } | null>(null);
+  const knownTools = [
     { id: "vestra-watch-order", label: "Watch order", icon: Film },
     { id: "vestra-anime-themes", label: "Openings & endings", icon: Music2 },
     {
@@ -110,12 +119,21 @@ export function AnimeDetails() {
     { id: "vestra-anime-trailers", label: "Trailer", icon: Film },
     { id: "vestra-voice-cast", label: "Voice cast", icon: Users },
     { id: "vestra-anime-reviews", label: "Reviews", icon: MessageSquareText },
-  ].flatMap((tool) => {
-    const panel = plugins.data
-      ?.find((plugin) => plugin.id === tool.id)
-      ?.panels.find((panel) => panel.context === "anilist-anime");
-    return panel ? [{ ...tool, panelId: panel.id }] : [];
-  });
+  ];
+  const animeTools =
+    plugins.data?.flatMap((plugin) =>
+      plugin.panels
+        .filter((panel) => panel.context === "anilist-anime")
+        .map((panel) => {
+          const known = knownTools.find((tool) => tool.id === plugin.id);
+          return {
+            id: plugin.id,
+            panelId: panel.id,
+            label: known?.label ?? panel.title,
+            icon: known?.icon ?? Sparkles,
+          };
+        }),
+    ) ?? [];
   const extensions = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -602,31 +620,39 @@ export function AnimeDetails() {
               </button>
               {aniListId && animeTools.length > 0 && (
                 <>
-                  <button type="button" popoverTarget={animeToolsId}>
+                  <button
+                    ref={animeToolsButton}
+                    type="button"
+                    popoverTarget={animeToolsId}
+                  >
                     <Sparkles size={17} aria-hidden="true" />
                     Anime tools
                     <ChevronDown size={14} aria-hidden="true" />
                   </button>
                   <ul
+                    ref={animeToolsMenu}
                     id={animeToolsId}
                     popover="auto"
                     className="anime-tools-popover"
                     aria-label="Anime tools"
                   >
                     {animeTools.map(({ id, label, icon: Icon, panelId }) => (
-                      <li key={id}>
-                        <Link
-                          to={
-                            "/plugins?" +
-                            new URLSearchParams({
-                              plugin: id,
-                              panel: panelId,
+                      <li key={id + ":" + panelId}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            animeToolsMenu.current?.hidePopover();
+                            animeToolsButton.current?.focus();
+                            setSelectedTool({
+                              id,
+                              panelId,
+                              label,
                               animeId: aniListId,
-                            })
-                          }
+                            });
+                          }}
                         >
                           <Icon size={17} aria-hidden="true" /> {label}
-                        </Link>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -1268,6 +1294,15 @@ export function AnimeDetails() {
             ))}
           </ul>
         </section>
+      )}
+      {selectedTool && selectedTool.animeId === aniListId && (
+        <AnimeToolDialog
+          {...selectedTool}
+          onClose={() => {
+            setSelectedTool(null);
+            animeToolsButton.current?.focus();
+          }}
+        />
       )}
     </article>
   );
