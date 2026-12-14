@@ -1,6 +1,6 @@
 {
   "name": "@vestra/nova",
-  "version": "0.2.30",
+  "version": "0.2.31",
   "private": true,
   "description": "Vestra Nova â€” the Vestra desktop application (Electron).",
   "main": "dist-electron/main.js",
