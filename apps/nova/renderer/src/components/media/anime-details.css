@@ -281,7 +281,10 @@
   color: var(--color-base-content);
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 25%);
 }
-.anime-tools-popover a {
+.anime-tools-popover button {
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -289,7 +292,7 @@
   border-radius: 0.3rem;
   font-size: 0.8rem;
 }
-.anime-tools-popover a:is(:hover, :focus-visible) {
+.anime-tools-popover button:is(:hover, :focus-visible) {
   background: var(--color-base-300);
 }
 .anime-resume-note {
