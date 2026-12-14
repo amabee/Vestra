@@ -111,7 +111,7 @@ try {
   await writeFile(
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra-dark"><head><style>${css}</style></head><body style="margin:0;height:100vh"><div id="root"></div><script>
-    window.readerFixture = { calls: [], saves: [], fail: true, exited:false, bridge: {plugins:{list:async()=>[{id:'vestra-manga-credits',panels:[{id:'staff',title:'Manga credits',context:'anilist-manga'}]},{id:'vestra-voice-cast',panels:[{id:'cast',title:'Voice cast',context:'anilist-anime'}]}]},continueShelf:{list:async()=>structuredClone(readerFixture.dismissed??{}),dismiss:async target=>{if(readerFixture.dismissFailure)throw Error('Fixture dismissal failed');readerFixture.dismissed??={};readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(readerFixture.dismissed);},restore:async target=>{delete readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(readerFixture.dismissed);}}, settings:{get:async()=>{if(readerFixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(window.readerFixture.defaults);}}, manga: {
+    window.readerFixture = { calls: [], saves: [], fail: true, exited:false, bridge: {plugins:{list:async()=>[{id:'vestra-manga-credits',panels:[{id:'staff',title:'Manga credits',context:'anilist-manga'}]},{id:'vestra-voice-cast',panels:[{id:'cast',title:'Voice cast',context:'anilist-anime'}]}],panel:async(id,panel,animeId,mangaId)=>{readerFixture.toolRequest={id,panel,animeId,mangaId};return {title:'Manga credits',items:[{id:'creator',title:'Fixture Artist'}],actions:[]};}},continueShelf:{list:async()=>structuredClone(readerFixture.dismissed??{}),dismiss:async target=>{if(readerFixture.dismissFailure)throw Error('Fixture dismissal failed');readerFixture.dismissed??={};readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(readerFixture.dismissed);},restore:async target=>{delete readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(readerFixture.dismissed);}}, settings:{get:async()=>{if(readerFixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(window.readerFixture.defaults);}}, manga: {
       bookmarks: async () => window.readerFixture.saved??[],
       bookmark: async (kind,source,id,saved) => {const f=window.readerFixture;f.saved??=[];f.saved=f.saved.filter(entry=>!(entry.kind===kind&&entry.source===source&&entry.book.id===id));if(saved)f.saved.push({kind,source,book:{id,title:kind==='catalogue'?(id==='102'?'Popular Korean Tale':'Popular Adventure'):'A Quiet Journey',cover:kind==='catalogue'?'catalogue-'+id:'fixture-cover-0'},savedAt:'2026-10-30T00:00:00Z'});},
       book: async (_p,id,title) => ({id,title:title||'A Quiet Journey',cover:'fixture-cover-0'}),
@@ -295,9 +295,18 @@ try {
         await until('document.querySelector("[data-manga-details]")');
         const beforeDetails=await run('JSON.stringify(window.readerFixture.saves)');
         await until('document.querySelector("[data-manga-details]").textContent.includes("catalogue synopsis")');
-        await until('document.querySelector(".manga-info__actions .dropdown-content a")');
-        assert.equal(await run('document.querySelector(".manga-info__actions .dropdown-content a").getAttribute("href")'),"/plugins?plugin=vestra-manga-credits&panel=staff&mangaId=101");
-        assert.equal(await run('document.querySelector(".manga-info__actions .dropdown-content a[href*=voice-cast]")'),null);
+        const toolsMenu='document.querySelector(".manga-info__actions details")';
+        await until(toolsMenu+'?.querySelector("button")');
+        assert.deepEqual(await run('Array.from('+toolsMenu+'.querySelectorAll("button"), b=>b.textContent.trim())'), ["Manga credits"]);
+        await run(toolsMenu+'.querySelector("summary").click()');
+        const detail=await run('document.querySelector("[data-manga-details]") && location.href');
+        await run(toolsMenu+'.querySelector("button").click()');
+        await until('document.querySelector("dialog:modal")?.textContent.includes("Fixture Artist")');
+        assert.deepEqual(await run('readerFixture.toolRequest'),{id:"vestra-manga-credits",panel:"staff",animeId:undefined,mangaId:101});
+        assert.equal(await run('location.href'),detail);
+        await run('document.querySelector("dialog:modal").dispatchEvent(new Event("cancel",{cancelable:true}))');
+        await until('!document.querySelector("dialog:modal")');
+        await until('document.activeElement?.textContent.trim()==="Manga tools"');
         assert.equal(await run('!!document.querySelector("[data-reader-title]")'),false);
         await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Bookmark A Quiet Journey").click()');
         await until('window.readerFixture.saved?.some(entry=>entry.kind==="source"&&entry.book.id==="result-0")');

@@ -1,4 +1,4 @@
-import { AnimeToolDialog } from "../plugins/anime-tool-dialog";
+import { PluginToolDialog } from "../plugins/PluginToolDialog";
 import { MediaCommand } from "./anime-command";
 import { MediaBanner, MediaPageBackground } from "./media-banner";
 import {
@@ -1296,8 +1296,9 @@ export function AnimeDetails() {
         </section>
       )}
       {selectedTool && selectedTool.animeId === aniListId && (
-        <AnimeToolDialog
+        <PluginToolDialog
           {...selectedTool}
+          animeId={Number(selectedTool.animeId)}
           onClose={() => {
             setSelectedTool(null);
             animeToolsButton.current?.focus();
