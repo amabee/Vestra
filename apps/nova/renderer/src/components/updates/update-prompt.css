@@ -51,20 +51,27 @@
 }
 
 .nova-update-hero {
-  position: relative;
   padding: 1.55rem var(--update-gutter) 1.3rem;
 }
 
+.nova-update-hero[data-christmas="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(3.5rem, 24%, 7.25rem);
+  gap: clamp(0.5rem, 2vw, 1rem);
+  align-items: center;
+}
+
 .nova-update-trim {
-  position: absolute;
-  inset: 0 var(--update-gutter) auto auto;
-  width: clamp(4.2rem, 23%, 8.6rem);
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
   height: auto;
   pointer-events: none;
 }
 
-.nova-update-hero[data-christmas="true"] h2 {
-  padding-inline-end: min(23%, 7.25rem);
+.nova-update-hero[data-christmas="true"] > div {
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .nova-update-eyebrow {
@@ -104,6 +111,10 @@
   margin: 0 0 0.7rem;
   font-size: 0.95rem;
   font-weight: 650;
+}
+
+.nova-update-notes > [aria-label="Release notes"]:first-child {
+  margin-top: 0;
 }
 
 .nova-update-notes > p,

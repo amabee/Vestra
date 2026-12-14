@@ -124,9 +124,17 @@ async function runner(config) {
       ),
       "Complete manga ports",
     );
-    assert.equal(await run("document.querySelector('dialog[open] h2').textContent"), "Update available");
-    assert.equal(await run("Boolean(document.querySelector('.nova-update-trim'))"), false);
-    await wait("document.querySelector('.nova-update-card').style.transform === ''");
+    assert.equal(
+      await run("document.querySelector('dialog[open] h2').textContent"),
+      "Update available",
+    );
+    assert.equal(
+      await run("Boolean(document.querySelector('.nova-update-trim'))"),
+      false,
+    );
+    await wait(
+      "document.querySelector('.nova-update-card').style.transform === ''",
+    );
     await capture("available-desktop", 1040, 850);
     await capture("available-compact", 420, 760);
     await run("document.documentElement.dataset.colorMode='light'");
@@ -151,8 +159,22 @@ async function runner(config) {
       0,
       "Same-version checks must not nag",
     );
-    await run("fixture.month=11;document.querySelector('[aria-haspopup=dialog]').click()");
-    await wait("document.querySelector('.nova-update-dialog[open] .nova-update-trim')?.naturalWidth");
+    await run(
+      "fixture.month=11;document.querySelector('[aria-haspopup=dialog]').click()",
+    );
+    await wait(
+      "document.querySelector('.nova-update-dialog[open] .nova-update-trim')?.naturalWidth",
+    );
+    win.setContentSize(390, 650);
+    assert.equal(
+      await run(`(() => {
+      const art = document.querySelector('.nova-update-trim').getBoundingClientRect();
+      const text = document.querySelector('.nova-update-hero h2').getBoundingClientRect();
+      return art.left > text.right;
+    })()`),
+      true,
+      "The December artwork must have its own space on a narrow window",
+    );
     await capture("available-christmas", 1040, 850);
     await run(
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Download update').click()",
@@ -182,7 +204,9 @@ async function runner(config) {
       "document.querySelector('.nova-update-dialog[open] h2')?.textContent==='Update ready to install'",
     );
     assert.equal(
-      await run("getComputedStyle(document.querySelector('.nova-update-card')).transform"),
+      await run(
+        "getComputedStyle(document.querySelector('.nova-update-card')).transform",
+      ),
       "none",
     );
     await capture("ready-desktop", 1040, 850);
@@ -192,10 +216,61 @@ async function runner(config) {
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Restart and install').click()",
     );
     await wait("fixture.installs===1");
+    await run("sessionStorage.setItem('fixture-installed','yes')");
+    await win.reload();
+    await wait(
+      "document.querySelector('dialog[open] h2')?.textContent==='What’s new'",
+    );
+    assert.equal(
+      await run("fixture.notesRequests"),
+      0,
+      "Downloaded notes should survive the upgrade offline",
+    );
+    assert.equal(
+      await run(
+        "document.querySelector('.nova-update-version strong').textContent",
+      ),
+      "v0.2.8",
+    );
+    assert.equal(
+      await run(
+        "document.querySelector('.nova-update-notes strong').textContent",
+      ),
+      "Complete manga ports",
+    );
+    assert.equal(
+      await run("Boolean(document.querySelector('.nova-update-notes h2'))"),
+      false,
+      "Duplicate What’s New heading should be removed",
+    );
+    await capture("just-installed", 420, 760);
+    await run(
+      "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Done').click()",
+    );
+    await wait("!document.querySelector('dialog[open]')");
+    await win.reload();
+    await wait("fixture.listeners.size===2");
+    await pause(200);
+    assert.equal(
+      await run("Boolean(document.querySelector('dialog[open]'))"),
+      false,
+      "Acknowledged versions should stay dismissed after restart",
+    );
+    assert.equal(await run("fixture.notesRequests"), 0);
+    await run("sessionStorage.setItem('fixture-installed','manual')");
+    await win.reload();
+    await wait(
+      "document.querySelector('dialog[open] h2')?.textContent==='What’s new'",
+    );
+    assert.equal(
+      await run("fixture.notesRequests"),
+      1,
+      "A manual install should look up notes for its version",
+    );
     await run("fixtureRoot.unmount()");
     await wait("fixture.listeners.size===0");
     console.log(
-      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, December trim, Later/deduplication, progress/retry, explicit restart, reduced motion and cleanup",
+      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, December trim, progress/retry, explicit restart, reduced motion, and once-per-version notes after automatic and manual installs",
     );
     win.destroy();
     app.exit(0);
@@ -242,13 +317,15 @@ try {
     .join("");
   if (!css) throw Error("Build the renderer before testing the update modal.");
   const notes =
-    '<h2>A fresh chapter for Nova</h2><ul><li><strong>Complete manga ports</strong> in Foundry.</li><li>Better support for manga image CDNs.</li><li>A little celebration for your next update.</li></ul><img src="https://notes.invalid/tracker"><script>window.fixtureAttack=1</script>';
+    '<h2>What’s new</h2><ul><li><strong>Complete manga ports</strong> in Foundry.</li><li>Better support for manga image CDNs.</li></ul><img src="https://notes.invalid/tracker"><script>window.fixtureAttack=1</script>';
   await writeFile(
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra"><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}</head><body style="padding:2rem"><div id="root"></div><dialog id="other">Other task</dialog><script>
-    window.fixture={month:0,visible:true,state:{phase:'idle',currentVersion:'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0};Date.prototype.getMonth=()=>fixture.month;Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
+    const installed=sessionStorage.getItem('fixture-installed');
+    if(!installed)localStorage.setItem('vestra.whats-new.seen-version','0.2.7');
+    window.fixture={month:0,visible:true,state:{phase:'idle',currentVersion:installed==='manual'?'0.2.9':installed?'0.2.8':'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0,notesRequests:0};Date.prototype.getMonth=()=>fixture.month;Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
     fixture.push=s=>{fixture.state={...fixture.state,...s};for(const listener of fixture.listeners)listener(structuredClone(fixture.state));};
-    window.fixtureBridge={updates:{state:async()=>fixture.state,onChanged:listener=>{fixture.listeners.add(listener);return()=>fixture.listeners.delete(listener);},download:async()=>{fixture.downloads++;fixture.push({phase:'downloading',progress:{percent:42,total:104857600,transferred:44040192,bytesPerSecond:2097152}});return fixture.state;},install:async()=>{fixture.installs++;fixture.push({phase:'installing'});return fixture.state;}}};
+    window.fixtureBridge={updates:{state:async()=>fixture.state,installedNotes:async()=>{fixture.notesRequests++;return fixture.state.releaseNotes;},onChanged:listener=>{fixture.listeners.add(listener);return()=>fixture.listeners.delete(listener);},download:async()=>{fixture.downloads++;fixture.push({phase:'downloading',progress:{percent:42,total:104857600,transferred:44040192,bytesPerSecond:2097152}});return fixture.state;},install:async()=>{fixture.installs++;fixture.push({phase:'installing'});return fixture.state;}}};
   </script><script src="ui.js"></script></body></html>`,
   );
   await writeFile(
