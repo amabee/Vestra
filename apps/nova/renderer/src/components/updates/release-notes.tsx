@@ -49,10 +49,18 @@ const blocked = new Set([
 ]);
 
 /** Updater notes are remote HTML. Rebuild an allowlisted React tree, never mount it. */
-function renderNotes(notes: string): ReactNode {
+function renderNotes(notes: string, omitTitle: boolean): ReactNode {
   // Template contents stay inert, including image and frame resource loading.
   const template = document.createElement("template");
   template.innerHTML = notes.slice(0, 6000);
+  const first = template.content.firstElementChild;
+  if (
+    omitTitle &&
+    first?.matches("h1,h2,h3,h4,h5,h6") &&
+    /^what['’]s new$/i.test(first.textContent?.trim() ?? "")
+  ) {
+    first.remove();
+  }
   let remaining = 2000;
   const render = (
     node: Node,
@@ -118,8 +126,17 @@ function renderNotes(notes: string): ReactNode {
   );
 }
 
-export function ReleaseNotes({ notes }: { notes: string }) {
-  const content = useMemo(() => renderNotes(notes), [notes]);
+export function ReleaseNotes({
+  notes,
+  omitTitle = false,
+}: {
+  notes: string;
+  omitTitle?: boolean;
+}) {
+  const content = useMemo(
+    () => renderNotes(notes, omitTitle),
+    [notes, omitTitle],
+  );
   return (
     <div
       aria-label="Release notes"

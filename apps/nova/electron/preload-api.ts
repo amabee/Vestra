@@ -27,6 +27,7 @@ export const api = {
   },
   updates: {
     state: () => invoke("updates:state"),
+    installedNotes: () => invoke("updates:installed-notes"),
     check: () => invoke("updates:check"),
     download: () => invoke("updates:download"),
     install: () => invoke("updates:install"),

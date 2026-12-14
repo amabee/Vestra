@@ -157,6 +157,7 @@ interface RawBridge {
   };
   updates: {
     state: () => Promise<unknown>;
+    installedNotes: () => Promise<unknown>;
     check: () => Promise<unknown>;
     download: () => Promise<unknown>;
     install: () => Promise<unknown>;
@@ -735,6 +736,7 @@ export const bridge = {
 
   updates: {
     state: async () => (await raw().updates.state()) as AppUpdateState,
+    installedNotes: async () => String(await raw().updates.installedNotes()),
     check: async () => (await raw().updates.check()) as AppUpdateState,
     download: async () => (await raw().updates.download()) as AppUpdateState,
     install: async () => (await raw().updates.install()) as AppUpdateState,
