@@ -2,17 +2,19 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { PluginPanelView } from "./plugin-panel-view";
 
-export function AnimeToolDialog({
+export function PluginToolDialog({
   id,
   panelId,
   label,
   animeId,
+  mangaId,
   onClose,
 }: {
   id: string;
   panelId: string;
   label: string;
-  animeId: string;
+  animeId?: number;
+  mangaId?: number;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -57,7 +59,9 @@ export function AnimeToolDialog({
           type="button"
           className="btn btn-ghost btn-sm"
           onClick={close}
-          aria-label="Close anime tool"
+          aria-label={
+            mangaId === undefined ? "Close anime tool" : "Close manga tool"
+          }
           autoFocus
         >
           <X size={18} aria-hidden="true" />
@@ -67,7 +71,8 @@ export function AnimeToolDialog({
         id={id}
         panelId={panelId}
         title={label}
-        animeId={Number(animeId)}
+        animeId={animeId}
+        mangaId={mangaId}
       />
     </dialog>
   );

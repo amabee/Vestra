@@ -1,9 +1,10 @@
+import { PluginToolDialog } from "../plugins/PluginToolDialog";
 import { MediaBanner, MediaPageBackground } from "../media/media-banner";
 import { AniListListControl } from "../media/anilist-list-control";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { MangaUnreadBadge } from "../media/completion-badges";
 import { useSettings } from "@/lib/queries";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -87,6 +88,14 @@ export function MangaDetailsPage({
   const [limit, setLimit] = useState(50);
   const data = info.data;
   const mangaId = catalogueId ?? data?.id;
+  const mangaToolsMenu = useRef<HTMLDetailsElement>(null);
+  const mangaToolsButton = useRef<HTMLElement>(null);
+  const [selectedTool, setSelectedTool] = useState<{
+    id: string;
+    panelId: string;
+    label: string;
+    mangaId: number;
+  } | null>(null);
   const plugins = useQuery({
     queryKey: ["plugins"],
     queryFn: () => bridge.plugins.list(),
@@ -246,27 +255,33 @@ export function MangaDetailsPage({
               </div>
             )}
             <div className="manga-info__actions">
-              {mangaTools.length > 0 && (
-                <details className="dropdown">
-                  <summary className="btn btn-ghost">Manga tools</summary>
+              {mangaId && mangaTools.length > 0 && (
+                <details className="dropdown" ref={mangaToolsMenu}>
+                  <summary className="btn btn-ghost" ref={mangaToolsButton}>
+                    Manga tools
+                  </summary>
                   <ul
                     className="menu dropdown-content z-20 w-max max-w-xs rounded-box border rule bg-base-200 p-2 shadow-lg"
                     aria-label="Manga tools"
                   >
                     {mangaTools.map(({ plugin, panel }) => (
                       <li key={plugin + ":" + panel.id}>
-                        <Link
-                          to={
-                            "/plugins?" +
-                            new URLSearchParams({
-                              plugin,
-                              panel: panel.id,
-                              mangaId: String(mangaId),
-                            })
-                          }
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (mangaToolsMenu.current)
+                              mangaToolsMenu.current.open = false;
+                            mangaToolsButton.current?.focus();
+                            setSelectedTool({
+                              id: plugin,
+                              panelId: panel.id,
+                              label: panel.title,
+                              mangaId,
+                            });
+                          }}
                         >
                           {panel.title}
-                        </Link>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -549,6 +564,15 @@ export function MangaDetailsPage({
           </section>
         </div>
       </div>
+      {selectedTool && selectedTool.mangaId === mangaId && (
+        <PluginToolDialog
+          {...selectedTool}
+          onClose={() => {
+            setSelectedTool(null);
+            mangaToolsButton.current?.focus();
+          }}
+        />
+      )}
     </article>
   );
 }
