@@ -73,6 +73,36 @@ it("passes only the selected AniList ID to a declared context panel", async () =
   await expect(registry.getPanel(definition.id, "main", -1)).rejects.toThrow();
 });
 
+it("passes manga context only to Manga Tools panels", async () => {
+  const call = vi.fn(async () => ({ title: "Credits", items: [] }));
+  const registry = new NativePluginRegistry(call, () => true);
+  const contextual = {
+    ...definition,
+    sdkVersion: "1.12.0",
+    plugin: {
+      panels: [{ id: "main", title: "Credits", context: "anilist-manga" }],
+    },
+  };
+  expect(
+    extensionManifestSchema.safeParse({ ...contextual, sdkVersion: "1.11.0" })
+      .success,
+  ).toBe(false);
+  registry.attach(
+    { ...record(), manifest: extensionManifestSchema.parse(contextual) },
+    ["getPanel"],
+  );
+  await registry.getPanel(definition.id, "main", 42);
+  expect(call).toHaveBeenLastCalledWith(definition.id, "getPanel", ["main"]);
+  await registry.getPanel(definition.id, "main", undefined, 30013);
+  expect(call).toHaveBeenLastCalledWith(definition.id, "getPanel", [
+    "main",
+    { mangaId: 30013 },
+  ]);
+  await expect(
+    registry.getPanel(definition.id, "main", undefined, -1),
+  ).rejects.toThrow();
+});
+
 describe("plugin previews", () => {
   const make = () =>
     ({

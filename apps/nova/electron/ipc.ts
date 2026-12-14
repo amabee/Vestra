@@ -799,12 +799,15 @@ export function registerDataIpc(): void {
   );
 
   handle("plugins:list", () => nativePlugins.list());
-  handle("plugins:panel", (id: unknown, panel: unknown, animeId: unknown) =>
-    nativePlugins.getPanel(
-      z.string().min(1).max(100).parse(id),
-      pluginIdSchema.parse(panel),
-      pluginAnimeIdSchema.optional().parse(animeId),
-    ),
+  handle(
+    "plugins:panel",
+    (id: unknown, panel: unknown, animeId: unknown, mangaId: unknown) =>
+      nativePlugins.getPanel(
+        z.string().min(1).max(100).parse(id),
+        pluginIdSchema.parse(panel),
+        pluginAnimeIdSchema.optional().parse(animeId),
+        pluginAnimeIdSchema.optional().parse(mangaId),
+      ),
   );
   handle("plugins:action", (id: unknown, panel: unknown, action: unknown) =>
     nativePlugins.runAction(

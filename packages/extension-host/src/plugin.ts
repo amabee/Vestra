@@ -25,7 +25,7 @@ export const pluginContributionSchema = z
             title: z.string().min(1).max(80),
             actions: z.array(pluginActionSchema).max(8).default([]),
             previews: z.boolean().default(false),
-            context: z.literal("anilist-anime").optional(),
+            context: z.enum(["anilist-anime", "anilist-manga"]).optional(),
           })
           .strict(),
       )
@@ -98,7 +98,7 @@ export const pluginSummarySchema = z.object({
       z.object({
         id: pluginIdSchema,
         title: z.string().min(1).max(80),
-        context: z.literal("anilist-anime").optional(),
+        context: z.enum(["anilist-anime", "anilist-manga"]).optional(),
       }),
     )
     .max(8),
@@ -261,12 +261,17 @@ export class NativePluginRegistry {
       return this.loadImage(preview.imageUrl, grant);
     });
   }
-  getPanel(id: string, panelId: string, animeId?: number) {
+  getPanel(id: string, panelId: string, animeId?: number, mangaId?: number) {
     return this.enqueue(id, async (entry) => {
       const declared = this.panel(entry, panelId);
       const args: unknown[] = [panelId];
       if (declared.context === "anilist-anime" && animeId !== undefined) {
         args.push({ animeId: pluginAnimeIdSchema.parse(animeId) });
+      } else if (
+        declared.context === "anilist-manga" &&
+        mangaId !== undefined
+      ) {
+        args.push({ mangaId: pluginAnimeIdSchema.parse(mangaId) });
       }
       return this.validate(
         entry,

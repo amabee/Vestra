@@ -31,4 +31,4 @@ List panels remain the default for SDK 1.8 plugins. The preview update requires 
 
 ## Anime context (SDK 1.10)
 
-A manifest panel can declare `context: "anilist-anime"`. When opened for a selected AniList anime, Nova passes `{ animeId }` as the second argument to `getPanel`. This value is a positive numeric AniList ID. Opening the panel from Plugins may omit context; return an instruction in that case. Context panels currently support read-only list results without actions or previews.
+A manifest panel can declare `context: "anilist-anime"` (SDK 1.10+) or `context: "anilist-manga"` (SDK 1.12+). Nova passes `{ animeId }` from Anime Tools or `{ mangaId }` from Manga Tools as the second argument to `getPanel`. Both values are positive numeric AniList IDs. When the panel is opened without a selected title, return instructions for opening it from a detail page. Context panels support read-only results without actions or previews.

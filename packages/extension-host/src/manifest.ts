@@ -146,9 +146,18 @@ export const extensionManifestSchema = z
           code: "custom",
           path: ["plugin"],
           message:
-            "Anime context requires SDK 1.10 or newer and a panel without actions or previews.",
+            "AniList context requires SDK 1.10 or newer and a panel without actions or previews.",
         });
       }
+      if (
+        manifest.plugin?.panels.some((p) => p.context === "anilist-manga") &&
+        !/^1\.(?:1[2-9]|[2-9]\d|[1-9]\d{2,})\./.test(manifest.sdkVersion)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Manga context requires SDK 1.12 or newer.",
+        });
       if (
         manifest.plugin?.panels.some((p) => p.previews) &&
         !/^1\.(?:9|[1-9]\d+)\./.test(manifest.sdkVersion)
