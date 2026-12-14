@@ -88,6 +88,9 @@ try {
  await until('document.querySelector("#continue-heading") && document.querySelectorAll(".hub-card").length>=5');
  await until('document.querySelector(".nova-home .anime-feature h2") && document.querySelector("#trending-heading")');
  const homeFeature=await run('document.querySelector(".nova-home .anime-feature h2").textContent');
+ assert.equal(homeFeature,'Watching Anime');
+ assert.match(await run('document.querySelector(".nova-home .anime-feature-copy > span").textContent'),/Continue watching · Episode 1/);
+ assert.equal(await run('!!document.querySelector(".nova-home [data-glass-caption] .hub-card-caption")'),true);
  await run('[...document.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Next featured anime").click()');
  assert.notEqual(await run('document.querySelector(".nova-home .anime-feature h2").textContent'),homeFeature);
  await run('[...document.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Previous featured anime").click()');

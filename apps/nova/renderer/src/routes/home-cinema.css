@@ -1,0 +1,108 @@
+main:has(> .nova-home) {
+  background: #10252d;
+}
+
+.nova-home {
+  --home-teal: #194350;
+  --home-coral: #ff8882;
+  --home-peach: #ffc2b4;
+  --home-sea-glass: #9dbeb8;
+  --nova-glass-accent: var(--home-sea-glass);
+  --nova-glass-action: var(--home-coral);
+  --nova-glass-ink: #281818;
+  --nova-glass-line: #39606a;
+  --nova-hero-surface: #10252d;
+  --nova-hero-shade:
+    linear-gradient(0deg, #10252d 0%, transparent 42%),
+    linear-gradient(90deg, #0c1e25eb 2%, #0c1e257d 48%, transparent 86%);
+  --nova-hero-mobile-shade: linear-gradient(
+    0deg,
+    #10252d 0%,
+    #0c1e25a8 65%,
+    #0c1e2526
+  );
+  --nova-hero-height: clamp(23rem, 60vh, 40rem);
+  --nova-feature-title-size: clamp(3.25rem, 7vw, 7rem);
+  --color-base-100: #10252d;
+  --color-base-200: #142f39;
+  --color-base-300: var(--home-teal);
+  --color-base-content: #f6f3ed;
+  color: var(--color-base-content);
+}
+
+.nova-home .anime-feature-copy {
+  position: relative;
+  max-width: min(49rem, 92%);
+}
+
+.nova-home .anime-feature-copy h2 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  color: var(--home-peach);
+}
+
+.nova-home .anime-feature-link {
+  background: #112b35cc;
+  border-color: #7caaa8;
+}
+
+.nova-home .anime-feature-copy .nova-home-hero-source {
+  margin: 0.65rem 0 0;
+  color: var(--home-sea-glass);
+  font-size: 0.8rem;
+}
+
+.nova-home .anime-feature-dots button[aria-current] {
+  color: var(--home-coral);
+}
+
+.nova-home :is(.hub-section-heading h2, .hub-shelf > h2) {
+  border: 0;
+  padding: 0;
+  font: 400 clamp(2rem, 3.5vw, 2.8rem)/1 var(--font-serif);
+}
+
+.nova-home .hub-card[data-glass-caption="true"] .hub-card-cover {
+  aspect-ratio: 16 / 10;
+}
+
+.nova-home .hub-card[data-glass-caption="true"] .hub-card-caption {
+  position: relative;
+  margin: -2.9rem 1px 0;
+  min-height: 2.9rem;
+  padding: 0.4rem 0.65rem;
+  background: #142f39ef;
+  border-block-start: 1px solid #9dbeb86b;
+}
+
+.nova-home .hub-card[data-glass-caption="true"] .hub-card-name {
+  min-height: auto;
+}
+
+@supports (backdrop-filter: blur(8px)) {
+  .nova-home .hub-card[data-glass-caption="true"] .hub-card-caption {
+    background: #142f39d4;
+    backdrop-filter: blur(8px);
+  }
+}
+
+.nova-home .hub-card[data-glass-caption="true"] .hub-card-facts {
+  color: var(--home-sea-glass);
+}
+
+.nova-home .hub-card[data-glass-caption="true"] .hub-cover-progress {
+  top: 0;
+  bottom: auto;
+}
+
+.nova-home .hub-cover-progress::-webkit-progress-value {
+  background: var(--home-sea-glass);
+}
+
+.nova-home .hub-cover-progress::-moz-progress-bar {
+  background: var(--home-sea-glass);
+}
+
+.nova-home :is(button, a, input, select, summary, [tabindex]):focus-visible {
+  outline-color: var(--home-peach);
+}
