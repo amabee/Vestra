@@ -162,20 +162,29 @@ async function runner(config) {
     await run(
       "fixture.month=11;document.querySelector('[aria-haspopup=dialog]').click()",
     );
-    await wait(
-      "document.querySelector('.nova-update-dialog[open] .nova-update-trim')?.naturalWidth",
-    );
+    const checkTrim = async () => {
+      await wait("Boolean(document.querySelector('dialog[open] .nova-update-trim'))");
+      assert.deepEqual(
+        await run(`(() => {
+          const trim = document.querySelector('.nova-update-trim');
+          const art = trim.getBoundingClientRect();
+          const header = document.querySelector('.nova-update-bar').getBoundingClientRect();
+          const hero = document.querySelector('.nova-update-hero h2').getBoundingClientRect();
+          return {
+            spansDivider: Math.abs(art.left - header.left) < 1 && Math.abs(art.right - header.right) < 1,
+            overlapsDivider: art.top < header.bottom && art.bottom > header.bottom,
+            aboveTitle: art.bottom < hero.top,
+            hasArtwork: getComputedStyle(trim).backgroundImage !== 'none',
+          };
+        })()`),
+        { spansDivider: true, overlapsDivider: true, aboveTitle: true, hasArtwork: true },
+        "The garland must span the header divider, above the title",
+      );
+    };
     win.setContentSize(390, 650);
-    assert.equal(
-      await run(`(() => {
-      const art = document.querySelector('.nova-update-trim').getBoundingClientRect();
-      const text = document.querySelector('.nova-update-hero h2').getBoundingClientRect();
-      return art.left > text.right;
-    })()`),
-      true,
-      "The December artwork must have its own space on a narrow window",
-    );
+    await checkTrim();
     await capture("available-christmas", 1040, 850);
+    await checkTrim();
     await run(
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Download update').click()",
     );
@@ -216,11 +225,12 @@ async function runner(config) {
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Restart and install').click()",
     );
     await wait("fixture.installs===1");
-    await run("sessionStorage.setItem('fixture-installed','yes')");
+    await run("sessionStorage.setItem('fixture-installed','yes');sessionStorage.setItem('fixture-month','11')");
     await win.reload();
     await wait(
       "document.querySelector('dialog[open] h2')?.textContent==='What’s new'",
     );
+    await checkTrim();
     assert.equal(
       await run("fixture.notesRequests"),
       0,
@@ -323,7 +333,7 @@ try {
     `<!doctype html><html data-theme="vestra"><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}</head><body style="padding:2rem"><div id="root"></div><dialog id="other">Other task</dialog><script>
     const installed=sessionStorage.getItem('fixture-installed');
     if(!installed)localStorage.setItem('vestra.whats-new.seen-version','0.2.7');
-    window.fixture={month:0,visible:true,state:{phase:'idle',currentVersion:installed==='manual'?'0.2.9':installed?'0.2.8':'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0,notesRequests:0};Date.prototype.getMonth=()=>fixture.month;Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
+    window.fixture={month:Number(sessionStorage.getItem('fixture-month') ?? 0),visible:true,state:{phase:'idle',currentVersion:installed==='manual'?'0.2.9':installed?'0.2.8':'0.2.7',version:null,releaseNotes:${JSON.stringify(notes).replace(/</g, "\\u003c")},lastCheckedAt:null,progress:null,message:null},listeners:new Set(),downloads:0,installs:0,notesRequests:0};Date.prototype.getMonth=()=>fixture.month;Object.defineProperty(document,'visibilityState',{get:()=>fixture.visible?'visible':'hidden'});
     fixture.push=s=>{fixture.state={...fixture.state,...s};for(const listener of fixture.listeners)listener(structuredClone(fixture.state));};
     window.fixtureBridge={updates:{state:async()=>fixture.state,installedNotes:async()=>{fixture.notesRequests++;return fixture.state.releaseNotes;},onChanged:listener=>{fixture.listeners.add(listener);return()=>fixture.listeners.delete(listener);},download:async()=>{fixture.downloads++;fixture.push({phase:'downloading',progress:{percent:42,total:104857600,transferred:44040192,bytesPerSecond:2097152}});return fixture.state;},install:async()=>{fixture.installs++;fixture.push({phase:'installing'});return fixture.state;}}};
   </script><script src="ui.js"></script></body></html>`,

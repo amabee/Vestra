@@ -3,7 +3,6 @@ import { ArrowDownToLine, Check, RotateCw, X } from "lucide-react";
 import { bridge } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
 import wordmark from "@/resources/startup/vestra-wordmark.webp";
-import christmasTrim from "@/resources/startup/christmas-trim.svg";
 import { isChristmasSeason } from "@/lib/christmas-season";
 import { playEntrance } from "@/lib/entrance-motion";
 import { ReleaseNotes } from "./release-notes";
@@ -194,13 +193,8 @@ export function UpdatePrompt() {
             <X className="size-4" />
           </button>
         </header>
-        <div
-          className="nova-update-hero"
-          data-christmas={christmas || undefined}
-        >
-          {christmas && (
-            <img className="nova-update-trim" src={christmasTrim} alt="" />
-          )}
+        {christmas && <div className="nova-update-trim" aria-hidden="true" />}
+        <div className="nova-update-hero">
           <div>
             <span className="nova-update-eyebrow">
               {installed ? "Update installed" : "Software update"}
