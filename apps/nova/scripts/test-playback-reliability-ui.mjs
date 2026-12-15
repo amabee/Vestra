@@ -8,7 +8,7 @@ const nova = resolve("apps/nova"),
 try {
   await build({
     stdin: {
-      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import {MemoryRouter,useLocation} from 'react-router';import {DEFAULT_SETTINGS} from '@vestra/types';import {PlayerOverlay} from './renderer/src/components/player/player-overlay';import {usePlayer} from './renderer/src/lib/player-store';fixture.defaults=structuredClone(DEFAULT_SETTINGS);fixture.player=usePlayer;function Location(){const location=useLocation();fixture.path=location.pathname+location.search;return null;}usePlayer.getState().open(fixture.item,fixture.queue,0,40);createRoot(document.getElementById('root')).render(<QueryClientProvider client={fixture.cache=new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/media/anilist/anime/42?source=ext-first']}><Location/><PlayerOverlay/></MemoryRouter></QueryClientProvider>);`,
+      contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';import {MemoryRouter,useLocation,useNavigate} from 'react-router';import {DEFAULT_SETTINGS} from '@vestra/types';import {PlayerOverlay} from './renderer/src/components/player/player-overlay';import {usePlayer} from './renderer/src/lib/player-store';fixture.defaults=structuredClone(DEFAULT_SETTINGS);fixture.player=usePlayer;function Location(){const location=useLocation();fixture.path=location.pathname+location.search;fixture.navigate=useNavigate();return null;}usePlayer.getState().open(fixture.item,fixture.queue,0,40);createRoot(document.getElementById('root')).render(<QueryClientProvider client={fixture.cache=new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/media/anilist/anime/42?source=ext-first']}><Location/><PlayerOverlay/></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -36,7 +36,7 @@ try {
     `<!doctype html><html><body><div id="root"></div><script>
 window.fixture={opens:[],saves:[],defaults:null,item:{source:'anilist',kind:'anime',sourceId:'42',title:'A quiet journey',images:{},rating:{}},queue:[{kind:'stream',locator:'vestra-stream://fixture',streamingProvider:'ext-first',progressId:'episode-7',episode:7,season:2}],state:{running:true,idle:true,paused:false,position:0,duration:0,volume:1,muted:false,speed:1,subtitleDelay:0,subtitleScale:1,ended:false,tracks:[],chapters:[],subtitleVisible:true,error:null}};
 fixture.push=patch=>{Object.assign(fixture.state,patch);fixture.listener?.(structuredClone(fixture.state))};
-fixture.bridge={anime:{sources:async()=>fixture.providers??[],open:async id=>({queue:fixture.replacements[id]})},settings:{get:async()=>structuredClone(fixture.defaults)},media:{resolvePlayback:async()=>[],skipTimes:async()=>[],streamQualities:async()=>[]},progress:{all:async()=>({}),save:async value=>{fixture.saves.push(value);return {percent:value.positionSeconds/value.durationSeconds,completed:false}}},history:{add:async()=>{}},watchlist:{list:async()=>[]},window:{isFullscreen:async()=>false,setFullscreen:async()=>{}},mpv:{status:async()=>({available:true}),setRect:async()=>{},onState:listener=>{fixture.listener=listener;return()=>{fixture.listener=null}},subscribe:async()=>structuredClone(fixture.state),open:async request=>{fixture.opens.push(request);fixture.push({idle:false,loading:false,position:request.startSeconds,duration:900,error:null})},close:async()=>{}},player:{setNowPlaying:async value=>{fixture.nowPlaying=value},onQuality:()=>()=>{},onAnimeProvider:listener=>{fixture.chooseProvider=listener;return()=>{fixture.chooseProvider=null}},onCommand:listener=>{fixture.command=listener;return()=>{fixture.command=null}}}};
+fixture.bridge={anime:{sources:async()=>fixture.providers??[],open:async id=>({queue:fixture.replacements[id]})},settings:{get:async()=>structuredClone(fixture.defaults)},screen:{sources:async()=>fixture.tvProviders??[]},media:{resolvePlayback:async(ref,id)=>ref.kind==="tv"?(fixture.tvQueues?.[id]??[]):[],skipTimes:async()=>[],streamQualities:async()=>[]},progress:{all:async()=>({}),save:async value=>{fixture.saves.push(value);return {percent:value.positionSeconds/value.durationSeconds,completed:false}}},history:{add:async()=>{}},watchlist:{list:async()=>[]},window:{isFullscreen:async()=>false,setFullscreen:async()=>{}},mpv:{status:async()=>({available:true}),setRect:async()=>{},onState:listener=>{fixture.listener=listener;return()=>{fixture.listener=null}},subscribe:async()=>structuredClone(fixture.state),open:async request=>{fixture.opens.push(request);if(fixture.blockOpen)return new Promise(()=>{});fixture.push({idle:false,loading:false,position:request.startSeconds,duration:900,error:null})},close:async()=>{}},player:{setNowPlaying:async value=>{fixture.nowPlaying=value},onQuality:()=>()=>{},onAnimeProvider:listener=>{fixture.chooseProvider=listener;return()=>{fixture.chooseProvider=null}},onCommand:listener=>{fixture.command=listener;return()=>{fixture.command=null}}}};
 </script><script src="fixture.js"></script></body></html>`,
   );
   await writeFile(
@@ -70,6 +70,22 @@ await run('Array.from(document.querySelectorAll("section")).find(el=>el.getAttri
 await wait('fixture.opens.length===6');
 assert.equal(await run('fixture.opens[5].streamLocator'),'vestra-stream://fixture');
 console.log('PASS the player can choose a provider before any episode has loaded');
+await run('fixture.tvItem={...fixture.item,kind:"tv"};fixture.tvProviders=[{id:"ext-first",name:"TV First"},{id:"ext-second",name:"TV Second"}];fixture.tvQueues={"ext-second":[{...fixture.queue[0],season:1,streamingProvider:"ext-second"},{...fixture.queue[0],locator:"vestra-stream://tv-second",progressId:"tv-new",streamingProvider:"ext-second"},{...fixture.queue[0],episode:8,locator:"vestra-stream://tv-next",streamingProvider:"ext-second"},{...fixture.queue[0],kind:"file",streamingProvider:null}]};fixture.navigate("/media/anilist/tv/42");fixture.player.getState().open(fixture.tvItem,fixture.queue,0,162)');
+await wait('fixture.opens.length===7 && fixture.nowPlaying?.animeProviders?.options[1]?.name==="TV Second" && fixture.nowPlaying.loading===false');
+await run('fixture.push({position:207,idle:false,error:null})');await new Promise(r=>setTimeout(r,50));
+await run('fixture.chooseProvider({id:"ext-second",sessionId:fixture.nowPlaying.sessionId});fixture.blockOpen=true');
+await wait('fixture.opens.length===8 && fixture.nowPlaying?.animeProviders?.active==="ext-second"');
+assert.equal(await run('fixture.opens[7].startSeconds'),207);
+assert.equal(await run('fixture.player.getState().index'),1);
+assert.equal(await run('fixture.player.getState().queue.length'),3);
+assert.equal(await run('localStorage.getItem("vestra:show-provider:anilist:tv:42")'),'ext-second');
+await run('fixture.command("close")');
+await wait('fixture.saves.some(entry=>entry.episodeId==="tv-new" && entry.positionSeconds===207)');
+await run('fixture.blockOpen=false;fixture.player.getState().open(fixture.tvItem,fixture.tvQueues["ext-second"].slice(0,3),1,207)');
+await wait('fixture.opens.length===9');
+await run('fixture.command("next")'); await wait('fixture.opens.length===10');
+assert.equal(await run('fixture.opens[9].streamLocator'),'vestra-stream://tv-next');
+console.log('PASS TV switches keep season, episode, and timestamp, save the new provider checkpoint before load, and use its queue for Next');
 win.destroy();app.exit(0);
 }catch(error){console.error(error);win?.destroy();app.exit(1)}});
 `,

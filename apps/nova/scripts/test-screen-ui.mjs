@@ -162,28 +162,17 @@ try {
     assert.equal(await run('fixture.player.startAt'),30);
     console.log('PASS selected Season 2 resumes its saved episode, Back restores the TV poster, and reopening remembers Season 2');
     assert.equal(await run('Boolean(document.querySelector(".screen-details .anime-hero .anime-primary"))'),true);
-    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Other fixture").click()');await until('fixture.lastPlaybackProvider==="ext-other"');
-    await run('fixture.navigate("/media/ext-screen/tv/another-show")');
+    assert.equal(await run('!!document.querySelector("#screen-provider-picker")'), false);
+    await run('localStorage.setItem("vestra:show-provider:ext-screen:tv:show","ext-other");fixture.navigate("/media/ext-screen/tv/another-show")');
     await until('fixture.lastPlaybackProvider==="ext-screen"');
     await run('fixture.navigate("/media/ext-screen/tv/show")');
-    await until('document.querySelector(".screen-provider-options [aria-pressed=true]")?.textContent==="Other fixture" && document.querySelector(".screen-details .anime-primary:not(:disabled)")');
-    await run('document.querySelector(".screen-details .anime-primary").click();fixture.player.next()');
-    assert.equal(await run('fixture.player.index'),1);
-    assert.equal(await run('fixture.player.queue[1].locator'),'vestra-stream://second');
-    assert.equal(await run('fixture.player.queue[1].streamingProvider'),'ext-other');
-    await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=1&resumeSeason=2&resumeAt=75")');
-    await until('document.querySelector("#screen-provider-picker[open]") && document.querySelector(".screen-active-provider").textContent.includes("Other fixture")');
-    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Screen fixture").click()');
-    await until('document.querySelector(".screen-details .anime-hero .anime-primary")?.textContent.includes("Resume Return")');
-    await run('document.querySelector(".screen-details .anime-hero .anime-primary").click()');
-    assert.equal(await run('fixture.player.index'),1);
-    assert.equal(await run('fixture.player.startAt'),75);
+    await until('document.querySelector(".screen-active-provider strong")?.textContent==="Other fixture" && document.querySelector(".screen-details .anime-primary:not(:disabled)")');
     await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=99&resumeSeason=2&resumeAt=75")');
     await until('document.querySelector(".screen-active-provider [role=status]")');
-    assert.equal(await run('document.querySelector(".screen-details .anime-hero .anime-primary").disabled'),true);
-    await run('fixture.navigate("/media/ext-screen/tv/show")');
-    await until('document.querySelector(".screen-provider-options [aria-pressed=true]")?.textContent==="Screen fixture"');
-    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Screen fixture").click()');await until('document.querySelector(".screen-provider-options [aria-pressed=true]").textContent==="Screen fixture"');
+    await click('Open player');
+    assert.equal(await run('fixture.player.queue.length'),0);
+    await run('fixture.player.close();fixture.navigate("/media/ext-screen/tv/show?source=ext-screen")');
+    await until('document.querySelector(".screen-active-provider strong")?.textContent==="Screen fixture"');
 
     await until('document.querySelector("input.screen-episode-search")');
     await run('(()=>{const el=document.querySelector("select[aria-label*=season]");el.value="2";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
@@ -287,6 +276,14 @@ try {
       assert.equal(await run('fixture.progress.test.percent'), .5);
       await run('localStorage.setItem("vestra:show-provider:ext-screen:"+fixture.progress.test.ref.kind+":continue-fixture","ext-other");document.querySelector("[data-screen-shelf=continue] a").click()');
       await until('fixture.lastPlaybackProvider==="ext-other"');
+      if (kind === "tv") {
+        assert.equal(await run('fixture.location.search'), '?continue=1');
+        await run('fixture.progress["ext-screen:tv:continue-fixture#stable-s2e1"]={percent:.75,positionSeconds:75,durationSeconds:100,completed:false,updatedAt:4};fixture.cache.invalidateQueries({queryKey:["progress"]})');
+        await until('document.querySelector(".screen-details .anime-primary")?.textContent.includes("Resume Return")');
+        await run('document.querySelector(".screen-details .anime-primary").click()');
+        assert.equal(await run('fixture.player.startAt'),75);
+        assert.equal(await run('fixture.player.queue[fixture.player.index].streamingProvider'),'ext-other');
+      }
     }
     console.log('PASS film and TV Continue controls remove and restore cards without changing progress');
 

@@ -109,7 +109,7 @@ function ScreenShelf({
             <Link
               key={key}
               className="screen-shelf-card"
-              to={screenDetailsHref(item)}
+              to={`${screenDetailsHref(item)}${id === "continue" && item.kind === "tv" ? "?continue=1" : ""}`}
               data-screen-return={`${id}:${key}`}
             >
               <div className="screen-poster">

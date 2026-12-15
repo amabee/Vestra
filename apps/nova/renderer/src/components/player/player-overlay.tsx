@@ -4,6 +4,7 @@ import {
   playbackSourceLink,
   matchingPlaybackEpisode,
   sourceRecoveryResume,
+  tvProviderQueue,
 } from "@/lib/playback-recovery";
 import { usePlaybackPersistence } from "./use-playback-persistence";
 import { mediaKey, type MediaItem } from "@vestra/types";
@@ -68,6 +69,8 @@ async function resumeSecondsFor(
 export function PlayerOverlay() {
   const { item, queue, index, next, previous, close } = usePlayer();
   const sessionId = usePlayer((state) => state.sessionId);
+  const carriedDuration = usePlayer((state) => state.carriedDuration);
+  const startAt = usePlayer((state) => state.startAt);
   const source = queue[index] ?? null;
   const navigate = useNavigate();
   const locationRef = useLatest(useLocation());
@@ -124,6 +127,14 @@ export function PlayerOverlay() {
   const settings = useSettings();
   const queryClient = useQueryClient();
   const animeTitle = item?.kind === "anime" ? item : null;
+  const tvTitle = item?.kind === "tv" ? item : null;
+  const canSwitchProvider = !!(animeTitle || tvTitle);
+  const tvSources = useQuery({
+    queryKey: ["screen-sources", "tv"],
+    queryFn: () => bridge.screen.sources("tv"),
+    enabled: !!tvTitle,
+    retry: false,
+  });
   const animeSources = useQuery({
     queryKey: ["anime-sources"],
     queryFn: () => bridge.anime.sources(),
@@ -137,14 +148,34 @@ export function PlayerOverlay() {
     staleTime: 30000,
     retry: false,
   });
+  const localTv = useQuery({
+    queryKey: ["tv-local-files", tvTitle ? mediaKey(tvTitle) : null],
+    queryFn: () => bridge.media.resolvePlayback(tvTitle!, "builtin"),
+    enabled: !!tvTitle,
+    retry: false,
+    staleTime: 30000,
+  });
   const providerOptions = useMemo(() => {
-    const options = (animeSources.data ?? []).slice(0, 99);
-    if (localAnime.data?.some((entry) => entry.kind === "file"))
-      options.push({ id: "local", name: "Local files" });
+    const options = ((tvTitle ? tvSources.data : animeSources.data) ?? [])
+      .slice(0, 99)
+      .map(({ id, name }) => ({ id, name }));
+    const files = tvTitle ? localTv.data : localAnime.data;
+    if (files?.some((entry) => entry.kind === "file"))
+      options.push({ id: tvTitle ? "builtin" : "local", name: "Local files" });
     return options;
-  }, [animeSources.data, localAnime.data]);
+  }, [
+    tvTitle,
+    tvSources.data,
+    animeSources.data,
+    localTv.data,
+    localAnime.data,
+  ]);
   const activeProvider =
-    source?.kind === "file" ? "local" : (source?.streamingProvider ?? null);
+    source?.kind === "file"
+      ? tvTitle
+        ? "builtin"
+        : "local"
+      : (source?.streamingProvider ?? null);
   const animeProviders = useMemo(
     () => ({
       options: providerOptions,
@@ -238,6 +269,7 @@ export function PlayerOverlay() {
       state.index,
       checkpoint.current.read(state.sessionId, state.startAt),
       state.renditionOverrides,
+      state.carriedDuration,
     );
   }, []);
   const changeSource = useCallback(() => {
@@ -251,7 +283,19 @@ export function PlayerOverlay() {
     state.close();
     void navigate(url);
   }, [navigate]);
-  const chooseAnimeProvider = useCallback(
+  const tvCheckpoint = useRef({ sessionId: -1, duration: 0 });
+  if (tvCheckpoint.current.sessionId !== sessionId)
+    tvCheckpoint.current = { sessionId, duration: 0 };
+  const currentDuration = usingMpv
+    ? playbackCurrent && !mpv.idle
+      ? mpv.duration
+      : 0
+    : builtinClock.session === sessionId
+      ? builtinClock.duration
+      : 0;
+  if (tvTitle && currentDuration > 0 && Number.isFinite(currentDuration))
+    tvCheckpoint.current.duration = currentDuration;
+  const choosePlaybackProvider = useCallback(
     async (choice: AnimeProviderChoice) => {
       const state = usePlayer.getState();
       const current = state.item;
@@ -259,7 +303,7 @@ export function PlayerOverlay() {
       const { id, sessionId } = choice;
       const target = providerOptions.find((option) => option.id === id);
       if (
-        current?.kind !== "anime" ||
+        (current?.kind !== "anime" && current?.kind !== "tv") ||
         !target ||
         id === activeProvider ||
         sessionId !== state.sessionId ||
@@ -276,12 +320,39 @@ export function PlayerOverlay() {
 
       try {
         const result =
-          id === "local" ? null : await bridge.anime.open(id, current);
+          current.kind === "anime" && id !== "local"
+            ? await bridge.anime.open(id, current)
+            : null;
+        const tvQueue =
+          current.kind === "tv"
+            ? tvProviderQueue(
+                id === "builtin"
+                  ? (localTv.data ?? [])
+                  : await bridge.media.resolvePlayback(current, id),
+                id,
+              )
+            : undefined;
+        const savedDuration =
+          current.kind === "tv" &&
+          episode &&
+          !tvCheckpoint.current.duration &&
+          !state.carriedDuration
+            ? await bridge.progress
+                .all()
+                .then((entries) => {
+                  const id = episode.fileId ?? episode.progressId;
+                  return id
+                    ? entries[`${mediaKey(current)}#${id}`]?.durationSeconds
+                    : undefined;
+                })
+                .catch(() => undefined)
+            : undefined;
         if (!stillPlaying()) return;
         const replacement =
-          id === "local"
+          tvQueue ??
+          (id === "local"
             ? (localAnime.data ?? []).filter((entry) => entry.kind === "file")
-            : (result?.queue ?? []);
+            : (result?.queue ?? []));
         const recovery = new URLSearchParams(locationRef.current.search);
         const at = episode
           ? matchingPlaybackEpisode(
@@ -313,6 +384,12 @@ export function PlayerOverlay() {
             result,
           );
         }
+        if (tvQueue) {
+          queryClient.setQueryData(
+            ["playback", current.source, "tv", current.sourceId, id],
+            tvQueue,
+          );
+        }
         rememberShowProvider(current, id);
         const { pathname, search } = locationRef.current;
         const detailsPath = playbackSourceLink(current, undefined, 0).split(
@@ -331,7 +408,23 @@ export function PlayerOverlay() {
           );
         }
         setFallbackProviderSession(null);
-        state.open(current, replacement, at.index, at.startAt);
+        const duration =
+          tvCheckpoint.current.duration ||
+          state.carriedDuration ||
+          savedDuration;
+        state.open(
+          current,
+          replacement,
+          at.index,
+          at.startAt,
+          {},
+          current.kind === "tv" &&
+            at.startAt !== null &&
+            duration &&
+            at.startAt < duration
+            ? duration
+            : null,
+        );
       } catch {
         if (stillPlaying()) {
           setProviderFeedback({
@@ -347,6 +440,7 @@ export function PlayerOverlay() {
     [
       activeProvider,
       localAnime.data,
+      localTv.data,
       locationRef,
       navigate,
       providerOptions,
@@ -357,9 +451,9 @@ export function PlayerOverlay() {
   useEffect(
     () =>
       bridge.player.onAnimeProvider((choice) => {
-        void chooseAnimeProvider(choice);
+        void choosePlaybackProvider(choice);
       }),
-    [chooseAnimeProvider],
+    [choosePlaybackProvider],
   );
 
   const skipTimes = useQuery({
@@ -470,7 +564,7 @@ export function PlayerOverlay() {
         sessionId,
         streamSource: streamSourceLocator,
         activeStream: streamLocator ?? null,
-        animeProviders: animeTitle ? animeProviders : undefined,
+        animeProviders: canSwitchProvider ? animeProviders : undefined,
       })
       .catch(() => undefined);
   }, [
@@ -489,7 +583,7 @@ export function PlayerOverlay() {
     sessionId,
     streamSourceLocator,
     streamLocator,
-    animeTitle,
+    canSwitchProvider,
     animeProviders,
   ]);
 
@@ -892,14 +986,33 @@ export function PlayerOverlay() {
     ready: usingMpv
       ? playbackCurrent && !mpv.idle
       : builtinClock.session === sessionId,
+    carriedProgress:
+      carriedDuration && startAt
+        ? { position: startAt, duration: carriedDuration }
+        : undefined,
   });
 
   // Roll on when an episode finishes, if there is somewhere to go.
   useEffect(() => {
-    if (!usingMpv || !mpv.ended || !hasNext || !autoplayNext) return;
+    if (
+      !usingMpv ||
+      !playbackCurrent ||
+      !mpv.ended ||
+      !hasNext ||
+      !autoplayNext
+    )
+      return;
     persist();
     next();
-  }, [usingMpv, mpv.ended, hasNext, autoplayNext, persist, next]);
+  }, [
+    usingMpv,
+    playbackCurrent,
+    mpv.ended,
+    hasNext,
+    autoplayNext,
+    persist,
+    next,
+  ]);
 
   // Watched state is derived from progress, so refresh the views that show it.
   useEffect(() => {
@@ -919,13 +1032,17 @@ export function PlayerOverlay() {
           {animeProviders.options.length ? (
             <AnimeProviderMenu
               providers={animeProviders}
-              onChoose={(id) => void chooseAnimeProvider({ id, sessionId })}
+              onChoose={(id) => void choosePlaybackProvider({ id, sessionId })}
               onClose={close}
             />
           ) : (
             <>
               <p role="status">
-                {animeSources.isPending || localAnime.isPending
+                {(
+                  tvTitle
+                    ? tvSources.isPending || localTv.isPending
+                    : animeSources.isPending || localAnime.isPending
+                )
                   ? "Loading sources…"
                   : "No playback sources available."}
               </p>
@@ -989,7 +1106,7 @@ export function PlayerOverlay() {
         />
       )}
 
-      {animeTitle &&
+      {canSwitchProvider &&
         animeProviders.options.some(({ id }) => id !== activeProvider) &&
         (!usingMpv || fallbackSourcesOpen) && (
           <div className="absolute right-4 top-4 z-10 text-white">
@@ -1009,7 +1126,9 @@ export function PlayerOverlay() {
               <div className="absolute right-0 top-full mt-2">
                 <AnimeProviderMenu
                   providers={animeProviders}
-                  onChoose={(id) => void chooseAnimeProvider({ id, sessionId })}
+                  onChoose={(id) =>
+                    void choosePlaybackProvider({ id, sessionId })
+                  }
                   onClose={() => setFallbackProviderSession(null)}
                 />
               </div>

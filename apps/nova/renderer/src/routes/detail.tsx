@@ -39,7 +39,7 @@ import {
 import { usePlayer } from "@/lib/player-store";
 import { ReportProblem } from "@/components/report-problem";
 import { playbackIssue } from "../../../shared/playback-errors";
-import { sourceRecoveryResume } from "@/lib/playback-recovery";
+import { sourceRecoveryResume, tvProviderQueue } from "@/lib/playback-recovery";
 import {
   keys,
   useBookmarks,
@@ -98,6 +98,7 @@ function MediaDetailsRoute() {
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
   const providerOptions = useRef<HTMLDetailsElement>(null);
+  const primaryAction = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
     if ((kind === "movie" || kind === "tv") && main) main.scrollTop = 0;
@@ -125,13 +126,17 @@ function MediaDetailsRoute() {
   const choosingProvider = isScreen && params.get("chooseSource") === "1";
   useLayoutEffect(() => {
     if (!choosingProvider || streamingProviders.isPending) return;
+    if (kind === "tv") {
+      primaryAction.current?.focus();
+      return;
+    }
     const options = providerOptions.current;
     if (options) options.open = true;
     options?.scrollIntoView({ block: "nearest" });
     options
       ?.querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
-  }, [choosingProvider, streamingProviders.isPending, titleKey]);
+  }, [choosingProvider, streamingProviders.isPending, titleKey, kind]);
   const open = usePlayer((state) => state.open);
 
   const details = useQuery({
@@ -147,6 +152,14 @@ function MediaDetailsRoute() {
         ref as MediaItem,
         selectedSource,
       );
+      if (kind === "tv" && selectedSource) {
+        return [
+          ...tvProviderQueue(queue, selectedSource),
+          ...(selectedSource === "builtin"
+            ? queue.filter((entry) => entry.kind === "external")
+            : []),
+        ];
+      }
       if (!isScreen || !selectedSource || selectedSource === "builtin")
         return queue;
       return queue.filter(
@@ -155,6 +168,14 @@ function MediaDetailsRoute() {
       );
     },
     enabled: ref !== null,
+  });
+
+  const localTv = useQuery({
+    queryKey: ["tv-local-files", kind === "tv" ? titleKey : null],
+    queryFn: () => bridge.media.resolvePlayback(ref as MediaItem, "builtin"),
+    enabled: kind === "tv" && !!ref,
+    staleTime: 30000,
+    retry: false,
   });
 
   const start = useMutation({
@@ -333,8 +354,10 @@ function MediaDetailsRoute() {
    * Prefer the most recently started unfinished episode in the chosen season.
    * With all seasons selected, consider the entire queue.
    */
+  const continueFromShelf = kind === "tv" && params.get("continue") === "1";
   const normalResume = useMemo(() => {
-    const started = seasonEpisodes
+    const candidates = continueFromShelf ? episodes : seasonEpisodes;
+    const started = candidates
       .filter(
         (entry) =>
           entry.watch &&
@@ -344,11 +367,9 @@ function MediaDetailsRoute() {
       .sort((a, b) => (b.watch?.updatedAt ?? 0) - (a.watch?.updatedAt ?? 0));
 
     return (
-      started[0] ??
-      seasonEpisodes.find((entry) => !entry.watch?.completed) ??
-      null
+      started[0] ?? candidates.find((entry) => !entry.watch?.completed) ?? null
     );
-  }, [seasonEpisodes]);
+  }, [continueFromShelf, episodes, seasonEpisodes]);
   const recoveringEpisode = isScreen && params.has("resumeEpisode");
   const recovery = recoveringEpisode
     ? sourceRecoveryResume(
@@ -368,8 +389,9 @@ function MediaDetailsRoute() {
     qualityLocator?: string,
   ) => {
     const provider =
-      selectedSource ??
+      (kind === "tv" ? entry.source.streamingProvider : selectedSource) ??
       entry.source.streamingProvider ??
+      selectedSource ??
       (entry.source.kind === "file" ? "builtin" : undefined);
     if (isScreen && ref && provider) {
       rememberShowProvider(ref, provider);
@@ -378,16 +400,22 @@ function MediaDetailsRoute() {
     }
     const queue = !isScreen
       ? episodes
-      : provider === "builtin"
-        ? episodes.filter((each) => !each.source.streamingProvider)
-        : provider
-          ? episodes.filter(
-              (each) =>
-                each.source.kind === "stream" &&
-                (!each.source.streamingProvider ||
-                  each.source.streamingProvider === provider),
-            )
-          : episodes;
+      : kind === "tv" && provider
+        ? episodes.filter((each) =>
+            provider === "builtin"
+              ? each.source.kind === "file"
+              : each.source.streamingProvider === provider,
+          )
+        : provider === "builtin"
+          ? episodes.filter((each) => !each.source.streamingProvider)
+          : provider
+            ? episodes.filter(
+                (each) =>
+                  each.source.kind === "stream" &&
+                  (!each.source.streamingProvider ||
+                    each.source.streamingProvider === provider),
+              )
+            : episodes;
     open(
       (details.data ?? ref) as MediaItem,
       queue.map((each) => each.source),
@@ -511,9 +539,15 @@ function MediaDetailsRoute() {
         ? "Selected provider unavailable"
         : "Available sources");
   const canChangeProvider =
-    isScreen &&
+    kind === "movie" &&
     (!!streamingProviders.data?.length ||
       (currentProvider && currentProvider !== "builtin"));
+  const openTvSources =
+    kind === "tv" &&
+    !!data &&
+    (!resume || choosingProvider) &&
+    (!!streamingProviders.data?.length ||
+      localTv.data?.some((entry) => entry.kind === "file"));
   const resumePosition =
     recovery?.startAt ??
     (resumeFrom ? Math.floor(resumeFrom.positionSeconds) : 0);
@@ -624,21 +658,30 @@ function MediaDetailsRoute() {
             <div className="anime-actions">
               <button
                 className="anime-primary"
-                disabled={!resume || sources.isPending}
-                onClick={() => resume && playEpisode(resume, resumePosition)}
+                ref={primaryAction}
+                disabled={
+                  (!resume && !openTvSources) ||
+                  (sources.isPending && !openTvSources)
+                }
+                onClick={() => {
+                  if (openTvSources && data) open(data, []);
+                  else if (resume) playEpisode(resume, resumePosition);
+                }}
               >
                 {sources.isPending ? (
                   <Loader2 size={17} className="animate-spin" />
                 ) : (
                   <Play size={17} className="fill-current" />
                 )}
-                {sources.isPending
-                  ? "Loading playback..."
-                  : resumeFrom || recovery
-                    ? `Resume ${resume?.title ?? ""}`
-                    : kind === "movie"
-                      ? "Watch movie"
-                      : "Start watching"}
+                {openTvSources
+                  ? "Open player"
+                  : sources.isPending
+                    ? "Loading playback..."
+                    : resumeFrom || recovery
+                      ? `Resume ${resume?.title ?? ""}`
+                      : kind === "movie"
+                        ? "Watch movie"
+                        : "Start watching"}
               </button>
               {isScreen && (
                 <button
@@ -686,8 +729,8 @@ function MediaDetailsRoute() {
                 )}
                 {recoveringEpisode && !sources.isPending && !recovery && (
                   <p role="status">
-                    This provider doesn’t have the requested episode. Choose
-                    another source or select an episode below.
+                    This provider doesn’t have the requested episode. Open the
+                    player to try another source, or select an episode below.
                   </p>
                 )}
               </div>
@@ -847,7 +890,9 @@ function MediaDetailsRoute() {
                   kind === "anime"
                     ? "The catalogue name may differ from your streaming provider's title, or the provider may not carry it."
                     : selectedSource && selectedSource !== "builtin"
-                      ? "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
+                      ? kind === "tv"
+                        ? "The selected provider has no playable episodes for this title. Open the player to try another source."
+                        : "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
                       : "Nothing you own or have configured can play this."
                 }
               />
