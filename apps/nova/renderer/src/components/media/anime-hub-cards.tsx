@@ -16,9 +16,10 @@ import {
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
 import type { AnimeCatalogueTitle } from "../../../../shared/anime-hub";
 import { animeListLabels } from "./anime-hub-model";
+import { animeDetailsHref } from "./anime-command";
 
 export function animeDetailLink(item: MediaItem, provider: string) {
-  return `/media/${encodeURIComponent(item.source)}/anime/${encodeURIComponent(item.sourceId)}${provider ? `?source=${encodeURIComponent(provider)}` : ""}`;
+  return animeDetailsHref(item, provider);
 }
 export function AnimePoster({
   item,

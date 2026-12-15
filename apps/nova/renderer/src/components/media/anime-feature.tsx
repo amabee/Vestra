@@ -23,7 +23,7 @@ export function AnimeFeature({
   onChange: (value: number) => void;
   blurAdult: boolean;
   renderKicker?: (item: MediaItem) => ReactNode;
-  sourceLabel?: string;
+  sourceLabel?: (item: MediaItem) => string | undefined;
   renderPrimaryAction?: (item: MediaItem) => ReactNode;
 }) {
   const [failedArt, setFailedArt] = useState<string[]>([]);
@@ -33,6 +33,7 @@ export function AnimeFeature({
   }>();
   const item = items[index] ?? items[0];
   if (!item) return null;
+  const providerName = sourceLabel?.(item);
   const screen = kind !== "anime";
   const label =
     kind === "movie" ? "movie" : kind === "tv" ? "TV show" : "anime";
@@ -103,8 +104,8 @@ export function AnimeFeature({
             {kind === "movie" ? "View details" : "View episodes"}
           </Link>
         </div>
-        {sourceLabel && (
-          <p className="nova-home-hero-source">Using {sourceLabel}</p>
+        {providerName && (
+          <p className="nova-home-hero-source">Using {providerName}</p>
         )}
       </div>
       {items.length > 1 && (

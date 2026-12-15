@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
+import { rememberedShowProvider } from "@/lib/show-provider";
 import {
   useSettings,
   useWatchlist,
@@ -140,10 +141,19 @@ export function HomeRoute() {
   const resumeByTitle = new Map(
     continueWatching.map(({ item, progress }) => [mediaKey(item), progress]),
   );
-  const sourceName =
-    hub.provider === "local"
+  const providerFor = (item: MediaItem) =>
+    rememberedShowProvider(item) ?? hub.provider;
+  const canPlay = (item: MediaItem) => {
+    const provider = providerFor(item);
+    return provider === "local"
+      ? hub.hasLocal
+      : !!hub.sources.data?.some((source) => source.id === provider);
+  };
+  const sourceName = (item: MediaItem) =>
+    providerFor(item) === "local"
       ? "Local files"
-      : hub.sources.data?.find((source) => source.id === hub.provider)?.name;
+      : hub.sources.data?.find((source) => source.id === providerFor(item))
+          ?.name;
   const savedKeys = new Set(
     (watchlist.data ?? []).map(({ ref }) => mediaKey(ref)),
   );
@@ -151,7 +161,7 @@ export function HomeRoute() {
     controls.actions.isPending &&
     mediaKey(controls.actions.variables.item) === mediaKey(item);
   const play = (item: MediaItem) =>
-    controls.actions.mutate({ item, provider: hub.provider });
+    controls.actions.mutate({ item, provider: providerFor(item) });
   const cards = (
     rows: {
       item: MediaItem;
@@ -186,13 +196,13 @@ export function HomeRoute() {
             season: null,
             format: null,
           }}
-          provider={hub.provider}
+          provider={providerFor(row.item)}
           status={row.status}
           percent={resume ? row.progress?.percent : undefined}
           landscape={resume}
           glassCaption={resume}
           onPlay={() => play(row.item)}
-          disabled={!hub.available}
+          disabled={!canPlay(row.item)}
           busy={playing(row.item)}
           onRemoveContinue={
             resume
@@ -244,7 +254,7 @@ export function HomeRoute() {
                 type="button"
                 className="nova-home-play"
                 aria-label={`${resume ? "Resume" : "Play"} featured anime: ${item.title}`}
-                disabled={!hub.available || controls.actions.isPending}
+                disabled={!canPlay(item) || controls.actions.isPending}
                 onClick={() => play(item)}
               >
                 <Play size={16} aria-hidden="true" />

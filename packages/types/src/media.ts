@@ -310,6 +310,8 @@ export const playbackSourceSchema = z.object({
   fileId: z.string().nullish(),
   /** Stable streaming-episode identity, independent of expiring playback handles. */
   progressId: z.string().max(200).optional(),
+  /** Provider that supplied this streaming entry. */
+  streamingProvider: z.string().optional(),
   /** Original filename, so a particular release is still identifiable. */
   fileName: z.string().nullish(),
 });

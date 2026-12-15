@@ -42,6 +42,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
+  rememberedShowProvider,
+  rememberShowProvider,
+} from "@/lib/show-provider";
+import {
   keys,
   useSettings,
   useBookmarks,
@@ -155,7 +159,8 @@ export function AnimeDetails() {
   const hasLocal = localList.length > 0;
   const hasLinks = linkList.length > 0;
   const selected =
-    params.get("source") ??
+    (params.get("source") || undefined) ??
+    (ref ? rememberedShowProvider(ref) : undefined) ??
     (settings?.playback.defaultEpisodeSource &&
     (extensions.data?.some(
       (s) => s.id === settings.playback.defaultEpisodeSource,
@@ -224,6 +229,7 @@ export function AnimeDetails() {
     ...new Set(queue.map((entry) => entry.season ?? 1)),
   ].sort((a, b) => a - b);
   const patch = (key: string, value: string) => {
+    if (key === "source" && ref) rememberShowProvider(ref, value);
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -297,6 +303,7 @@ export function AnimeDetails() {
     const entry = queue[index];
     const item = localMode ? (data ?? ref) : episodes.data?.item;
     if (!item || !entry) return;
+    if (ref && selected) rememberShowProvider(ref, selected);
     player.open(
       item as MediaItem,
       queue,

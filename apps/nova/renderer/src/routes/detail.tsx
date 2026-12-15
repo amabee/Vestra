@@ -32,6 +32,10 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { Notice, Page, SectionRule } from "@/components/layout/page";
 import { bridge } from "@/lib/bridge";
+import {
+  rememberedShowProvider,
+  rememberShowProvider,
+} from "@/lib/show-provider";
 import { usePlayer } from "@/lib/player-store";
 import { ReportProblem } from "@/components/report-problem";
 import { playbackIssue } from "../../../shared/playback-errors";
@@ -92,20 +96,41 @@ function MediaDetailsRoute() {
   const { source, kind, id } = useParams();
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
+  const providerOptions = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
     if ((kind === "movie" || kind === "tv") && main) main.scrollTop = 0;
   }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
-  const selectedSource = params.get("source") ?? undefined;
+  const ref = parseMediaKey(`${source}:${kind}:${id}`);
+  const isScreen = kind === "movie" || kind === "tv";
+  const [pickedProvider, setPickedProvider] = useState<{
+    key: string;
+    id: string;
+  }>();
+  const titleKey = ref ? mediaKey(ref) : "";
+  const selectedSource =
+    (params.get("source") || undefined) ??
+    (isScreen && ref
+      ? ((pickedProvider?.key === titleKey ? pickedProvider.id : undefined) ??
+        rememberedShowProvider(ref) ??
+        (ref.source.startsWith("ext-") ? ref.source : undefined))
+      : undefined);
   const streamingProviders = useQuery({
     queryKey: ["screen-sources", kind],
     queryFn: () => bridge.screen.sources(kind as "movie" | "tv"),
     enabled: kind === "movie" || kind === "tv",
   });
+  const choosingProvider = isScreen && params.get("chooseSource") === "1";
+  useLayoutEffect(() => {
+    if (!choosingProvider || streamingProviders.isPending) return;
+    const options = providerOptions.current;
+    options?.scrollIntoView({ block: "nearest" });
+    options
+      ?.querySelector<HTMLButtonElement>("button")
+      ?.focus({ preventScroll: true });
+  }, [choosingProvider, streamingProviders.isPending, titleKey]);
   const open = usePlayer((state) => state.open);
-
-  const ref = parseMediaKey(`${source}:${kind}:${id}`);
 
   const details = useQuery({
     queryKey: ["details", source, kind, id],
@@ -115,8 +140,18 @@ function MediaDetailsRoute() {
 
   const sources = useQuery({
     queryKey: ["playback", source, kind, id, selectedSource],
-    queryFn: () =>
-      bridge.media.resolvePlayback(ref as MediaItem, selectedSource),
+    queryFn: async () => {
+      const queue = await bridge.media.resolvePlayback(
+        ref as MediaItem,
+        selectedSource,
+      );
+      if (!isScreen || !selectedSource || selectedSource === "builtin")
+        return queue;
+      return queue.filter(
+        (entry) =>
+          entry.kind === "stream" && entry.streamingProvider === selectedSource,
+      );
+    },
     enabled: ref !== null,
   });
 
@@ -318,10 +353,31 @@ function MediaDetailsRoute() {
     startAt: number | null,
     qualityLocator?: string,
   ) => {
+    const provider =
+      selectedSource ??
+      entry.source.streamingProvider ??
+      (entry.source.kind === "file" ? "builtin" : undefined);
+    if (isScreen && ref && provider) {
+      rememberShowProvider(ref, provider);
+      // Keep the current queue during playback, including its position.
+      if (!selectedSource) setPickedProvider({ key: titleKey, id: provider });
+    }
+    const queue = !isScreen
+      ? episodes
+      : provider === "builtin"
+        ? episodes.filter((each) => !each.source.streamingProvider)
+        : provider
+          ? episodes.filter(
+              (each) =>
+                each.source.kind === "stream" &&
+                (!each.source.streamingProvider ||
+                  each.source.streamingProvider === provider),
+            )
+          : episodes;
     open(
       (details.data ?? ref) as MediaItem,
-      episodes.map((each) => each.source),
-      entry.index,
+      queue.map((each) => each.source),
+      queue.indexOf(entry),
       startAt,
       qualityLocator ? { [entry.source.locator]: qualityLocator } : {},
     );
@@ -547,7 +603,7 @@ function MediaDetailsRoute() {
                       ? "Watch movie"
                       : "Start watching"}
               </button>
-              {(kind === "movie" || kind === "tv") && (
+              {isScreen && (
                 <button
                   className="btn btn-sm"
                   disabled={
@@ -619,26 +675,33 @@ function MediaDetailsRoute() {
         </dl>
       </section>
       <div className="anime-body screen-details-body">
-        {(kind === "movie" || kind === "tv") &&
-          !!streamingProviders.data?.length && (
+        {isScreen &&
+          (!!streamingProviders.data?.length ||
+            (selectedSource && selectedSource !== "builtin")) && (
             <section
+              ref={providerOptions}
               className="screen-streaming-providers"
               aria-label="Streaming providers"
             >
               <p className="meta">Watch with</p>
               <div className="screen-provider-options">
-                {streamingProviders.data.map((provider) => (
+                {[
+                  ...(streamingProviders.data ?? []),
+                  { id: "builtin", name: "Local files & links" },
+                ].map((provider) => (
                   <button
                     className="btn btn-sm"
                     key={provider.id}
                     aria-pressed={(selectedSource ?? source) === provider.id}
                     onClick={() => {
+                      rememberShowProvider(ref, provider.id);
                       setSelectedSeason("all");
                       setEpisodeSearch("");
                       setParams(
                         (current) => {
                           const next = new URLSearchParams(current);
                           next.set("source", provider.id);
+                          next.delete("chooseSource");
                           return next;
                         },
                         { replace: true },
@@ -652,7 +715,7 @@ function MediaDetailsRoute() {
               <p className="screen-provider-note">
                 Availability and episode lists vary by provider.
               </p>
-              {streamingProviders.data.find(
+              {streamingProviders.data?.find(
                 (provider) => provider.id === (selectedSource ?? source),
               )?.catalogueSource && (
                 <p className="screen-provider-note">
@@ -715,7 +778,9 @@ function MediaDetailsRoute() {
                 body={
                   kind === "anime"
                     ? "The catalogue name may differ from your streaming provider's title, or the provider may not carry it."
-                    : "Nothing you own or have configured can play this."
+                    : selectedSource && selectedSource !== "builtin"
+                      ? "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
+                      : "Nothing you own or have configured can play this."
                 }
               />
               {kind === "anime" && (
