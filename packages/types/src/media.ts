@@ -140,6 +140,7 @@ export type Genre = z.infer<typeof genreSchema>;
 export const castMemberSchema = z.object({
   id: z.string(),
   name: z.string(),
+  japaneseVoiceActors: z.array(z.string()).optional(),
   role: z.string().nullable().default(null),
   image: z.string().url().nullable().default(null),
 });

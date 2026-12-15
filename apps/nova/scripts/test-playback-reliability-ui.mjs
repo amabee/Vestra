@@ -64,6 +64,12 @@ assert.equal(await run('new URLSearchParams(fixture.path.split("?")[1]).get("sou
 await run('fixture.command("next")');await wait('fixture.opens.length===5');
 assert.equal(await run('fixture.opens[4].streamLocator'),'vestra-stream://other-next');
 console.log('PASS in-player provider changes keep the exact episode and position, remember the provider, and use its queue for Next');
+await run('fixture.player.getState().open(fixture.item,[])');
+await wait('Array.from(document.querySelectorAll("section")).some(el=>el.getAttribute("aria-label")==="Playback providers")');
+await run('Array.from(document.querySelectorAll("section")).find(el=>el.getAttribute("aria-label")==="Playback providers").querySelectorAll("li button")[1].click()');
+await wait('fixture.opens.length===6');
+assert.equal(await run('fixture.opens[5].streamLocator'),'vestra-stream://fixture');
+console.log('PASS the player can choose a provider before any episode has loaded');
 win.destroy();app.exit(0);
 }catch(error){console.error(error);win?.destroy();app.exit(1)}});
 `,

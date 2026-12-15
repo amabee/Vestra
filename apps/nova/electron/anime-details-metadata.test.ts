@@ -9,6 +9,17 @@ describe("AniList anime artwork and recommendations", () => {
         id: 1,
         episodes: 12,
         duration: 24,
+        characters: {
+          edges: [
+            {
+              node: { id: 6, name: { full: "Frieren" } },
+              voiceActors: [
+                { name: { full: " Atsumi Tanezaki " } },
+                { name: { full: "Atsumi Tanezaki" } },
+              ],
+            },
+          ],
+        },
         streamingEpisodes: [
           {
             title: "Episode 2 – Second episode",
@@ -35,6 +46,7 @@ describe("AniList anime artwork and recommendations", () => {
       }),
     );
 
+    expect(details.cast[0]?.japaneseVoiceActors).toEqual(["Atsumi Tanezaki"]);
     expect(details.seasons[0]?.episodeCount).toBe(12);
     expect(details.seasons[0]?.episodes).toMatchObject([
       { episodeNumber: 1, still: "https://example.test/one.jpg" },

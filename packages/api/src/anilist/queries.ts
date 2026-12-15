@@ -60,6 +60,7 @@ export const ANIME_DETAILS_QUERY = `
       characters(sort: ROLE, perPage: 20) {
         edges {
           role
+          voiceActors(language: JAPANESE) { name { full } }
           node { id name { full } image { medium } }
         }
       }

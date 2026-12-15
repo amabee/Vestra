@@ -115,6 +115,14 @@ function mapCharacters(media: AnilistMedia): CastMember[] {
           name: node.name?.full ?? "Unknown",
           role: edge.role ?? null,
           image: node.image?.medium ?? null,
+          japaneseVoiceActors: [
+            ...new Set(
+              (edge.voiceActors ?? []).flatMap((actor) => {
+                const name = actor?.name?.full?.trim();
+                return name ? [name] : [];
+              }),
+            ),
+          ],
         },
       ];
     })

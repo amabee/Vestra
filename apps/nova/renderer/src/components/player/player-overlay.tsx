@@ -3,6 +3,7 @@ import {
   PlaybackCheckpoint,
   playbackSourceLink,
   matchingPlaybackEpisode,
+  sourceRecoveryResume,
 } from "@/lib/playback-recovery";
 import { usePlaybackPersistence } from "./use-playback-persistence";
 import { mediaKey, type MediaItem } from "@vestra/types";
@@ -259,7 +260,6 @@ export function PlayerOverlay() {
       const target = providerOptions.find((option) => option.id === id);
       if (
         current?.kind !== "anime" ||
-        !episode ||
         !target ||
         id === activeProvider ||
         sessionId !== state.sessionId ||
@@ -282,17 +282,27 @@ export function PlayerOverlay() {
           id === "local"
             ? (localAnime.data ?? []).filter((entry) => entry.kind === "file")
             : (result?.queue ?? []);
-        const at = matchingPlaybackEpisode(
-          replacement,
-          episode.episode,
-          episode.season ?? 1,
-          checkpoint.current.read(sessionId, state.startAt),
-        );
+        const recovery = new URLSearchParams(locationRef.current.search);
+        const at = episode
+          ? matchingPlaybackEpisode(
+              replacement,
+              episode.episode,
+              episode.season ?? 1,
+              checkpoint.current.read(sessionId, state.startAt),
+            )
+          : recovery.has("resumeEpisode")
+            ? sourceRecoveryResume(recovery, replacement)
+            : replacement.length
+              ? { index: 0, startAt: null }
+              : null;
         if (!at) {
           setProviderFeedback({
             sessionId,
             pending: null,
-            error: `${target.name} has no matching episode.`,
+            error:
+              episode || recovery.has("resumeEpisode")
+                ? `${target.name} has no matching episode.`
+                : `${target.name} has no playable episodes for this title.`,
           });
           return;
         }
@@ -311,6 +321,10 @@ export function PlayerOverlay() {
         if (pathname === detailsPath) {
           const params = new URLSearchParams(search);
           params.set("source", id);
+          params.delete("chooseSource");
+          params.delete("resumeEpisode");
+          params.delete("resumeSeason");
+          params.delete("resumeAt");
           void navigate(
             { pathname, search: params.toString() },
             { replace: true },
@@ -894,7 +908,40 @@ export function PlayerOverlay() {
     void queryClient.invalidateQueries({ queryKey: keys.history });
   }, [item, queryClient]);
 
-  if (!item || !source) return null;
+  if (!item) return null;
+  if (!source) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black p-4 text-white">
+        <div className="grid justify-items-center gap-4">
+          <h2 className="max-w-sm text-center font-serif text-3xl">
+            {item.title}
+          </h2>
+          {animeProviders.options.length ? (
+            <AnimeProviderMenu
+              providers={animeProviders}
+              onChoose={(id) => void chooseAnimeProvider({ id, sessionId })}
+              onClose={close}
+            />
+          ) : (
+            <>
+              <p role="status">
+                {animeSources.isPending || localAnime.isPending
+                  ? "Loading sources…"
+                  : "No playback sources available."}
+              </p>
+              <button
+                type="button"
+                className="rounded border border-white/30 px-4 py-2"
+                onClick={close}
+              >
+                Back
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const error = failed ?? (usingMpv ? mpv.error : null);
 

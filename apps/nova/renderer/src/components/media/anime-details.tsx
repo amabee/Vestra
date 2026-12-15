@@ -1,3 +1,4 @@
+import { Tabs } from "@base-ui/react/tabs";
 import { PluginToolDialog } from "../plugins/PluginToolDialog";
 import { animeDetailsHref, MediaCommand } from "./anime-command";
 import { MediaBanner, MediaPageBackground } from "./media-banner";
@@ -37,8 +38,6 @@ import {
   Star,
   Sparkles,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -68,7 +67,7 @@ export function AnimeDetails() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const detailsPage = useRef<HTMLElement>(null);
-  const episodeShelf = useRef<HTMLOListElement>(null);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const main = detailsPage.current?.closest("main");
     if (main) main.scrollTop = 0;
@@ -150,7 +149,6 @@ export function AnimeDetails() {
     (entry) => entry.kind === "external",
   );
   const hasLocal = localList.length > 0;
-  const hasLinks = linkList.length > 0;
   const selected =
     (params.get("source") || undefined) ??
     (ref ? rememberedShowProvider(ref) : undefined) ??
@@ -184,13 +182,9 @@ export function AnimeDetails() {
     enabled: !!ref,
   });
   const choosingSource = params.get("chooseSource") === "1";
-  const [showDetails, setShowDetails] = useState(false);
   useEffect(() => {
-    if (!choosingSource || extensions.isPending || details.isPending) return;
-    const picker = document.getElementById("anime-playback-source");
-    picker?.scrollIntoView({ block: "center" });
-    picker?.focus({ preventScroll: true });
-  }, [choosingSource, extensions.isPending, details.isPending]);
+    if (choosingSource && !details.isPending) recoveryButton.current?.focus();
+  }, [choosingSource, details.isPending]);
   const episodes = useQuery({
     queryKey: ["anime-source-details", identity, selected],
     queryFn: () => bridge.anime.resolve(selected, ref!),
@@ -233,16 +227,10 @@ export function AnimeDetails() {
   const season = seasonNumbers.includes(requestedSeason)
     ? String(requestedSeason)
     : "all";
-  const scrollEpisodes = (direction: -1 | 1) => {
-    const shelf = episodeShelf.current;
-    if (shelf) shelf.scrollBy({ left: direction * shelf.clientWidth });
-  };
   const patch = (key: string, value: string) => {
-    if (key === "source" && ref) rememberShowProvider(ref, value);
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
-        if (key === "source") next.delete("season");
         if (value) next.set(key, value);
         else next.delete(key);
         return next;
@@ -250,7 +238,6 @@ export function AnimeDetails() {
       { replace: true },
     );
     setLimit(50);
-    if (episodeShelf.current) episodeShelf.current.scrollLeft = 0;
   };
   const episodeId = (entry: PlaybackSource) =>
     entry.progressId ?? entry.fileId ?? null;
@@ -393,6 +380,11 @@ export function AnimeDetails() {
       (url): url is string => !!url && !failedCovers.includes(url),
     ) ?? cover;
   const busy = !localMode && episodes.isFetching;
+  const needsSource =
+    choosingSource ||
+    !queue.length ||
+    (params.has("resumeEpisode") && !recovery);
+  const canChooseSource = !!data && (hasLocal || !!extensions.data?.length);
   const providerName = localMode
     ? "Local files"
     : linkMode
@@ -543,12 +535,15 @@ export function AnimeDetails() {
                   type="button"
                   className="anime-primary"
                   disabled={
-                    !queue.length ||
                     busy ||
-                    (!localMode && !available) ||
-                    (params.has("resumeEpisode") && !recovery)
+                    (needsSource ? !canChooseSource : !localMode && !available)
                   }
-                  onClick={() =>
+                  ref={recoveryButton}
+                  onClick={() => {
+                    if (needsSource && data) {
+                      player.open(data, []);
+                      return;
+                    }
                     play(
                       first,
                       undefined,
@@ -558,15 +553,17 @@ export function AnimeDetails() {
                               saved(queue[first]!)?.positionSeconds ?? 0,
                             )
                           : 0),
-                    )
-                  }
+                    );
+                  }}
                 >
                   <Play size={17} className="fill-current" />
                   {busy
                     ? "Finding episodes…"
-                    : recovery || resumeIndex >= 0
-                      ? `Resume episode ${queue[first]?.episode ?? first + 1}`
-                      : "Watch now"}
+                    : needsSource && canChooseSource
+                      ? "Open player"
+                      : recovery || resumeIndex >= 0
+                        ? `Resume episode ${queue[first]?.episode ?? first + 1}`
+                        : "Watch now"}
                 </button>
                 {providerName && (
                   <span className="anime-playback-provider">
@@ -641,9 +638,9 @@ export function AnimeDetails() {
             </div>
             {params.has("resumeEpisode") && !recovery && !busy && (
               <p role="status" className="anime-message">
-                The interrupted episode is not available from this source.
-                Choose another source or select an episode below. Your saved
-                progress is retained.
+                The interrupted episode is not available from this source. Open
+                the player to try a different source, or select an episode
+                below. Your saved progress is retained.
               </p>
             )}
             {library.error && (
@@ -733,37 +730,10 @@ export function AnimeDetails() {
                 </select>
               </label>
             )}
-            <label className="anime-source-label">
-              Playback source
-              <select
-                id="anime-playback-source"
-                aria-label="Playback source"
-                value={selected}
-                onChange={(event) => patch("source", event.target.value)}
-                disabled={
-                  !hasLocal &&
-                  !hasLinks &&
-                  (extensions.isPending || !extensions.data?.length)
-                }
-              >
-                {!selected && <option value="">No sources available</option>}
-                {selected && !available && !localMode && !linkMode && (
-                  <option value={selected} disabled>
-                    Selected source unavailable
-                  </option>
-                )}
-                {extensions.data?.map((extension) => (
-                  <option key={extension.id} value={extension.id}>
-                    {extension.name}
-                  </option>
-                ))}
-                {hasLocal && <option value={LOCAL_SOURCE}>Local files</option>}
-                {hasLinks && <option value={LINK_SOURCE}>Other links</option>}
-              </select>
-            </label>
           </div>
 
-          {linkMode ? (
+          {linkMode ||
+          (!queue.length && linkList.length > 0 && !canChooseSource) ? (
             <LinkList links={linkList} />
           ) : !localMode && extensions.isPending ? (
             <EpisodeSkeleton />
@@ -783,8 +753,8 @@ export function AnimeDetails() {
           ) : !localMode && !available ? (
             <div className="anime-message" role="alert">
               <p>
-                This extension was disabled or removed. Select an available
-                extension above.
+                This extension was disabled or removed. Open the player to
+                choose a source.
               </p>
               <Link to="/extensions">Manage extensions</Link>
             </div>
@@ -805,7 +775,7 @@ export function AnimeDetails() {
               </h3>
               <p>
                 This extension did not return a unique match for this anime.
-                Choose another extension or search its titles.
+                Open the player to try a different source.
               </p>
               <Link to={`/anime?${new URLSearchParams({ source: selected })}`}>
                 Search this extension
@@ -931,30 +901,7 @@ export function AnimeDetails() {
                       )}
                     </p>
                   )}
-                  {visible.length > 2 && (
-                    <div className="anime-shelf-controls">
-                      <button
-                        type="button"
-                        className="anime-icon-button"
-                        onClick={() => scrollEpisodes(-1)}
-                        aria-label="Scroll to earlier episodes"
-                      >
-                        <ChevronLeft size={16} />
-                      </button>
-                      <button
-                        type="button"
-                        className="anime-icon-button"
-                        onClick={() => scrollEpisodes(1)}
-                        aria-label="Scroll to more episodes"
-                      >
-                        <ChevronRight size={16} />
-                      </button>
-                    </div>
-                  )}
-                  <ol
-                    ref={episodeShelf}
-                    className="anime-episode-list anime-episode-shelf"
-                  >
+                  <ol className="anime-episode-list anime-episode-shelf">
                     {visible.slice(0, limit).map(({ entry, index }) => {
                       const saves = saved(entry);
                       const watched = saves?.completed;
@@ -1178,110 +1125,130 @@ export function AnimeDetails() {
             className="anime-information"
             aria-label="About this anime"
           >
-            <div className="anime-about-controls">
-              <button
-                type="button"
-                aria-pressed={!showDetails}
-                onClick={() => setShowDetails(false)}
+            <Tabs.Root key={identity} defaultValue="about">
+              <Tabs.List
+                className="anime-about-controls"
+                aria-label="Anime information"
               >
-                About
-              </button>
-              <button
-                type="button"
-                aria-pressed={showDetails}
-                onClick={() => setShowDetails(true)}
-              >
-                Details
-              </button>
-            </div>
-            {!showDetails &&
-              data.overview &&
-              !settings?.privacy.hideAnimeSpoilers && (
-                <p className="anime-about-summary">{data.overview}</p>
-              )}
-            {showDetails ||
-            !data.overview ||
-            settings?.privacy.hideAnimeSpoilers ? (
-              <dl className="anime-facts">
-                <div>
-                  <dt>Format</dt>
-                  <dd>{data.isSeries ? "Series" : "Movie"}</dd>
-                </div>
-                {data.year && (
-                  <div>
-                    <dt>Year</dt>
-                    <dd>{data.year}</dd>
-                  </div>
+                <Tabs.Tab value="about">About</Tabs.Tab>
+                {!!data.cast.length && !settings?.privacy.hideAnimeSpoilers && (
+                  <Tabs.Tab value="characters">Characters</Tabs.Tab>
                 )}
-                <div>
-                  <dt>Status</dt>
-                  <dd>{data.status.replaceAll("-", " ")}</dd>
-                </div>
-                <div>
-                  <dt>Episodes</dt>
-                  <dd>
-                    {data.external?.episodes || queue.length || "Unknown"}
-                  </dd>
-                </div>
-                {data.durationSeconds ? (
+                <Tabs.Tab value="details">Details</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="details">
+                <dl className="anime-facts">
                   <div>
-                    <dt>Runtime</dt>
-                    <dd>{formatDuration(data.durationSeconds)}</dd>
+                    <dt>Format</dt>
+                    <dd>{data.isSeries ? "Series" : "Movie"}</dd>
                   </div>
-                ) : null}
-                {!!data.studios.length && (
-                  <div>
-                    <dt>Studio</dt>
-                    <dd>{data.studios.join(", ")}</dd>
-                  </div>
-                )}
-                {!!data.countries.length && (
-                  <div>
-                    <dt>Country</dt>
-                    <dd>{data.countries.join(", ")}</dd>
-                  </div>
-                )}
-                {!!data.languages.length && (
-                  <div>
-                    <dt>Languages</dt>
-                    <dd>{data.languages.join(", ")}</dd>
-                  </div>
-                )}
-                {!settings?.privacy.hideAudienceScores &&
-                  data.rating.score != null && (
+                  {data.year && (
                     <div>
-                      <dt>Score</dt>
-                      <dd>
-                        {data.rating.score}%
-                        <span className="anime-score-bar" aria-hidden="true">
-                          <i style={{ width: `${data.rating.score}%` }} />
-                        </span>
-                      </dd>
+                      <dt>Year</dt>
+                      <dd>{data.year}</dd>
                     </div>
                   )}
-              </dl>
-            ) : (
-              <dl className="anime-facts">
-                {data.studios.length > 0 && (
                   <div>
-                    <dt>Studio</dt>
-                    <dd>{data.studios.join(", ")}</dd>
+                    <dt>Status</dt>
+                    <dd>{data.status.replaceAll("-", " ")}</dd>
                   </div>
-                )}
-                {data.year && (
-                  <div>
-                    <dt>Year</dt>
-                    <dd>{data.year}</dd>
-                  </div>
-                )}
-                {(data.external?.episodes || queue.length > 0) && (
                   <div>
                     <dt>Episodes</dt>
-                    <dd>{data.external?.episodes || queue.length}</dd>
+                    <dd>
+                      {data.external?.episodes || queue.length || "Unknown"}
+                    </dd>
                   </div>
+                  {data.durationSeconds ? (
+                    <div>
+                      <dt>Runtime</dt>
+                      <dd>{formatDuration(data.durationSeconds)}</dd>
+                    </div>
+                  ) : null}
+                  {!!data.studios.length && (
+                    <div>
+                      <dt>Studio</dt>
+                      <dd>{data.studios.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!!data.countries.length && (
+                    <div>
+                      <dt>Country</dt>
+                      <dd>{data.countries.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!!data.languages.length && (
+                    <div>
+                      <dt>Languages</dt>
+                      <dd>{data.languages.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!settings?.privacy.hideAudienceScores &&
+                    data.rating.score != null && (
+                      <div>
+                        <dt>Score</dt>
+                        <dd>
+                          {data.rating.score}%
+                          <span className="anime-score-bar" aria-hidden="true">
+                            <i style={{ width: `${data.rating.score}%` }} />
+                          </span>
+                        </dd>
+                      </div>
+                    )}
+                </dl>
+              </Tabs.Panel>
+              <Tabs.Panel value="about">
+                {data.overview && !settings?.privacy.hideAnimeSpoilers && (
+                  <p className="anime-about-summary">{data.overview}</p>
                 )}
-              </dl>
-            )}
+                <dl className="anime-facts">
+                  {data.studios.length > 0 && (
+                    <div>
+                      <dt>Studio</dt>
+                      <dd>{data.studios.join(", ")}</dd>
+                    </div>
+                  )}
+                  {data.year && (
+                    <div>
+                      <dt>Year</dt>
+                      <dd>{data.year}</dd>
+                    </div>
+                  )}
+                  {(data.external?.episodes || queue.length > 0) && (
+                    <div>
+                      <dt>Episodes</dt>
+                      <dd>{data.external?.episodes || queue.length}</dd>
+                    </div>
+                  )}
+                </dl>
+              </Tabs.Panel>
+              <Tabs.Panel value="characters" className="anime-characters">
+                <ul aria-label="Characters and Japanese voice cast">
+                  {data.cast.map((character) => (
+                    <li key={character.id}>
+                      {character.image ? (
+                        <img
+                          src={character.image}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <Users size={24} aria-hidden="true" />
+                      )}
+                      <div>
+                        <strong>{character.name}</strong>
+                        {!!character.japaneseVoiceActors?.length && (
+                          <span>
+                            {character.japaneseVoiceActors.join(", ")}{" "}
+                            <small>(Japanese)</small>
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Tabs.Panel>
+            </Tabs.Root>
           </aside>
         )}
       </div>
@@ -1337,31 +1304,6 @@ export function AnimeDetails() {
                     {item.isSeries ? "Series" : "Movie"}
                   </span>
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {!!data?.cast.length && !settings?.privacy.hideAnimeSpoilers && (
-        <section
-          className="anime-characters"
-          aria-labelledby="anime-characters-title"
-        >
-          <h2 id="anime-characters-title">Characters</h2>
-          <ul>
-            {data.cast.slice(0, 8).map((character) => (
-              <li key={character.id}>
-                {character.image ? (
-                  <img
-                    src={character.image}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <Users size={28} aria-hidden="true" />
-                )}
-                <span>{character.name}</span>
               </li>
             ))}
           </ul>

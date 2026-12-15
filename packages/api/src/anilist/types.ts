@@ -39,6 +39,7 @@ export interface AnilistMedia {
     edges?:
       | {
           role?: string | null;
+          voiceActors?: { name?: { full?: string | null } | null }[] | null;
           node?: {
             id: number;
             name?: { full?: string | null } | null;
