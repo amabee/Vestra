@@ -37,23 +37,6 @@
   }
 }
 
-.screen-streaming-providers {
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid
-    color-mix(in oklch, var(--color-base-content) 15%, transparent);
-}
-.screen-provider-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block: 0.75rem;
-}
-.screen-provider-options [aria-pressed="true"] {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-.screen-provider-note,
 .screen-source-warning {
   font-size: 0.8rem;
   opacity: 0.7;
@@ -84,34 +67,33 @@
   opacity: 0.75;
 }
 
-.screen-catalogue-episodes > summary,
-.screen-streaming-providers > summary {
+.screen-catalogue-episodes > summary {
   cursor: pointer;
   padding-block: 0.75rem;
 }
 
-.tv-show-details .screen-details-body {
+.cinematic-screen-details .screen-details-body {
   padding-top: 1.5rem;
 }
 
-.tv-show-details .screen-episode-row {
+.cinematic-screen-details .screen-episode-row {
   border-width: 0 0 1px;
   border-radius: 0;
   background: transparent;
   padding-inline: 0.45rem;
 }
 
-.tv-show-details .screen-episode-row > :first-child {
+.cinematic-screen-details .screen-episode-row > :first-child {
   width: clamp(6rem, 16vw, 12rem);
 }
 
-.tv-show-details .screen-episode-row .min-w-0 > :first-child p {
+.cinematic-screen-details .screen-episode-row .min-w-0 > :first-child p {
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: 600;
 }
 
-.tv-show-details .anime-about-controls {
+.cinematic-screen-details .anime-about-controls {
   flex-wrap: wrap;
   column-gap: clamp(0.6rem, 1.2vw, 1.1rem);
 }

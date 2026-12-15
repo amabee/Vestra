@@ -36,7 +36,7 @@ try {
     `<!doctype html><html><body><div id="root"></div><script>
 window.fixture={opens:[],saves:[],defaults:null,item:{source:'anilist',kind:'anime',sourceId:'42',title:'A quiet journey',images:{},rating:{}},queue:[{kind:'stream',locator:'vestra-stream://fixture',streamingProvider:'ext-first',progressId:'episode-7',episode:7,season:2}],state:{running:true,idle:true,paused:false,position:0,duration:0,volume:1,muted:false,speed:1,subtitleDelay:0,subtitleScale:1,ended:false,tracks:[],chapters:[],subtitleVisible:true,error:null}};
 fixture.push=patch=>{Object.assign(fixture.state,patch);fixture.listener?.(structuredClone(fixture.state))};
-fixture.bridge={anime:{sources:async()=>fixture.providers??[],open:async id=>({queue:fixture.replacements[id]})},settings:{get:async()=>structuredClone(fixture.defaults)},screen:{sources:async()=>fixture.tvProviders??[]},media:{resolvePlayback:async(ref,id)=>ref.kind==="tv"?(fixture.tvQueues?.[id]??[]):[],skipTimes:async()=>[],streamQualities:async()=>[]},progress:{all:async()=>({}),save:async value=>{fixture.saves.push(value);return {percent:value.positionSeconds/value.durationSeconds,completed:false}}},history:{add:async()=>{}},watchlist:{list:async()=>[]},window:{isFullscreen:async()=>false,setFullscreen:async()=>{}},mpv:{status:async()=>({available:true}),setRect:async()=>{},onState:listener=>{fixture.listener=listener;return()=>{fixture.listener=null}},subscribe:async()=>structuredClone(fixture.state),open:async request=>{fixture.opens.push(request);if(fixture.blockOpen)return new Promise(()=>{});fixture.push({idle:false,loading:false,position:request.startSeconds,duration:900,error:null})},close:async()=>{}},player:{setNowPlaying:async value=>{fixture.nowPlaying=value},onQuality:()=>()=>{},onAnimeProvider:listener=>{fixture.chooseProvider=listener;return()=>{fixture.chooseProvider=null}},onCommand:listener=>{fixture.command=listener;return()=>{fixture.command=null}}}};
+fixture.bridge={anime:{sources:async()=>fixture.providers??[],open:async id=>({queue:fixture.replacements[id]})},settings:{get:async()=>structuredClone(fixture.defaults)},screen:{sources:async()=>fixture.tvProviders??[]},media:{resolvePlayback:async(ref,id)=>ref.kind==="tv"?(fixture.tvQueues?.[id]??[]):ref.kind==="movie"?(fixture.movieQueues?.[id]??[]):[],skipTimes:async()=>[],streamQualities:async()=>[]},progress:{all:async()=>({}),save:async value=>{fixture.saves.push(value);return {percent:value.positionSeconds/value.durationSeconds,completed:false}}},history:{add:async()=>{}},watchlist:{list:async()=>[]},window:{isFullscreen:async()=>false,setFullscreen:async()=>{}},mpv:{status:async()=>({available:true}),setRect:async()=>{},onState:listener=>{fixture.listener=listener;return()=>{fixture.listener=null}},subscribe:async()=>structuredClone(fixture.state),open:async request=>{fixture.opens.push(request);if(fixture.blockOpen)return new Promise(()=>{});fixture.push({idle:false,loading:false,position:request.startSeconds,duration:900,error:null})},close:async()=>{}},player:{setNowPlaying:async value=>{fixture.nowPlaying=value},onQuality:()=>()=>{},onAnimeProvider:listener=>{fixture.chooseProvider=listener;return()=>{fixture.chooseProvider=null}},onCommand:listener=>{fixture.command=listener;return()=>{fixture.command=null}}}};
 </script><script src="fixture.js"></script></body></html>`,
   );
   await writeFile(
@@ -86,6 +86,17 @@ await wait('fixture.opens.length===9');
 await run('fixture.command("next")'); await wait('fixture.opens.length===10');
 assert.equal(await run('fixture.opens[9].streamLocator'),'vestra-stream://tv-next');
 console.log('PASS TV switches keep season, episode, and timestamp, save the new provider checkpoint before load, and use its queue for Next');
+await run('fixture.movie={...fixture.item,kind:"movie"};fixture.filmSource={kind:"stream",streamingProvider:"ext-first",locator:"vestra-stream://film",progressId:"film-old"};fixture.movieQueues={"ext-second":[{...fixture.filmSource,streamingProvider:"ext-second",locator:"vestra-stream://film-new",progressId:"film-new"},{...fixture.filmSource,streamingProvider:"ext-second",locator:"vestra-stream://film-alt"}]};fixture.navigate("/media/anilist/movie/42");fixture.player.getState().open(fixture.movie,[fixture.filmSource],0,97.5)');
+await wait('fixture.opens.length===11 && fixture.nowPlaying?.animeProviders?.options.length===2 && fixture.nowPlaying.loading===false');
+await run('fixture.chooseProvider({id:"ext-second",sessionId:fixture.nowPlaying.sessionId})');
+await wait('fixture.opens.length===12 && fixture.nowPlaying?.animeProviders?.active==="ext-second"');
+assert.equal(await run('fixture.opens[11].startSeconds'),97.5);
+assert.equal(await run('fixture.opens[11].streamLocator'),'vestra-stream://film-new');
+assert.equal(await run('fixture.player.getState().queue.length'),1);
+assert.equal(await run('localStorage.getItem("vestra:show-provider:anilist:movie:42")'),'ext-second');
+await run('fixture.command("close")');
+await wait('fixture.saves.some(entry=>entry.episodeId==="film-new" && entry.positionSeconds===97.5)');
+console.log('PASS films switch without episode numbers, keep the timestamp, and remember progress on the replacement provider');
 win.destroy();app.exit(0);
 }catch(error){console.error(error);win?.destroy();app.exit(1)}});
 `,

@@ -73,7 +73,7 @@ export function sourceRecoveryResume(
   return matchingPlaybackEpisode(queue, episode, season, position);
 }
 
-export function tvProviderQueue(queue: PlaybackSource[], provider: string) {
+export function screenProviderQueue(queue: PlaybackSource[], provider: string) {
   return queue.filter((entry) =>
     provider === "builtin"
       ? entry.kind === "file"

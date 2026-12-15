@@ -4,7 +4,7 @@ import {
   playbackSourceLink,
   matchingPlaybackEpisode,
   sourceRecoveryResume,
-  tvProviderQueue,
+  screenProviderQueue,
 } from "@/lib/playback-recovery";
 import { usePlaybackPersistence } from "./use-playback-persistence";
 import { mediaKey, type MediaItem } from "@vestra/types";
@@ -127,12 +127,14 @@ export function PlayerOverlay() {
   const settings = useSettings();
   const queryClient = useQueryClient();
   const animeTitle = item?.kind === "anime" ? item : null;
-  const tvTitle = item?.kind === "tv" ? item : null;
-  const canSwitchProvider = !!(animeTitle || tvTitle);
-  const tvSources = useQuery({
-    queryKey: ["screen-sources", "tv"],
-    queryFn: () => bridge.screen.sources("tv"),
-    enabled: !!tvTitle,
+  const screenTitle =
+    item?.kind === "tv" || item?.kind === "movie" ? item : null;
+  const canSwitchProvider = !!(animeTitle || screenTitle);
+  const screenSources = useQuery({
+    queryKey: ["screen-sources", screenTitle?.kind],
+    queryFn: () =>
+      bridge.screen.sources(screenTitle?.kind === "movie" ? "movie" : "tv"),
+    enabled: !!screenTitle,
     retry: false,
   });
   const animeSources = useQuery({
@@ -148,31 +150,39 @@ export function PlayerOverlay() {
     staleTime: 30000,
     retry: false,
   });
-  const localTv = useQuery({
-    queryKey: ["tv-local-files", tvTitle ? mediaKey(tvTitle) : null],
-    queryFn: () => bridge.media.resolvePlayback(tvTitle!, "builtin"),
-    enabled: !!tvTitle,
+  const localScreen = useQuery({
+    queryKey: [
+      "screen-local-files",
+      screenTitle ? mediaKey(screenTitle) : null,
+    ],
+    queryFn: () => bridge.media.resolvePlayback(screenTitle!, "builtin"),
+    enabled: !!screenTitle,
     retry: false,
     staleTime: 30000,
   });
   const providerOptions = useMemo(() => {
-    const options = ((tvTitle ? tvSources.data : animeSources.data) ?? [])
+    const options = (
+      (screenTitle ? screenSources.data : animeSources.data) ?? []
+    )
       .slice(0, 99)
       .map(({ id, name }) => ({ id, name }));
-    const files = tvTitle ? localTv.data : localAnime.data;
+    const files = screenTitle ? localScreen.data : localAnime.data;
     if (files?.some((entry) => entry.kind === "file"))
-      options.push({ id: tvTitle ? "builtin" : "local", name: "Local files" });
+      options.push({
+        id: screenTitle ? "builtin" : "local",
+        name: "Local files",
+      });
     return options;
   }, [
-    tvTitle,
-    tvSources.data,
+    screenTitle,
+    screenSources.data,
     animeSources.data,
-    localTv.data,
+    localScreen.data,
     localAnime.data,
   ]);
   const activeProvider =
     source?.kind === "file"
-      ? tvTitle
+      ? screenTitle
         ? "builtin"
         : "local"
       : (source?.streamingProvider ?? null);
@@ -283,9 +293,9 @@ export function PlayerOverlay() {
     state.close();
     void navigate(url);
   }, [navigate]);
-  const tvCheckpoint = useRef({ sessionId: -1, duration: 0 });
-  if (tvCheckpoint.current.sessionId !== sessionId)
-    tvCheckpoint.current = { sessionId, duration: 0 };
+  const screenCheckpoint = useRef({ sessionId: -1, duration: 0 });
+  if (screenCheckpoint.current.sessionId !== sessionId)
+    screenCheckpoint.current = { sessionId, duration: 0 };
   const currentDuration = usingMpv
     ? playbackCurrent && !mpv.idle
       ? mpv.duration
@@ -293,8 +303,8 @@ export function PlayerOverlay() {
     : builtinClock.session === sessionId
       ? builtinClock.duration
       : 0;
-  if (tvTitle && currentDuration > 0 && Number.isFinite(currentDuration))
-    tvCheckpoint.current.duration = currentDuration;
+  if (screenTitle && currentDuration > 0 && Number.isFinite(currentDuration))
+    screenCheckpoint.current.duration = currentDuration;
   const choosePlaybackProvider = useCallback(
     async (choice: AnimeProviderChoice) => {
       const state = usePlayer.getState();
@@ -303,7 +313,9 @@ export function PlayerOverlay() {
       const { id, sessionId } = choice;
       const target = providerOptions.find((option) => option.id === id);
       if (
-        (current?.kind !== "anime" && current?.kind !== "tv") ||
+        (current?.kind !== "anime" &&
+          current?.kind !== "tv" &&
+          current?.kind !== "movie") ||
         !target ||
         id === activeProvider ||
         sessionId !== state.sessionId ||
@@ -323,19 +335,19 @@ export function PlayerOverlay() {
           current.kind === "anime" && id !== "local"
             ? await bridge.anime.open(id, current)
             : null;
-        const tvQueue =
-          current.kind === "tv"
-            ? tvProviderQueue(
+        const screenQueue =
+          current.kind === "tv" || current.kind === "movie"
+            ? screenProviderQueue(
                 id === "builtin"
-                  ? (localTv.data ?? [])
+                  ? (localScreen.data ?? [])
                   : await bridge.media.resolvePlayback(current, id),
                 id,
               )
             : undefined;
         const savedDuration =
-          current.kind === "tv" &&
+          (current.kind === "tv" || current.kind === "movie") &&
           episode &&
-          !tvCheckpoint.current.duration &&
+          !screenCheckpoint.current.duration &&
           !state.carriedDuration
             ? await bridge.progress
                 .all()
@@ -349,31 +361,43 @@ export function PlayerOverlay() {
             : undefined;
         if (!stillPlaying()) return;
         const replacement =
-          tvQueue ??
+          (current.kind === "movie" ? screenQueue?.slice(0, 1) : screenQueue) ??
           (id === "local"
             ? (localAnime.data ?? []).filter((entry) => entry.kind === "file")
             : (result?.queue ?? []));
         const recovery = new URLSearchParams(locationRef.current.search);
-        const at = episode
-          ? matchingPlaybackEpisode(
-              replacement,
-              episode.episode,
-              episode.season ?? 1,
-              checkpoint.current.read(sessionId, state.startAt),
-            )
-          : recovery.has("resumeEpisode")
-            ? sourceRecoveryResume(recovery, replacement)
-            : replacement.length
-              ? { index: 0, startAt: null }
-              : null;
+        const at =
+          current.kind === "movie"
+            ? replacement.length
+              ? {
+                  index: 0,
+                  startAt: episode
+                    ? checkpoint.current.read(sessionId, state.startAt)
+                    : null,
+                }
+              : null
+            : episode
+              ? matchingPlaybackEpisode(
+                  replacement,
+                  episode.episode,
+                  episode.season ?? 1,
+                  checkpoint.current.read(sessionId, state.startAt),
+                )
+              : recovery.has("resumeEpisode")
+                ? sourceRecoveryResume(recovery, replacement)
+                : replacement.length
+                  ? { index: 0, startAt: null }
+                  : null;
         if (!at) {
           setProviderFeedback({
             sessionId,
             pending: null,
             error:
-              episode || recovery.has("resumeEpisode")
-                ? `${target.name} has no matching episode.`
-                : `${target.name} has no playable episodes for this title.`,
+              current.kind === "movie"
+                ? `${target.name} has no playable video for this film.`
+                : episode || recovery.has("resumeEpisode")
+                  ? `${target.name} has no matching episode.`
+                  : `${target.name} has no playable episodes for this title.`,
           });
           return;
         }
@@ -384,10 +408,10 @@ export function PlayerOverlay() {
             result,
           );
         }
-        if (tvQueue) {
+        if (screenQueue) {
           queryClient.setQueryData(
-            ["playback", current.source, "tv", current.sourceId, id],
-            tvQueue,
+            ["playback", current.source, current.kind, current.sourceId, id],
+            screenQueue,
           );
         }
         rememberShowProvider(current, id);
@@ -409,7 +433,7 @@ export function PlayerOverlay() {
         }
         setFallbackProviderSession(null);
         const duration =
-          tvCheckpoint.current.duration ||
+          screenCheckpoint.current.duration ||
           state.carriedDuration ||
           savedDuration;
         state.open(
@@ -418,7 +442,7 @@ export function PlayerOverlay() {
           at.index,
           at.startAt,
           {},
-          current.kind === "tv" &&
+          (current.kind === "tv" || current.kind === "movie") &&
             at.startAt !== null &&
             duration &&
             at.startAt < duration
@@ -430,7 +454,7 @@ export function PlayerOverlay() {
           setProviderFeedback({
             sessionId,
             pending: null,
-            error: `Could not load episodes from ${target.name}. Try again or choose another provider.`,
+            error: `Could not load playback from ${target.name}. Try again or choose another provider.`,
           });
         }
       } finally {
@@ -440,7 +464,7 @@ export function PlayerOverlay() {
     [
       activeProvider,
       localAnime.data,
-      localTv.data,
+      localScreen.data,
       locationRef,
       navigate,
       providerOptions,
@@ -1039,8 +1063,8 @@ export function PlayerOverlay() {
             <>
               <p role="status">
                 {(
-                  tvTitle
-                    ? tvSources.isPending || localTv.isPending
+                  screenTitle
+                    ? screenSources.isPending || localScreen.isPending
                     : animeSources.isPending || localAnime.isPending
                 )
                   ? "Loading sources…"

@@ -486,7 +486,7 @@
   border-color: var(--nova-glass-line);
 }
 
-.anime-details :is(.anime-tab.is-active, .screen-provider-options [aria-pressed="true"]) {
+.anime-details .anime-tab.is-active {
   color: var(--color-base-content);
   background: var(--nova-glass-highlight);
   border-color: var(--nova-glass-accent);

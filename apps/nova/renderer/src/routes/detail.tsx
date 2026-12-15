@@ -40,7 +40,10 @@ import {
 import { usePlayer } from "@/lib/player-store";
 import { ReportProblem } from "@/components/report-problem";
 import { playbackIssue } from "../../../shared/playback-errors";
-import { sourceRecoveryResume, tvProviderQueue } from "@/lib/playback-recovery";
+import {
+  sourceRecoveryResume,
+  screenProviderQueue,
+} from "@/lib/playback-recovery";
 import {
   keys,
   useBookmarks,
@@ -89,7 +92,11 @@ export function DetailRoute() {
     <AnimeDetails />
   ) : (
     <MediaDetailsRoute
-      key={kind === "tv" ? JSON.stringify([source, id]) : undefined}
+      key={
+        kind === "tv" || kind === "movie"
+          ? JSON.stringify([source, kind, id])
+          : undefined
+      }
     />
   );
 }
@@ -98,7 +105,6 @@ function MediaDetailsRoute() {
   const { source, kind, id } = useParams();
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
-  const providerOptions = useRef<HTMLDetailsElement>(null);
   const primaryAction = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
@@ -106,8 +112,7 @@ function MediaDetailsRoute() {
   }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
-  const isTv = kind === "tv";
-  const isScreen = kind === "movie" || isTv;
+  const isScreen = kind === "movie" || kind === "tv";
   const [pickedProvider, setPickedProvider] = useState<{
     key: string;
     id: string;
@@ -128,17 +133,8 @@ function MediaDetailsRoute() {
   const choosingProvider = isScreen && params.get("chooseSource") === "1";
   useLayoutEffect(() => {
     if (!choosingProvider || streamingProviders.isPending) return;
-    if (kind === "tv") {
-      primaryAction.current?.focus();
-      return;
-    }
-    const options = providerOptions.current;
-    if (options) options.open = true;
-    options?.scrollIntoView({ block: "nearest" });
-    options
-      ?.querySelector<HTMLButtonElement>("button")
-      ?.focus({ preventScroll: true });
-  }, [choosingProvider, streamingProviders.isPending, titleKey, kind]);
+    primaryAction.current?.focus();
+  }, [choosingProvider, streamingProviders.isPending, titleKey]);
   const open = usePlayer((state) => state.open);
 
   const details = useQuery({
@@ -154,28 +150,21 @@ function MediaDetailsRoute() {
         ref as MediaItem,
         selectedSource,
       );
-      if (kind === "tv" && selectedSource) {
-        return [
-          ...tvProviderQueue(queue, selectedSource),
-          ...(selectedSource === "builtin"
-            ? queue.filter((entry) => entry.kind === "external")
-            : []),
-        ];
-      }
-      if (!isScreen || !selectedSource || selectedSource === "builtin")
-        return queue;
-      return queue.filter(
-        (entry) =>
-          entry.kind === "stream" && entry.streamingProvider === selectedSource,
-      );
+      if (!isScreen || !selectedSource) return queue;
+      return [
+        ...screenProviderQueue(queue, selectedSource),
+        ...(selectedSource === "builtin"
+          ? queue.filter((entry) => entry.kind === "external")
+          : []),
+      ];
     },
     enabled: ref !== null,
   });
 
-  const localTv = useQuery({
-    queryKey: ["tv-local-files", kind === "tv" ? titleKey : null],
+  const localScreen = useQuery({
+    queryKey: ["screen-local-files", isScreen ? titleKey : null],
     queryFn: () => bridge.media.resolvePlayback(ref as MediaItem, "builtin"),
-    enabled: kind === "tv" && !!ref,
+    enabled: isScreen && !!ref,
     staleTime: 30000,
     retry: false,
   });
@@ -321,7 +310,7 @@ function MediaDetailsRoute() {
           file?.thumbnailPath && entry.fileId
             ? `vestra-media://thumb/${encodeURIComponent(entry.fileId)}`
             : (metadata?.still ??
-              (isTv ? (details.data?.images.backdrop ?? null) : null)),
+              (isScreen ? (details.data?.images.backdrop ?? null) : null)),
       };
     });
   }, [
@@ -331,7 +320,7 @@ function MediaDetailsRoute() {
     bookmarks.data,
     library.data,
     baseKey,
-    isTv,
+    isScreen,
   ]);
 
   const externals = (sources.data ?? []).filter(
@@ -375,7 +364,7 @@ function MediaDetailsRoute() {
     return (
       started[0] ?? candidates.find((entry) => !entry.watch?.completed) ?? null
     );
-  }, [continueFromShelf, episodes, isTv, seasonEpisodes]);
+  }, [continueFromShelf, episodes, isScreen, seasonEpisodes]);
   const recoveringEpisode = isScreen && params.has("resumeEpisode");
   const recovery = recoveringEpisode
     ? sourceRecoveryResume(
@@ -395,37 +384,27 @@ function MediaDetailsRoute() {
     qualityLocator?: string,
   ) => {
     const provider =
-      (kind === "tv" ? entry.source.streamingProvider : selectedSource) ??
-      entry.source.streamingProvider ??
-      selectedSource ??
-      (entry.source.kind === "file" ? "builtin" : undefined);
+      entry.source.kind === "file"
+        ? "builtin"
+        : (entry.source.streamingProvider ?? selectedSource);
     if (isScreen && ref && provider) {
       rememberShowProvider(ref, provider);
       // Keep the current queue during playback, including its position.
       if (!selectedSource) setPickedProvider({ key: titleKey, id: provider });
     }
-    const queue = !isScreen
-      ? episodes
-      : kind === "tv" && provider
-        ? episodes.filter((each) =>
-            provider === "builtin"
-              ? each.source.kind === "file"
-              : each.source.streamingProvider === provider,
-          )
-        : provider === "builtin"
-          ? episodes.filter((each) => !each.source.streamingProvider)
-          : provider
-            ? episodes.filter(
-                (each) =>
-                  each.source.kind === "stream" &&
-                  (!each.source.streamingProvider ||
-                    each.source.streamingProvider === provider),
-              )
-            : episodes;
+    const playable =
+      kind === "movie"
+        ? [entry.source]
+        : isScreen && provider
+          ? screenProviderQueue(
+              episodes.map((each) => each.source),
+              provider,
+            )
+          : episodes.map((each) => each.source);
     open(
       (details.data ?? ref) as MediaItem,
-      queue.map((each) => each.source),
-      queue.indexOf(entry),
+      playable,
+      playable.indexOf(entry.source),
       startAt,
       qualityLocator ? { [entry.source.locator]: qualityLocator } : {},
     );
@@ -544,19 +523,13 @@ function MediaDetailsRoute() {
       : currentProvider
         ? "Selected provider unavailable"
         : "Available sources");
-  const canChangeProvider =
-    kind === "movie" &&
-    (!!streamingProviders.data?.length ||
-      (currentProvider && currentProvider !== "builtin"));
-  const openTvSources =
-    kind === "tv" &&
+  const openScreenSources =
+    isScreen &&
     !!data &&
     (!resume || choosingProvider) &&
     (!!streamingProviders.data?.length ||
-      localTv.data?.some((entry) => entry.kind === "file"));
-  const resumePosition =
-    recovery?.startAt ??
-    (resumeFrom ? Math.floor(resumeFrom.positionSeconds) : 0);
+      localScreen.data?.some((entry) => entry.kind === "file"));
+  const resumePosition = recovery?.startAt ?? resumeFrom?.positionSeconds ?? 0;
 
   const titleFacts = (
     <dl className="anime-facts">
@@ -624,19 +597,19 @@ function MediaDetailsRoute() {
   return (
     <div
       ref={page}
-      className={`anime-details nova-media-page screen-details${isTv ? " anime-show-details tv-show-details" : ""}`}
+      className={`anime-details nova-media-page screen-details${isScreen ? " anime-show-details cinematic-screen-details" : ""}`}
     >
       <MediaPageBackground image={backdrop ?? data?.images.poster} />
-      {!isTv && titleNavigation}
+      {!isScreen && titleNavigation}
       <header className="anime-hero" data-has-backdrop={!!backdrop}>
         <MediaBanner
           className="anime-backdrop"
           backdrop={backdrop}
           fallback={data?.images.poster}
         />
-        {isTv && titleNavigation}
+        {isScreen && titleNavigation}
         <div className="anime-hero-body">
-          {!isTv && (
+          {!isScreen && (
             <div className="anime-poster-column">
               <div className="anime-poster">
                 {data ? (
@@ -715,22 +688,22 @@ function MediaDetailsRoute() {
             )}
             {data?.overview && (
               <div className="anime-synopsis" data-selectable>
-                <p className={isTv ? "anime-clamp" : undefined}>
+                <p className={isScreen ? "anime-clamp" : undefined}>
                   {data.overview}
                 </p>
               </div>
             )}
             <div className="anime-actions">
-              <div className={isTv ? "anime-playback-action" : "contents"}>
+              <div className={isScreen ? "anime-playback-action" : "contents"}>
                 <button
                   className="anime-primary"
                   ref={primaryAction}
                   disabled={
-                    (!resume && !openTvSources) ||
-                    (sources.isPending && !openTvSources)
+                    (!resume && !openScreenSources) ||
+                    (sources.isPending && !openScreenSources)
                   }
                   onClick={() => {
-                    if (openTvSources && data) open(data, []);
+                    if (openScreenSources && data) open(data, []);
                     else if (resume) playEpisode(resume, resumePosition);
                   }}
                 >
@@ -739,19 +712,19 @@ function MediaDetailsRoute() {
                   ) : (
                     <Play size={17} className="fill-current" />
                   )}
-                  {openTvSources
+                  {openScreenSources
                     ? "Open player"
                     : sources.isPending
                       ? "Loading playback..."
                       : resumeFrom || recovery
-                        ? `Resume ${resume?.title ?? ""}`
-                        : kind === "movie"
-                          ? "Watch movie"
-                          : isTv
-                            ? "Watch now"
-                            : "Start watching"}
+                        ? kind === "movie"
+                          ? "Resume film"
+                          : `Resume ${resume?.title ?? ""}`
+                        : isScreen
+                          ? "Watch now"
+                          : "Start watching"}
                 </button>
-                {isTv && (
+                {isScreen && (
                   <span className="anime-playback-provider">
                     <strong>{providerLabel}</strong>
                   </span>
@@ -771,54 +744,23 @@ function MediaDetailsRoute() {
                   <Bookmark size={15} aria-hidden="true" />
                   {savedToList
                     ? "Saved to your list"
-                    : isTv
+                    : isScreen
                       ? "Add to library"
                       : "Plan to watch"}
                 </button>
               )}
-              {!isTv && (
+              {!isScreen && (
                 <a className="anime-text-link" href="#screen-episodes">
                   {kind === "movie" ? "Playback options" : "Browse episodes"}
                 </a>
               )}
             </div>
-            {isScreen &&
-              (!isTv ||
-                (recoveringEpisode && !sources.isPending && !recovery)) && (
-                <div className="screen-active-provider">
-                  {!isTv && (
-                    <span>
-                      Provider · <strong>{providerLabel}</strong>
-                    </span>
-                  )}
-                  {canChangeProvider && (
-                    <button
-                      type="button"
-                      className="anime-text-button"
-                      aria-controls="screen-provider-picker"
-                      onClick={() => {
-                        const picker = providerOptions.current;
-                        if (!picker) return;
-                        picker.open = !picker.open;
-                        if (picker.open)
-                          picker
-                            .querySelector<HTMLButtonElement>(
-                              "[aria-pressed=true], button",
-                            )
-                            ?.focus();
-                      }}
-                    >
-                      Change source
-                    </button>
-                  )}
-                  {recoveringEpisode && !sources.isPending && !recovery && (
-                    <p role="status">
-                      This provider doesn’t have the requested episode. Open the
-                      player to try another source, or select an episode below.
-                    </p>
-                  )}
-                </div>
-              )}
+            {recoveringEpisode && !sources.isPending && !recovery && (
+              <p className="screen-active-provider" role="status">
+                This provider doesn’t have the requested episode. Open the
+                player to try another source, or select an episode below.
+              </p>
+            )}
             {saveTitle.error && (
               <p role="alert" className="anime-error">
                 {saveTitle.error.message}
@@ -827,69 +769,23 @@ function MediaDetailsRoute() {
           </div>
         </div>
       </header>
-      {!isTv && (
+      {!isScreen && (
         <section className="anime-information" aria-label="Title information">
           {titleFacts}
         </section>
       )}
       <div
-        className={`anime-body screen-details-body${isTv ? " anime-show-content" : ""}`}
+        className={`anime-body screen-details-body${isScreen ? " anime-show-content" : ""}`}
       >
         <div className="min-w-0">
-          {canChangeProvider && (
-            <details
-              ref={providerOptions}
-              className="screen-streaming-providers"
-              aria-label="Streaming providers"
-              id="screen-provider-picker"
-            >
-              <summary className="meta">Playback sources</summary>
-              <div className="screen-provider-options">
-                {[
-                  ...(streamingProviders.data ?? []),
-                  { id: "builtin", name: "Local files & links" },
-                ].map((provider) => (
-                  <button
-                    className="btn btn-sm"
-                    key={provider.id}
-                    aria-pressed={(selectedSource ?? source) === provider.id}
-                    onClick={() => {
-                      rememberShowProvider(ref, provider.id);
-                      setEpisodeSearch("");
-                      setParams(
-                        (current) => {
-                          const next = new URLSearchParams(current);
-                          next.set("source", provider.id);
-                          next.delete("chooseSource");
-                          return next;
-                        },
-                        { replace: true },
-                      );
-                    }}
-                  >
-                    {provider.name}
-                  </button>
-                ))}
-              </div>
-              <p className="screen-provider-note">
-                Availability and episode lists vary by provider.
-              </p>
-              {streamingProviders.data?.find(
-                (provider) => provider.id === (selectedSource ?? source),
-              )?.catalogueSource && (
-                <p className="screen-provider-note">
-                  Episodes are listed from the catalogue. This provider checks
-                  playback availability when you press Play.
-                </p>
-              )}
-            </details>
-          )}
           <section id="screen-episodes" className="screen-episode-section">
             <SectionRule
               label={
                 episodes.length > 0 && kind !== "movie"
                   ? "Episodes"
-                  : "Play from"
+                  : kind === "movie"
+                    ? "Playback"
+                    : "Play from"
               }
               count={sources.data?.length}
               trailing={
@@ -940,9 +836,7 @@ function MediaDetailsRoute() {
                     kind === "anime"
                       ? "The catalogue name may differ from your streaming provider's title, or the provider may not carry it."
                       : selectedSource && selectedSource !== "builtin"
-                        ? kind === "tv"
-                          ? "The selected provider has no playable episodes for this title. Open the player to try another source."
-                          : "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
+                        ? "The selected provider has no playable video for this title. Open the player to try another source."
                         : "Nothing you own or have configured can play this."
                   }
                 />
@@ -961,7 +855,7 @@ function MediaDetailsRoute() {
               </>
             ) : (
               <div>
-                {episodes.length > 0 ? (
+                {kind !== "movie" && episodes.length > 0 ? (
                   <div className="mb-4 mt-4 flex flex-wrap items-center gap-3">
                     {resume ? (
                       <button
@@ -1144,7 +1038,7 @@ function MediaDetailsRoute() {
             </section>
           ) : null}
         </div>
-        {isTv && data && (
+        {isScreen && data && (
           <aside className="anime-information" aria-label="Show information">
             <Tabs.Root defaultValue={data.overview ? "about" : "details"}>
               <Tabs.List
