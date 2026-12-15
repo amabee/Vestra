@@ -1,3 +1,4 @@
+import { Tabs } from "@base-ui/react/tabs";
 import { MediaCommand } from "@/components/media/anime-command";
 import {
   MediaBanner,
@@ -105,7 +106,8 @@ function MediaDetailsRoute() {
   }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
-  const isScreen = kind === "movie" || kind === "tv";
+  const isTv = kind === "tv";
+  const isScreen = kind === "movie" || isTv;
   const [pickedProvider, setPickedProvider] = useState<{
     key: string;
     id: string;
@@ -271,15 +273,16 @@ function MediaDetailsRoute() {
     // Real episode titles, where the provider has them. TMDb does; AniList
     // returns no per-episode data at all, so for anime this stays empty and
     // the generated "Ep 3" is what shows.
-    const titles = new Map<string, string>();
+    const catalogue = new Map<
+      string,
+      NonNullable<typeof details.data>["seasons"][number]["episodes"][number]
+    >();
     for (const season of details.data?.seasons ?? []) {
       for (const episode of season.episodes) {
-        if (episode.title) {
-          titles.set(
-            `${season.seasonNumber}:${episode.episodeNumber}`,
-            episode.title,
-          );
-        }
+        catalogue.set(
+          `${season.seasonNumber}:${episode.episodeNumber}`,
+          episode,
+        );
       }
     }
 
@@ -293,10 +296,10 @@ function MediaDetailsRoute() {
     return local.map((entry, index) => {
       const progressId = entry.fileId ?? entry.progressId;
       const key = progressId ? `${baseKey}#${progressId}` : baseKey;
-      const named =
+      const metadata =
         entry.episode == null
           ? undefined
-          : titles.get(`${entry.season ?? 1}:${entry.episode}`);
+          : catalogue.get(`${entry.season ?? 1}:${entry.episode}`);
 
       const file = entry.fileId ? byFileId.get(entry.fileId) : undefined;
 
@@ -307,16 +310,18 @@ function MediaDetailsRoute() {
         watch: progress.data?.[key] ?? null,
         bookmarked: bookmarks.data?.[key] !== undefined,
         title:
-          named ??
+          metadata?.title ??
           (entry.episode == null
             ? (entry.label ?? entry.fileName ?? "Untitled")
             : (entry.label ?? `Episode ${entry.episode}`)),
         number: String(entry.episode ?? index + 1).padStart(2, "0"),
-        runtimeSeconds: file?.durationSeconds ?? null,
+        runtimeSeconds:
+          file?.durationSeconds ?? metadata?.durationSeconds ?? null,
         still:
           file?.thumbnailPath && entry.fileId
             ? `vestra-media://thumb/${encodeURIComponent(entry.fileId)}`
-            : null,
+            : (metadata?.still ??
+              (isTv ? (details.data?.images.backdrop ?? null) : null)),
       };
     });
   }, [
@@ -326,6 +331,7 @@ function MediaDetailsRoute() {
     bookmarks.data,
     library.data,
     baseKey,
+    isTv,
   ]);
 
   const externals = (sources.data ?? []).filter(
@@ -369,7 +375,7 @@ function MediaDetailsRoute() {
     return (
       started[0] ?? candidates.find((entry) => !entry.watch?.completed) ?? null
     );
-  }, [continueFromShelf, episodes, seasonEpisodes]);
+  }, [continueFromShelf, episodes, isTv, seasonEpisodes]);
   const recoveringEpisode = isScreen && params.has("resumeEpisode");
   const recovery = recoveringEpisode
     ? sourceRecoveryResume(
@@ -552,70 +558,127 @@ function MediaDetailsRoute() {
     recovery?.startAt ??
     (resumeFrom ? Math.floor(resumeFrom.positionSeconds) : 0);
 
+  const titleFacts = (
+    <dl className="anime-facts">
+      <div>
+        <dt>Format</dt>
+        <dd>{kind === "movie" ? "Movie" : "Series"}</dd>
+      </div>
+      {data?.year && (
+        <div>
+          <dt>Released</dt>
+          <dd>{data.year}</dd>
+        </div>
+      )}
+      {!!episodes.length && (
+        <div>
+          <dt>{kind === "movie" ? "Available versions" : "Episodes"}</dt>
+          <dd>{episodes.length}</dd>
+        </div>
+      )}
+      {seasons.length > 1 && (
+        <div>
+          <dt>Seasons</dt>
+          <dd>{seasons.length}</dd>
+        </div>
+      )}
+      {!!data?.durationSeconds && (
+        <div>
+          <dt>Runtime</dt>
+          <dd>{formatDuration(data.durationSeconds)}</dd>
+        </div>
+      )}
+      {!!data?.countries.length && (
+        <div>
+          <dt>Country</dt>
+          <dd>{data.countries.join(", ")}</dd>
+        </div>
+      )}
+      {!!data?.studios.length && (
+        <div>
+          <dt>Studio</dt>
+          <dd>{data.studios.join(", ")}</dd>
+        </div>
+      )}
+    </dl>
+  );
+  const titleNavigation = (
+    <nav className="anime-navigation" aria-label="Title navigation">
+      <button
+        type="button"
+        className="anime-text-button"
+        onClick={() => void navigate(-1)}
+      >
+        <ArrowLeft size={16} /> Back
+      </button>
+      <Link
+        className="anime-text-link"
+        to={kind === "movie" ? "/films" : "/series"}
+      >
+        Browse {kind === "movie" ? "movies" : "series"}
+      </Link>
+      {(kind === "movie" || kind === "tv") && <MediaCommand kind={kind} />}
+    </nav>
+  );
+
   return (
-    <div ref={page} className="anime-details nova-media-page screen-details">
+    <div
+      ref={page}
+      className={`anime-details nova-media-page screen-details${isTv ? " anime-show-details tv-show-details" : ""}`}
+    >
       <MediaPageBackground image={backdrop ?? data?.images.poster} />
-      <nav className="anime-navigation" aria-label="Title navigation">
-        <button
-          type="button"
-          className="anime-text-button"
-          onClick={() => void navigate(-1)}
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <Link
-          className="anime-text-link"
-          to={kind === "movie" ? "/films" : "/series"}
-        >
-          Browse {kind === "movie" ? "movies" : "series"}
-        </Link>
-        {(kind === "movie" || kind === "tv") && <MediaCommand kind={kind} />}
-      </nav>
+      {!isTv && titleNavigation}
       <header className="anime-hero" data-has-backdrop={!!backdrop}>
         <MediaBanner
           className="anime-backdrop"
           backdrop={backdrop}
           fallback={data?.images.poster}
         />
+        {isTv && titleNavigation}
         <div className="anime-hero-body">
-          <div className="anime-poster-column">
-            <div className="anime-poster">
-              {data ? (
-                <AnimePoster
-                  item={{
-                    ...data,
-                    images: {
-                      ...data.images,
-                      poster: screenPosterUrl(data.images.poster),
-                    },
-                  }}
-                />
-              ) : (
-                <div
-                  className="screen-cover-placeholder"
-                  aria-label="Loading cover"
-                />
+          {!isTv && (
+            <div className="anime-poster-column">
+              <div className="anime-poster">
+                {data ? (
+                  <AnimePoster
+                    item={{
+                      ...data,
+                      images: {
+                        ...data.images,
+                        poster: screenPosterUrl(data.images.poster),
+                      },
+                    }}
+                  />
+                ) : (
+                  <div
+                    className="screen-cover-placeholder"
+                    aria-label="Loading cover"
+                  />
+                )}
+              </div>
+              {episodes.length > 0 && (
+                <div className="anime-series-progress">
+                  <div>
+                    <span>Viewing progress</span>
+                    <span>
+                      {
+                        episodes.filter((entry) => entry.watch?.completed)
+                          .length
+                      }{" "}
+                      / {episodes.length}
+                    </span>
+                  </div>
+                  <progress
+                    aria-label="Completed titles"
+                    max={episodes.length}
+                    value={
+                      episodes.filter((entry) => entry.watch?.completed).length
+                    }
+                  />
+                </div>
               )}
             </div>
-            {episodes.length > 0 && (
-              <div className="anime-series-progress">
-                <div>
-                  <span>Viewing progress</span>
-                  <span>
-                    {episodes.filter((entry) => entry.watch?.completed).length}{" "}
-                    / {episodes.length}
-                  </span>
-                </div>
-                <progress
-                  aria-label="Completed titles"
-                  max={episodes.length}
-                  value={
-                    episodes.filter((entry) => entry.watch?.completed).length
-                  }
-                />
-              </div>
-            )}
-          </div>
+          )}
           <div className="anime-introduction">
             <p className="anime-alternative">
               {kind === "movie" ? "Movie" : "TV series"}
@@ -652,37 +715,48 @@ function MediaDetailsRoute() {
             )}
             {data?.overview && (
               <div className="anime-synopsis" data-selectable>
-                <p>{data.overview}</p>
+                <p className={isTv ? "anime-clamp" : undefined}>
+                  {data.overview}
+                </p>
               </div>
             )}
             <div className="anime-actions">
-              <button
-                className="anime-primary"
-                ref={primaryAction}
-                disabled={
-                  (!resume && !openTvSources) ||
-                  (sources.isPending && !openTvSources)
-                }
-                onClick={() => {
-                  if (openTvSources && data) open(data, []);
-                  else if (resume) playEpisode(resume, resumePosition);
-                }}
-              >
-                {sources.isPending ? (
-                  <Loader2 size={17} className="animate-spin" />
-                ) : (
-                  <Play size={17} className="fill-current" />
+              <div className={isTv ? "anime-playback-action" : "contents"}>
+                <button
+                  className="anime-primary"
+                  ref={primaryAction}
+                  disabled={
+                    (!resume && !openTvSources) ||
+                    (sources.isPending && !openTvSources)
+                  }
+                  onClick={() => {
+                    if (openTvSources && data) open(data, []);
+                    else if (resume) playEpisode(resume, resumePosition);
+                  }}
+                >
+                  {sources.isPending ? (
+                    <Loader2 size={17} className="animate-spin" />
+                  ) : (
+                    <Play size={17} className="fill-current" />
+                  )}
+                  {openTvSources
+                    ? "Open player"
+                    : sources.isPending
+                      ? "Loading playback..."
+                      : resumeFrom || recovery
+                        ? `Resume ${resume?.title ?? ""}`
+                        : kind === "movie"
+                          ? "Watch movie"
+                          : isTv
+                            ? "Watch now"
+                            : "Start watching"}
+                </button>
+                {isTv && (
+                  <span className="anime-playback-provider">
+                    <strong>{providerLabel}</strong>
+                  </span>
                 )}
-                {openTvSources
-                  ? "Open player"
-                  : sources.isPending
-                    ? "Loading playback..."
-                    : resumeFrom || recovery
-                      ? `Resume ${resume?.title ?? ""}`
-                      : kind === "movie"
-                        ? "Watch movie"
-                        : "Start watching"}
-              </button>
+              </div>
               {isScreen && (
                 <button
                   className="btn btn-sm"
@@ -695,46 +769,56 @@ function MediaDetailsRoute() {
                   onClick={() => saveTitle.mutate()}
                 >
                   <Bookmark size={15} aria-hidden="true" />
-                  {savedToList ? "Saved to your list" : "Plan to watch"}
+                  {savedToList
+                    ? "Saved to your list"
+                    : isTv
+                      ? "Add to library"
+                      : "Plan to watch"}
                 </button>
               )}
-              <a className="anime-text-link" href="#screen-episodes">
-                {kind === "movie" ? "Playback options" : "Browse episodes"}
-              </a>
+              {!isTv && (
+                <a className="anime-text-link" href="#screen-episodes">
+                  {kind === "movie" ? "Playback options" : "Browse episodes"}
+                </a>
+              )}
             </div>
-            {isScreen && (
-              <div className="screen-active-provider">
-                <span>
-                  Provider · <strong>{providerLabel}</strong>
-                </span>
-                {canChangeProvider && (
-                  <button
-                    type="button"
-                    className="anime-text-button"
-                    aria-controls="screen-provider-picker"
-                    onClick={() => {
-                      const picker = providerOptions.current;
-                      if (!picker) return;
-                      picker.open = !picker.open;
-                      if (picker.open)
-                        picker
-                          .querySelector<HTMLButtonElement>(
-                            "[aria-pressed=true], button",
-                          )
-                          ?.focus();
-                    }}
-                  >
-                    Change source
-                  </button>
-                )}
-                {recoveringEpisode && !sources.isPending && !recovery && (
-                  <p role="status">
-                    This provider doesn’t have the requested episode. Open the
-                    player to try another source, or select an episode below.
-                  </p>
-                )}
-              </div>
-            )}
+            {isScreen &&
+              (!isTv ||
+                (recoveringEpisode && !sources.isPending && !recovery)) && (
+                <div className="screen-active-provider">
+                  {!isTv && (
+                    <span>
+                      Provider · <strong>{providerLabel}</strong>
+                    </span>
+                  )}
+                  {canChangeProvider && (
+                    <button
+                      type="button"
+                      className="anime-text-button"
+                      aria-controls="screen-provider-picker"
+                      onClick={() => {
+                        const picker = providerOptions.current;
+                        if (!picker) return;
+                        picker.open = !picker.open;
+                        if (picker.open)
+                          picker
+                            .querySelector<HTMLButtonElement>(
+                              "[aria-pressed=true], button",
+                            )
+                            ?.focus();
+                      }}
+                    >
+                      Change source
+                    </button>
+                  )}
+                  {recoveringEpisode && !sources.isPending && !recovery && (
+                    <p role="status">
+                      This provider doesn’t have the requested episode. Open the
+                      player to try another source, or select an episode below.
+                    </p>
+                  )}
+                </div>
+              )}
             {saveTitle.error && (
               <p role="alert" className="anime-error">
                 {saveTitle.error.message}
@@ -743,354 +827,363 @@ function MediaDetailsRoute() {
           </div>
         </div>
       </header>
-      <section className="anime-information" aria-label="Title information">
-        <dl className="anime-facts">
-          <div>
-            <dt>Format</dt>
-            <dd>{kind === "movie" ? "Movie" : "Series"}</dd>
-          </div>
-          {data?.year && (
-            <div>
-              <dt>Released</dt>
-              <dd>{data.year}</dd>
-            </div>
-          )}
-          {!!episodes.length && (
-            <div>
-              <dt>{kind === "movie" ? "Available versions" : "Episodes"}</dt>
-              <dd>{episodes.length}</dd>
-            </div>
-          )}
-          {seasons.length > 1 && (
-            <div>
-              <dt>Seasons</dt>
-              <dd>{seasons.length}</dd>
-            </div>
-          )}
-          {!!data?.durationSeconds && (
-            <div>
-              <dt>Runtime</dt>
-              <dd>{formatDuration(data.durationSeconds)}</dd>
-            </div>
-          )}
-          {!!data?.countries.length && (
-            <div>
-              <dt>Country</dt>
-              <dd>{data.countries.join(", ")}</dd>
-            </div>
-          )}
-          {!!data?.studios.length && (
-            <div>
-              <dt>Studio</dt>
-              <dd>{data.studios.join(", ")}</dd>
-            </div>
-          )}
-        </dl>
-      </section>
-      <div className="anime-body screen-details-body">
-        {canChangeProvider && (
-          <details
-            ref={providerOptions}
-            className="screen-streaming-providers"
-            aria-label="Streaming providers"
-            id="screen-provider-picker"
-          >
-            <summary className="meta">Playback sources</summary>
-            <div className="screen-provider-options">
-              {[
-                ...(streamingProviders.data ?? []),
-                { id: "builtin", name: "Local files & links" },
-              ].map((provider) => (
-                <button
-                  className="btn btn-sm"
-                  key={provider.id}
-                  aria-pressed={(selectedSource ?? source) === provider.id}
-                  onClick={() => {
-                    rememberShowProvider(ref, provider.id);
-                    setEpisodeSearch("");
-                    setParams(
-                      (current) => {
-                        const next = new URLSearchParams(current);
-                        next.set("source", provider.id);
-                        next.delete("chooseSource");
-                        return next;
-                      },
-                      { replace: true },
-                    );
-                  }}
-                >
-                  {provider.name}
-                </button>
-              ))}
-            </div>
-            <p className="screen-provider-note">
-              Availability and episode lists vary by provider.
-            </p>
-            {streamingProviders.data?.find(
-              (provider) => provider.id === (selectedSource ?? source),
-            )?.catalogueSource && (
-              <p className="screen-provider-note">
-                Episodes are listed from the catalogue. This provider checks
-                playback availability when you press Play.
-              </p>
-            )}
-          </details>
-        )}
-        <section id="screen-episodes" className="screen-episode-section">
-          <SectionRule
-            label={
-              episodes.length > 0 && kind !== "movie" ? "Episodes" : "Play from"
-            }
-            count={sources.data?.length}
-            trailing={
-              episodes.length > 1 ? (
-                <span className="meta">
-                  {episodes.filter((entry) => entry.watch?.completed).length}{" "}
-                  watched
-                </span>
-              ) : null
-            }
-          />
-
-          {sources.isPending ? (
-            <div className="py-6">
-              <Loader2 className="size-5 animate-spin text-base-content/40" />
-            </div>
-          ) : sources.error ? (
-            <div>
-              <Notice
-                title={playbackIssue(sources.error).title}
-                body={(sources.error as Error).message}
-              />
-              <button
-                className="btn btn-sm mt-3"
-                onClick={() => void sources.refetch()}
-              >
-                Retry episodes
-              </button>
-              <ReportProblem
-                area="Movies and Series source matching"
-                source={selectedSource ?? source}
-                error={sources.error}
-              />
-              {(kind === "movie" || kind === "tv") && (
-                <Link
-                  className="btn btn-sm"
-                  to={`${kind === "movie" ? "/films" : "/series"}?${new URLSearchParams({ source: selectedSource ?? source ?? "" })}`}
-                >
-                  Browse this source
-                </Link>
-              )}
-            </div>
-          ) : (sources.data ?? []).length === 0 ? (
-            <>
-              <Notice
-                title="No matching playback source"
-                body={
-                  kind === "anime"
-                    ? "The catalogue name may differ from your streaming provider's title, or the provider may not carry it."
-                    : selectedSource && selectedSource !== "builtin"
-                      ? kind === "tv"
-                        ? "The selected provider has no playable episodes for this title. Open the player to try another source."
-                        : "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
-                      : "Nothing you own or have configured can play this."
-                }
-              />
-              {kind === "anime" && (
-                <Link
-                  className="btn btn-primary mt-4"
-                  to={
-                    selectedSource
-                      ? `/anime?${new URLSearchParams({ source: selectedSource })}`
-                      : "/anime"
-                  }
-                >
-                  Search your streaming sources
-                </Link>
-              )}
-            </>
-          ) : (
-            <div>
-              {episodes.length > 0 ? (
-                <div className="mb-4 mt-4 flex flex-wrap items-center gap-3">
-                  {resume ? (
-                    <button
-                      type="button"
-                      onClick={() => playEpisode(resume, resumePosition)}
-                      className="flex items-center gap-2 rounded-field bg-primary px-4 py-2 text-xs font-medium text-primary-content transition-opacity hover:opacity-90"
-                    >
-                      <Play className="size-3.5 fill-current" />
-                      <span>
-                        {resumeFrom || recovery ? "Resume" : "Play"}{" "}
-                        {resume.title}
-                      </span>
-                      {resumeFrom ? (
-                        <span className="opacity-70">
-                          {formatDuration(
-                            Math.max(
-                              0,
-                              resumeFrom.durationSeconds -
-                                resumeFrom.positionSeconds,
-                            ),
-                          )}{" "}
-                          left
-                        </span>
-                      ) : null}
-                    </button>
-                  ) : null}
-
-                  {episodes.length > 1 ? (
-                    <div className="flex items-center gap-1">
-                      {(["all", "unwatched", "bookmarked"] as const).map(
-                        (value) => (
-                          <button
-                            key={value}
-                            type="button"
-                            onClick={() => setFilter(value)}
-                            className={`rounded-field border px-2.5 py-1 text-xs capitalize transition-colors ${
-                              filter === value
-                                ? "border-primary/50 bg-primary/10 text-primary"
-                                : "rule text-base-content/60 hover:bg-base-200"
-                            }`}
-                          >
-                            {value}
-                          </button>
-                        ),
-                      )}
-                    </div>
-                  ) : null}
-                  {episodes.length > 1 && (
-                    <input
-                      className="input input-sm screen-episode-search"
-                      aria-label="Search episodes"
-                      placeholder="Find an episode..."
-                      value={episodeSearch}
-                      onChange={(event) => setEpisodeSearch(event.target.value)}
-                    />
-                  )}
-                  {seasons.length > 1 && (
-                    <label className="flex items-center gap-2 text-xs">
-                      Season
-                      <select
-                        aria-label="Episode season"
-                        className="select select-sm"
-                        value={seasonFilter}
-                        onChange={(event) => selectSeason(event.target.value)}
-                      >
-                        <option value="all">All seasons</option>
-                        {seasons.map((season) => (
-                          <option key={season} value={season}>
-                            {season === 0 ? "Specials" : `Season ${season}`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-              ) : null}
-
-              {episodes.length > 0 && visible.length === 0 ? (
-                <Notice
-                  title="Nothing here"
-                  body={
-                    episodeSearch.trim()
-                      ? "No episodes match your search."
-                      : filter === "bookmarked"
-                        ? "No episodes bookmarked yet."
-                        : "Every episode has been watched."
-                  }
-                />
-              ) : null}
-
-              <div className="space-y-5">
-                {groups.map((group) => (
-                  <div key={group.season} className="space-y-2">
-                    {showSeasons ? (
-                      <h3 className="screen-season-heading">
-                        {group.season === 0
-                          ? "Specials"
-                          : `Season ${group.season}`}
-                        <small>
-                          {group.items.length}{" "}
-                          {group.items.length === 1 ? "episode" : "episodes"}
-                        </small>
-                      </h3>
-                    ) : null}
-
-                    {group.items.map((entry) => (
-                      <EpisodeCard
-                        key={entry.source.locator}
-                        entry={entry}
-                        busy={start.isPending}
-                        onPlay={(startAt, qualityLocator) =>
-                          playEpisode(entry, startAt, qualityLocator)
-                        }
-                        onBookmark={() =>
-                          toggleBookmark.mutate(
-                            entry.source.fileId ?? entry.source.progressId,
-                          )
-                        }
-                        onWatched={(watched) =>
-                          setWatched.mutate({ entry, watched })
-                        }
-                      />
-                    ))}
-                  </div>
+      {!isTv && (
+        <section className="anime-information" aria-label="Title information">
+          {titleFacts}
+        </section>
+      )}
+      <div
+        className={`anime-body screen-details-body${isTv ? " anime-show-content" : ""}`}
+      >
+        <div className="min-w-0">
+          {canChangeProvider && (
+            <details
+              ref={providerOptions}
+              className="screen-streaming-providers"
+              aria-label="Streaming providers"
+              id="screen-provider-picker"
+            >
+              <summary className="meta">Playback sources</summary>
+              <div className="screen-provider-options">
+                {[
+                  ...(streamingProviders.data ?? []),
+                  { id: "builtin", name: "Local files & links" },
+                ].map((provider) => (
+                  <button
+                    className="btn btn-sm"
+                    key={provider.id}
+                    aria-pressed={(selectedSource ?? source) === provider.id}
+                    onClick={() => {
+                      rememberShowProvider(ref, provider.id);
+                      setEpisodeSearch("");
+                      setParams(
+                        (current) => {
+                          const next = new URLSearchParams(current);
+                          next.set("source", provider.id);
+                          next.delete("chooseSource");
+                          return next;
+                        },
+                        { replace: true },
+                      );
+                    }}
+                  >
+                    {provider.name}
+                  </button>
                 ))}
               </div>
+              <p className="screen-provider-note">
+                Availability and episode lists vary by provider.
+              </p>
+              {streamingProviders.data?.find(
+                (provider) => provider.id === (selectedSource ?? source),
+              )?.catalogueSource && (
+                <p className="screen-provider-note">
+                  Episodes are listed from the catalogue. This provider checks
+                  playback availability when you press Play.
+                </p>
+              )}
+            </details>
+          )}
+          <section id="screen-episodes" className="screen-episode-section">
+            <SectionRule
+              label={
+                episodes.length > 0 && kind !== "movie"
+                  ? "Episodes"
+                  : "Play from"
+              }
+              count={sources.data?.length}
+              trailing={
+                episodes.length > 1 ? (
+                  <span className="meta">
+                    {episodes.filter((entry) => entry.watch?.completed).length}{" "}
+                    watched
+                  </span>
+                ) : null
+              }
+            />
 
-              {/* Deep links out to the provider, kept plain — they are not
-                  episodes and should not look like them. */}
-              {externals.map((playback) => (
-                <SourceRow
-                  key={`${playback.kind}-${playback.locator}`}
-                  playback={playback}
-                  busy={start.isPending}
-                  onPlay={(qualityLocator) =>
-                    start.mutate({ ...playback, qualityLocator })
+            {sources.isPending ? (
+              <div className="py-6">
+                <Loader2 className="size-5 animate-spin text-base-content/40" />
+              </div>
+            ) : sources.error ? (
+              <div>
+                <Notice
+                  title={playbackIssue(sources.error).title}
+                  body={(sources.error as Error).message}
+                />
+                <button
+                  className="btn btn-sm mt-3"
+                  onClick={() => void sources.refetch()}
+                >
+                  Retry episodes
+                </button>
+                <ReportProblem
+                  area="Movies and Series source matching"
+                  source={selectedSource ?? source}
+                  error={sources.error}
+                />
+                {(kind === "movie" || kind === "tv") && (
+                  <Link
+                    className="btn btn-sm"
+                    to={`${kind === "movie" ? "/films" : "/series"}?${new URLSearchParams({ source: selectedSource ?? source ?? "" })}`}
+                  >
+                    Browse this source
+                  </Link>
+                )}
+              </div>
+            ) : (sources.data ?? []).length === 0 ? (
+              <>
+                <Notice
+                  title="No matching playback source"
+                  body={
+                    kind === "anime"
+                      ? "The catalogue name may differ from your streaming provider's title, or the provider may not carry it."
+                      : selectedSource && selectedSource !== "builtin"
+                        ? kind === "tv"
+                          ? "The selected provider has no playable episodes for this title. Open the player to try another source."
+                          : "The selected provider has no playable episodes for this title. Choose another source above to keep watching."
+                        : "Nothing you own or have configured can play this."
                   }
                 />
-              ))}
-            </div>
-          )}
-        </section>
+                {kind === "anime" && (
+                  <Link
+                    className="btn btn-primary mt-4"
+                    to={
+                      selectedSource
+                        ? `/anime?${new URLSearchParams({ source: selectedSource })}`
+                        : "/anime"
+                    }
+                  >
+                    Search your streaming sources
+                  </Link>
+                )}
+              </>
+            ) : (
+              <div>
+                {episodes.length > 0 ? (
+                  <div className="mb-4 mt-4 flex flex-wrap items-center gap-3">
+                    {resume ? (
+                      <button
+                        type="button"
+                        onClick={() => playEpisode(resume, resumePosition)}
+                        className="flex items-center gap-2 rounded-field bg-primary px-4 py-2 text-xs font-medium text-primary-content transition-opacity hover:opacity-90"
+                      >
+                        <Play className="size-3.5 fill-current" />
+                        <span>
+                          {resumeFrom || recovery ? "Resume" : "Play"}{" "}
+                          {resume.title}
+                        </span>
+                        {resumeFrom ? (
+                          <span className="opacity-70">
+                            {formatDuration(
+                              Math.max(
+                                0,
+                                resumeFrom.durationSeconds -
+                                  resumeFrom.positionSeconds,
+                              ),
+                            )}{" "}
+                            left
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
 
-        {data && data.seasons.length > 0 ? (
-          <section className="mt-10">
-            {/* The provider's full listing, including episodes with no local
-                file. Named apart from the playable list above so the page does
-                not carry two headings that both say "Episodes". */}
-            <details className="screen-catalogue-episodes">
-              <summary>Full episode catalogue</summary>
-              {data.seasons.map((season) => (
-                <div key={season.id} className="mt-4">
-                  <p className="meta mb-1">
-                    Season {season.seasonNumber} · {season.episodes.length}{" "}
-                    episodes
-                  </p>
-                  {season.episodes.map((episode) => (
-                    <div
-                      key={episode.id}
-                      className="grid grid-cols-[3rem_1fr_auto] items-center gap-4 border-b rule px-2 py-2.5"
-                    >
-                      <span className="index-mark text-right tabular-nums">
-                        {String(episode.episodeNumber).padStart(2, "0")}
-                      </span>
-                      <span className="truncate text-sm">
-                        {episode.title ?? `Episode ${episode.episodeNumber}`}
-                      </span>
-                      <span className="meta">
-                        {episode.durationSeconds
-                          ? formatDuration(episode.durationSeconds)
-                          : ""}
-                      </span>
+                    {episodes.length > 1 ? (
+                      <div className="flex items-center gap-1">
+                        {(["all", "unwatched", "bookmarked"] as const).map(
+                          (value) => (
+                            <button
+                              key={value}
+                              type="button"
+                              onClick={() => setFilter(value)}
+                              className={`rounded-field border px-2.5 py-1 text-xs capitalize transition-colors ${
+                                filter === value
+                                  ? "border-primary/50 bg-primary/10 text-primary"
+                                  : "rule text-base-content/60 hover:bg-base-200"
+                              }`}
+                            >
+                              {value}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                    ) : null}
+                    {episodes.length > 1 && (
+                      <input
+                        className="input input-sm screen-episode-search"
+                        aria-label="Search episodes"
+                        placeholder="Find an episode..."
+                        value={episodeSearch}
+                        onChange={(event) =>
+                          setEpisodeSearch(event.target.value)
+                        }
+                      />
+                    )}
+                    {seasons.length > 1 && (
+                      <label className="flex items-center gap-2 text-xs">
+                        Season
+                        <select
+                          aria-label="Episode season"
+                          className="select select-sm"
+                          value={seasonFilter}
+                          onChange={(event) => selectSeason(event.target.value)}
+                        >
+                          <option value="all">All seasons</option>
+                          {seasons.map((season) => (
+                            <option key={season} value={season}>
+                              {season === 0 ? "Specials" : `Season ${season}`}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                ) : null}
+
+                {episodes.length > 0 && visible.length === 0 ? (
+                  <Notice
+                    title="Nothing here"
+                    body={
+                      episodeSearch.trim()
+                        ? "No episodes match your search."
+                        : filter === "bookmarked"
+                          ? "No episodes bookmarked yet."
+                          : "Every episode has been watched."
+                    }
+                  />
+                ) : null}
+
+                <div className="space-y-5">
+                  {groups.map((group) => (
+                    <div key={group.season} className="space-y-2">
+                      {showSeasons ? (
+                        <h3 className="screen-season-heading">
+                          {group.season === 0
+                            ? "Specials"
+                            : `Season ${group.season}`}
+                          <small>
+                            {group.items.length}{" "}
+                            {group.items.length === 1 ? "episode" : "episodes"}
+                          </small>
+                        </h3>
+                      ) : null}
+
+                      {group.items.map((entry) => (
+                        <EpisodeCard
+                          key={entry.source.locator}
+                          entry={entry}
+                          busy={start.isPending}
+                          onPlay={(startAt, qualityLocator) =>
+                            playEpisode(entry, startAt, qualityLocator)
+                          }
+                          onBookmark={() =>
+                            toggleBookmark.mutate(
+                              entry.source.fileId ?? entry.source.progressId,
+                            )
+                          }
+                          onWatched={(watched) =>
+                            setWatched.mutate({ entry, watched })
+                          }
+                        />
+                      ))}
                     </div>
                   ))}
                 </div>
-              ))}
-            </details>
+
+                {/* Deep links out to the provider, kept plain — they are not
+                  episodes and should not look like them. */}
+                {externals.map((playback) => (
+                  <SourceRow
+                    key={`${playback.kind}-${playback.locator}`}
+                    playback={playback}
+                    busy={start.isPending}
+                    onPlay={(qualityLocator) =>
+                      start.mutate({ ...playback, qualityLocator })
+                    }
+                  />
+                ))}
+              </div>
+            )}
           </section>
-        ) : null}
+
+          {data && data.seasons.length > 0 ? (
+            <section className="mt-10">
+              {/* The provider's full listing, including episodes with no local
+                file. Named apart from the playable list above so the page does
+                not carry two headings that both say "Episodes". */}
+              <details className="screen-catalogue-episodes">
+                <summary>Full episode catalogue</summary>
+                {data.seasons.map((season) => (
+                  <div key={season.id} className="mt-4">
+                    <p className="meta mb-1">
+                      Season {season.seasonNumber} · {season.episodes.length}{" "}
+                      episodes
+                    </p>
+                    {season.episodes.map((episode) => (
+                      <div
+                        key={episode.id}
+                        className="grid grid-cols-[3rem_1fr_auto] items-center gap-4 border-b rule px-2 py-2.5"
+                      >
+                        <span className="index-mark text-right tabular-nums">
+                          {String(episode.episodeNumber).padStart(2, "0")}
+                        </span>
+                        <span className="truncate text-sm">
+                          {episode.title ?? `Episode ${episode.episodeNumber}`}
+                        </span>
+                        <span className="meta">
+                          {episode.durationSeconds
+                            ? formatDuration(episode.durationSeconds)
+                            : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </details>
+            </section>
+          ) : null}
+        </div>
+        {isTv && data && (
+          <aside className="anime-information" aria-label="Show information">
+            <Tabs.Root defaultValue={data.overview ? "about" : "details"}>
+              <Tabs.List
+                className="anime-about-controls"
+                aria-label="Show information"
+              >
+                <Tabs.Tab value="about">About</Tabs.Tab>
+                {!!data.cast.length && <Tabs.Tab value="cast">Cast</Tabs.Tab>}
+                <Tabs.Tab value="details">Details</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="about">
+                <p className="anime-about-summary">
+                  {data.overview ?? "Synopsis unavailable."}
+                </p>
+              </Tabs.Panel>
+              <Tabs.Panel value="cast" className="anime-characters">
+                <ul>
+                  {data.cast.map((person) => (
+                    <li key={person.id}>
+                      {person.image && (
+                        <img
+                          src={person.image}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      )}
+                      <div>
+                        <strong>{person.name}</strong>
+                        {person.role && <span>{person.role}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Tabs.Panel>
+              <Tabs.Panel value="details">{titleFacts}</Tabs.Panel>
+            </Tabs.Root>
+          </aside>
+        )}
       </div>
     </div>
   );

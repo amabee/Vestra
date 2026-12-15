@@ -144,6 +144,10 @@ try {
     console.log('PASS TV featured carousel, Ctrl+K and a real pointer click on a palette result');
     console.log('PASS movie/TV source browsing, search, infinite loading, deduplication, next-page retry and responsive poster grids');
     await run('document.querySelector(".screen-card").click()');await until('document.querySelectorAll("article").length===2');await until('Array.from(document.querySelectorAll("button")).some(el=>el.getAttribute("aria-label")==="Resume Return")');
+    assert.equal(await run('!!document.querySelector(".tv-show-details .anime-hero .anime-navigation") && !document.querySelector(".tv-show-details .anime-poster-column")'),true);
+    assert.equal(await run('document.querySelector(".tv-show-details aside [role=tab][aria-selected=true]")?.textContent'),'About');
+    await run('[...document.querySelectorAll(".anime-about-controls button")].find(button=>button.textContent==="Details").click()');
+    await until('document.querySelector(".anime-information [role=tabpanel]:not([hidden])")?.textContent.includes("Format") && !!document.querySelector("#screen-episodes article")');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Resume Return").click()');await until('fixture.player.item');assert.equal(await run('fixture.player.index'),1);assert.equal(await run('fixture.player.startAt'),30);
     await run('(()=>{const el=Array.from(document.querySelectorAll("select")).find(el=>el.getAttribute("aria-label")==="Episode season");el.value="2";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
     await run('fixture.progress["ext-screen:tv:show#stable-s1e1"]={percent:.4,positionSeconds:40,durationSeconds:100,completed:false,updatedAt:3};fixture.cache.invalidateQueries({queryKey:["progress"]})');
@@ -164,15 +168,15 @@ try {
     assert.equal(await run('Boolean(document.querySelector(".screen-details .anime-hero .anime-primary"))'),true);
     assert.equal(await run('!!document.querySelector("#screen-provider-picker")'), false);
     await run('localStorage.setItem("vestra:show-provider:ext-screen:tv:show","ext-other");fixture.navigate("/media/ext-screen/tv/another-show")');
-    await until('fixture.lastPlaybackProvider==="ext-screen"');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Screen fixture"');
     await run('fixture.navigate("/media/ext-screen/tv/show")');
-    await until('document.querySelector(".screen-active-provider strong")?.textContent==="Other fixture" && document.querySelector(".screen-details .anime-primary:not(:disabled)")');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Other fixture" && document.querySelector(".screen-details .anime-primary:not(:disabled)")');
     await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=99&resumeSeason=2&resumeAt=75")');
     await until('document.querySelector(".screen-active-provider [role=status]")');
     await click('Open player');
     assert.equal(await run('fixture.player.queue.length'),0);
     await run('fixture.player.close();fixture.navigate("/media/ext-screen/tv/show?source=ext-screen")');
-    await until('document.querySelector(".screen-active-provider strong")?.textContent==="Screen fixture"');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Screen fixture"');
 
     await until('document.querySelector("input.screen-episode-search")');
     await run('(()=>{const el=document.querySelector("select[aria-label*=season]");el.value="2";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
@@ -180,7 +184,7 @@ try {
     await run('(()=>{const input=document.querySelector("input.screen-episode-search");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"");input.dispatchEvent(new Event("input",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Bookmark Return").click()');await until('fixture.bookmarkWrites.length===1');assert.equal(await run('fixture.bookmarkWrites[0].episodeId'),'stable-s2e1');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Mark Return watched").click()');await until('fixture.saves.length===1');assert.equal(await run('fixture.saves[0].episodeId'),'stable-s2e1');
-    await click('Plan to watch');await until('fixture.watchlist.length===1');await until('document.body.textContent.includes("Saved to your list")');assert.equal(await run('fixture.watchlist[0].ref.kind'),'tv');
+    await click('Add to library');await until('fixture.watchlist.length===1');await until('document.body.textContent.includes("Saved to your list")');assert.equal(await run('fixture.watchlist[0].ref.kind'),'tv');
     assert.equal(await run('document.documentElement.scrollWidth<=window.innerWidth'),true,'Details overflow mobile: '+JSON.stringify(await run('({width:innerWidth,scroll:document.documentElement.scrollWidth,x:scrollX,body:document.body.scrollWidth})'))+JSON.stringify(await run('Array.from(document.querySelectorAll("#root *")).filter(el=>el.getBoundingClientRect().right>window.innerWidth+1).map(el=>({tag:el.tagName,cls:el.className,text:el.textContent.slice(0,60)})).slice(0,8)')));
     if(process.env.VESTRA_SCREEN_SCREENSHOTS)require('node:fs').writeFileSync(require('node:path').join(process.env.VESTRA_SCREEN_SCREENSHOTS,'details-375.png'),(await win.webContents.capturePage()).toPNG());
     console.log('PASS season selection, independent episode resume, bookmarks, watched state and list saving');
