@@ -171,6 +171,18 @@ try {
     assert.equal(await run('fixture.player.index'),1);
     assert.equal(await run('fixture.player.queue[1].locator'),'vestra-stream://second');
     assert.equal(await run('fixture.player.queue[1].streamingProvider'),'ext-other');
+    await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=1&resumeSeason=2&resumeAt=75")');
+    await until('document.querySelector("#screen-provider-picker[open]") && document.querySelector(".screen-active-provider").textContent.includes("Other fixture")');
+    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Screen fixture").click()');
+    await until('document.querySelector(".screen-details .anime-hero .anime-primary")?.textContent.includes("Resume Return")');
+    await run('document.querySelector(".screen-details .anime-hero .anime-primary").click()');
+    assert.equal(await run('fixture.player.index'),1);
+    assert.equal(await run('fixture.player.startAt'),75);
+    await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=99&resumeSeason=2&resumeAt=75")');
+    await until('document.querySelector(".screen-active-provider [role=status]")');
+    assert.equal(await run('document.querySelector(".screen-details .anime-hero .anime-primary").disabled'),true);
+    await run('fixture.navigate("/media/ext-screen/tv/show")');
+    await until('document.querySelector(".screen-provider-options [aria-pressed=true]")?.textContent==="Screen fixture"');
     await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Screen fixture").click()');await until('document.querySelector(".screen-provider-options [aria-pressed=true]").textContent==="Screen fixture"');
 
     await until('document.querySelector("input.screen-episode-search")');

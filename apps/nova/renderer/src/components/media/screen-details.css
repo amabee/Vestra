@@ -58,3 +58,34 @@
   font-size: 0.8rem;
   opacity: 0.7;
 }
+
+.screen-active-provider {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  align-items: center;
+  margin-block-start: 0.65rem;
+  font-size: 0.85rem;
+}
+
+.screen-active-provider p {
+  width: 100%;
+}
+
+.screen-season-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font: 400 1.65rem/1.2 var(--font-serif);
+}
+
+.screen-season-heading small {
+  font: 0.75rem var(--font-sans);
+  opacity: 0.75;
+}
+
+.screen-catalogue-episodes > summary,
+.screen-streaming-providers > summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+}

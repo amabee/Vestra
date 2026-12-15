@@ -39,6 +39,7 @@ import {
 import { usePlayer } from "@/lib/player-store";
 import { ReportProblem } from "@/components/report-problem";
 import { playbackIssue } from "../../../shared/playback-errors";
+import { sourceRecoveryResume } from "@/lib/playback-recovery";
 import {
   keys,
   useBookmarks,
@@ -96,7 +97,7 @@ function MediaDetailsRoute() {
   const { source, kind, id } = useParams();
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
-  const providerOptions = useRef<HTMLElement>(null);
+  const providerOptions = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
     if ((kind === "movie" || kind === "tv") && main) main.scrollTop = 0;
@@ -125,6 +126,7 @@ function MediaDetailsRoute() {
   useLayoutEffect(() => {
     if (!choosingProvider || streamingProviders.isPending) return;
     const options = providerOptions.current;
+    if (options) options.open = true;
     options?.scrollIntoView({ block: "nearest" });
     options
       ?.querySelector<HTMLButtonElement>("button")
@@ -331,7 +333,7 @@ function MediaDetailsRoute() {
    * Prefer the most recently started unfinished episode in the chosen season.
    * With all seasons selected, consider the entire queue.
    */
-  const resume = useMemo(() => {
+  const normalResume = useMemo(() => {
     const started = seasonEpisodes
       .filter(
         (entry) =>
@@ -347,6 +349,18 @@ function MediaDetailsRoute() {
       null
     );
   }, [seasonEpisodes]);
+  const recoveringEpisode = isScreen && params.has("resumeEpisode");
+  const recovery = recoveringEpisode
+    ? sourceRecoveryResume(
+        params,
+        episodes.map((entry) => entry.source),
+      )
+    : null;
+  const resume = recoveringEpisode
+    ? recovery
+      ? episodes[recovery.index]
+      : null
+    : normalResume;
 
   const playEpisode = (
     entry: EpisodeView,
@@ -381,6 +395,17 @@ function MediaDetailsRoute() {
       startAt,
       qualityLocator ? { [entry.source.locator]: qualityLocator } : {},
     );
+    if (recoveringEpisode || choosingProvider) {
+      const next = new URLSearchParams(params);
+      for (const key of [
+        "chooseSource",
+        "resumeEpisode",
+        "resumeSeason",
+        "resumeAt",
+      ])
+        next.delete(key);
+      setParams(next, { replace: true });
+    }
   };
 
   const toggleBookmark = useMutation({
@@ -474,6 +499,24 @@ function MediaDetailsRoute() {
 
   const data = details.data;
   const backdrop = data?.images.backdrop ?? null;
+  const currentProvider = selectedSource ?? resume?.source.streamingProvider;
+  const activeProvider = streamingProviders.data?.find(
+    (entry) => entry.id === currentProvider,
+  );
+  const providerLabel =
+    activeProvider?.name ??
+    (currentProvider === "builtin" || resume?.source.kind === "file"
+      ? "Local files"
+      : currentProvider
+        ? "Selected provider unavailable"
+        : "Available sources");
+  const canChangeProvider =
+    isScreen &&
+    (!!streamingProviders.data?.length ||
+      (currentProvider && currentProvider !== "builtin"));
+  const resumePosition =
+    recovery?.startAt ??
+    (resumeFrom ? Math.floor(resumeFrom.positionSeconds) : 0);
 
   return (
     <div ref={page} className="anime-details nova-media-page screen-details">
@@ -582,13 +625,7 @@ function MediaDetailsRoute() {
               <button
                 className="anime-primary"
                 disabled={!resume || sources.isPending}
-                onClick={() =>
-                  resume &&
-                  playEpisode(
-                    resume,
-                    resumeFrom ? Math.floor(resumeFrom.positionSeconds) : 0,
-                  )
-                }
+                onClick={() => resume && playEpisode(resume, resumePosition)}
               >
                 {sources.isPending ? (
                   <Loader2 size={17} className="animate-spin" />
@@ -597,7 +634,7 @@ function MediaDetailsRoute() {
                 )}
                 {sources.isPending
                   ? "Loading playback..."
-                  : resumeFrom
+                  : resumeFrom || recovery
                     ? `Resume ${resume?.title ?? ""}`
                     : kind === "movie"
                       ? "Watch movie"
@@ -622,6 +659,39 @@ function MediaDetailsRoute() {
                 {kind === "movie" ? "Playback options" : "Browse episodes"}
               </a>
             </div>
+            {isScreen && (
+              <div className="screen-active-provider">
+                <span>
+                  Provider · <strong>{providerLabel}</strong>
+                </span>
+                {canChangeProvider && (
+                  <button
+                    type="button"
+                    className="anime-text-button"
+                    aria-controls="screen-provider-picker"
+                    onClick={() => {
+                      const picker = providerOptions.current;
+                      if (!picker) return;
+                      picker.open = !picker.open;
+                      if (picker.open)
+                        picker
+                          .querySelector<HTMLButtonElement>(
+                            "[aria-pressed=true], button",
+                          )
+                          ?.focus();
+                    }}
+                  >
+                    Change source
+                  </button>
+                )}
+                {recoveringEpisode && !sources.isPending && !recovery && (
+                  <p role="status">
+                    This provider doesn’t have the requested episode. Choose
+                    another source or select an episode below.
+                  </p>
+                )}
+              </div>
+            )}
             {saveTitle.error && (
               <p role="alert" className="anime-error">
                 {saveTitle.error.message}
@@ -675,56 +745,54 @@ function MediaDetailsRoute() {
         </dl>
       </section>
       <div className="anime-body screen-details-body">
-        {isScreen &&
-          (!!streamingProviders.data?.length ||
-            (selectedSource && selectedSource !== "builtin")) && (
-            <section
-              ref={providerOptions}
-              className="screen-streaming-providers"
-              aria-label="Streaming providers"
-            >
-              <p className="meta">Watch with</p>
-              <div className="screen-provider-options">
-                {[
-                  ...(streamingProviders.data ?? []),
-                  { id: "builtin", name: "Local files & links" },
-                ].map((provider) => (
-                  <button
-                    className="btn btn-sm"
-                    key={provider.id}
-                    aria-pressed={(selectedSource ?? source) === provider.id}
-                    onClick={() => {
-                      rememberShowProvider(ref, provider.id);
-                      setSelectedSeason("all");
-                      setEpisodeSearch("");
-                      setParams(
-                        (current) => {
-                          const next = new URLSearchParams(current);
-                          next.set("source", provider.id);
-                          next.delete("chooseSource");
-                          return next;
-                        },
-                        { replace: true },
-                      );
-                    }}
-                  >
-                    {provider.name}
-                  </button>
-                ))}
-              </div>
+        {canChangeProvider && (
+          <details
+            ref={providerOptions}
+            className="screen-streaming-providers"
+            aria-label="Streaming providers"
+            id="screen-provider-picker"
+          >
+            <summary className="meta">Playback sources</summary>
+            <div className="screen-provider-options">
+              {[
+                ...(streamingProviders.data ?? []),
+                { id: "builtin", name: "Local files & links" },
+              ].map((provider) => (
+                <button
+                  className="btn btn-sm"
+                  key={provider.id}
+                  aria-pressed={(selectedSource ?? source) === provider.id}
+                  onClick={() => {
+                    rememberShowProvider(ref, provider.id);
+                    setEpisodeSearch("");
+                    setParams(
+                      (current) => {
+                        const next = new URLSearchParams(current);
+                        next.set("source", provider.id);
+                        next.delete("chooseSource");
+                        return next;
+                      },
+                      { replace: true },
+                    );
+                  }}
+                >
+                  {provider.name}
+                </button>
+              ))}
+            </div>
+            <p className="screen-provider-note">
+              Availability and episode lists vary by provider.
+            </p>
+            {streamingProviders.data?.find(
+              (provider) => provider.id === (selectedSource ?? source),
+            )?.catalogueSource && (
               <p className="screen-provider-note">
-                Availability and episode lists vary by provider.
+                Episodes are listed from the catalogue. This provider checks
+                playback availability when you press Play.
               </p>
-              {streamingProviders.data?.find(
-                (provider) => provider.id === (selectedSource ?? source),
-              )?.catalogueSource && (
-                <p className="screen-provider-note">
-                  Episodes are listed from the catalogue. This provider checks
-                  playback availability when you press Play.
-                </p>
-              )}
-            </section>
-          )}
+            )}
+          </details>
+        )}
         <section id="screen-episodes" className="screen-episode-section">
           <SectionRule
             label={
@@ -803,19 +871,13 @@ function MediaDetailsRoute() {
                   {resume ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        playEpisode(
-                          resume,
-                          resumeFrom
-                            ? Math.floor(resumeFrom.positionSeconds)
-                            : 0,
-                        )
-                      }
+                      onClick={() => playEpisode(resume, resumePosition)}
                       className="flex items-center gap-2 rounded-field bg-primary px-4 py-2 text-xs font-medium text-primary-content transition-opacity hover:opacity-90"
                     >
                       <Play className="size-3.5 fill-current" />
                       <span>
-                        {resumeFrom ? "Resume" : "Play"} {resume.title}
+                        {resumeFrom || recovery ? "Resume" : "Play"}{" "}
+                        {resume.title}
                       </span>
                       {resumeFrom ? (
                         <span className="opacity-70">
@@ -899,7 +961,15 @@ function MediaDetailsRoute() {
                 {groups.map((group) => (
                   <div key={group.season} className="space-y-2">
                     {showSeasons ? (
-                      <p className="meta pt-1">Season {group.season}</p>
+                      <h3 className="screen-season-heading">
+                        {group.season === 0
+                          ? "Specials"
+                          : `Season ${group.season}`}
+                        <small>
+                          {group.items.length}{" "}
+                          {group.items.length === 1 ? "episode" : "episodes"}
+                        </small>
+                      </h3>
                     ) : null}
 
                     {group.items.map((entry) => (
@@ -945,33 +1015,35 @@ function MediaDetailsRoute() {
             {/* The provider's full listing, including episodes with no local
                 file. Named apart from the playable list above so the page does
                 not carry two headings that both say "Episodes". */}
-            <SectionRule label="All episodes" />
-            {data.seasons.map((season) => (
-              <div key={season.id} className="mt-4">
-                <p className="meta mb-1">
-                  Season {season.seasonNumber} · {season.episodes.length}{" "}
-                  episodes
-                </p>
-                {season.episodes.map((episode) => (
-                  <div
-                    key={episode.id}
-                    className="grid grid-cols-[3rem_1fr_auto] items-center gap-4 border-b rule px-2 py-2.5"
-                  >
-                    <span className="index-mark text-right tabular-nums">
-                      {String(episode.episodeNumber).padStart(2, "0")}
-                    </span>
-                    <span className="truncate text-sm">
-                      {episode.title ?? `Episode ${episode.episodeNumber}`}
-                    </span>
-                    <span className="meta">
-                      {episode.durationSeconds
-                        ? formatDuration(episode.durationSeconds)
-                        : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ))}
+            <details className="screen-catalogue-episodes">
+              <summary>Full episode catalogue</summary>
+              {data.seasons.map((season) => (
+                <div key={season.id} className="mt-4">
+                  <p className="meta mb-1">
+                    Season {season.seasonNumber} · {season.episodes.length}{" "}
+                    episodes
+                  </p>
+                  {season.episodes.map((episode) => (
+                    <div
+                      key={episode.id}
+                      className="grid grid-cols-[3rem_1fr_auto] items-center gap-4 border-b rule px-2 py-2.5"
+                    >
+                      <span className="index-mark text-right tabular-nums">
+                        {String(episode.episodeNumber).padStart(2, "0")}
+                      </span>
+                      <span className="truncate text-sm">
+                        {episode.title ?? `Episode ${episode.episodeNumber}`}
+                      </span>
+                      <span className="meta">
+                        {episode.durationSeconds
+                          ? formatDuration(episode.durationSeconds)
+                          : ""}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </details>
           </section>
         ) : null}
       </div>

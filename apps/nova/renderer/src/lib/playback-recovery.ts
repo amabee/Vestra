@@ -40,9 +40,10 @@ export function playbackSourceLink(
 ) {
   const params = new URLSearchParams({ chooseSource: "1" });
   if (
-    item.kind === "anime" &&
-    Number.isInteger(source?.episode) &&
-    source!.episode! > 0
+    (item.kind === "anime" || item.kind === "tv") &&
+    source?.episode != null &&
+    Number.isFinite(source.episode) &&
+    source.episode > 0
   ) {
     params.set("resumeEpisode", String(source!.episode));
     params.set("resumeSeason", String(source?.season ?? 1));
@@ -59,7 +60,7 @@ export function sourceRecoveryResume(
     position = Number(params.get("resumeAt") ?? "0");
   if (
     !params.has("resumeEpisode") ||
-    !Number.isInteger(episode) ||
+    !Number.isFinite(episode) ||
     episode < 1 ||
     episode > 10000 ||
     !Number.isInteger(season) ||
@@ -69,8 +70,12 @@ export function sourceRecoveryResume(
     position > 360000
   )
     return null;
-  const index = queue.findIndex(
-    (row) => row.episode === episode && (row.season ?? 1) === season,
-  );
-  return index >= 0 ? { index, startAt: position } : null;
+  const matches = queue
+    .map((row, index) => ({ row, index }))
+    .filter(
+      ({ row }) => row.episode === episode && (row.season ?? 1) === season,
+    );
+  return matches.length === 1
+    ? { index: matches[0]!.index, startAt: position }
+    : null;
 }

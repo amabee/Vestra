@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { ChevronLeft, ChevronRight, Radio, Search, Star } from "lucide-react";
 import { mediaKey } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
+import "./discovery-editorial.css";
 import { useSettings, useWatchlist } from "@/lib/queries";
 import {
   AnimeHubHeader,
@@ -17,6 +18,12 @@ import {
   EpisodeCount,
   animeDetailLink,
 } from "@/components/media/anime-hub-cards";
+
+const collections = [
+  { title: "Beyond the ordinary", genre: "Fantasy" },
+  { title: "Into the unknown", genre: "Adventure" },
+  { title: "After dark", genre: "Mystery" },
+] as const;
 
 export function DiscoverRoute() {
   const settingsQuery = useSettings();
@@ -99,6 +106,7 @@ export function DiscoverRoute() {
               />
             </div>
             <div className="hub-feature-copy">
+              <p className="meta">Spotlight</p>
               <h2>{hero.item.title}</h2>
               <p className="hub-feature-genres">
                 {hero.item.genres.slice(0, 4).map((genre) => (
@@ -167,10 +175,41 @@ export function DiscoverRoute() {
       )}
       <AnimeHubHeader
         title="Discover"
-        lead="Seasonal standouts, new arrivals, and the next title worth saving."
+        lead="Browse by theme, season, or genre."
         hub={hub}
       />
-      <section className="hub-explore-toolbar" aria-label="Search and filter anime">
+      <section
+        className="discover-collections"
+        aria-labelledby="discover-collections"
+      >
+        <h2 id="discover-collections">Collections</h2>
+        <div>
+          {collections.map(({ title, genre }) => (
+            <button
+              type="button"
+              key={genre}
+              aria-pressed={query.genre === genre}
+              onClick={() =>
+                hub.patch({
+                  genre: query.genre === genre ? "" : genre,
+                  year: "",
+                  status: "",
+                  format: "",
+                  season: "",
+                  q: "",
+                })
+              }
+            >
+              <strong>{title}</strong>
+              <span>{genre}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section
+        className="hub-explore-toolbar"
+        aria-label="Search and filter anime"
+      >
         <form
           className="hub-explore-search"
           onSubmit={(event) => {
@@ -188,7 +227,10 @@ export function DiscoverRoute() {
           />
           <button type="submit">Search</button>
         </form>
-        <div className="hub-explore-filters" aria-label="Anime discovery filters">
+        <div
+          className="hub-explore-filters"
+          aria-label="Anime discovery filters"
+        >
           <label className="genre-selector">
             Genre
             <select
