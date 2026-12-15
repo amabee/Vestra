@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   animate,
   motion,
@@ -139,7 +146,14 @@ function DockItem({
         className="flex size-full items-center justify-center transition-[filter] duration-200 data-[bright=true]:brightness-125 motion-reduce:transition-none"
         data-bright={active || selected}
       >
-        {tab.glyph ?? <Glyph name={tab.icon} active={active} playing={playing} rate={rate} />}
+        {tab.glyph ?? (
+          <Glyph
+            name={tab.icon}
+            active={active}
+            playing={playing}
+            rate={rate}
+          />
+        )}
       </span>
       {!demo && (
         <motion.span
@@ -181,7 +195,7 @@ function DockItem({
       value={tab.icon}
       data-index={index}
       aria-label={tab.label}
-      aria-keyshortcuts={String(index + 1)}
+      aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
       className="h-auto flex-none cursor-pointer touch-manipulation rounded-full border-0 bg-transparent! p-0 shadow-none! transition-none focus-visible:ring-2 focus-visible:ring-white/80"
     >
       {circle}
@@ -211,7 +225,11 @@ export function MonoDock({
     value ??
     (tabs.some((tab) => tab.icon === selection) ? selection : tabs[0].icon);
   const resting = Math.min(available, width, Math.max(234, available / 1.22));
-  const base = resting * 0.16;
+  const gap = resting * 0.032;
+  const base = Math.min(
+    resting * 0.16,
+    (resting - gap * (tabs.length + 1) - 2) / tabs.length,
+  );
   const growth = Math.min(base, (available - resting) / 3.1);
 
   useEffect(() => {
@@ -262,9 +280,9 @@ export function MonoDock({
   const rail =
     "flex w-fit items-end justify-center rounded-full border border-white/10 bg-[#151515] shadow-[0_6px_22px_#0002]";
   const style = {
-    height: resting * 0.232,
-    gap: resting * 0.032,
-    padding: resting * 0.032,
+    height: base + gap * 2 + 2,
+    gap,
+    padding: gap,
   };
   return (
     <div
@@ -327,7 +345,7 @@ export function MonoDock({
                 event.metaKey ||
                 event.ctrlKey ||
                 event.altKey ||
-                !/^[1-5]$/.test(event.key) ||
+                !/^[1-9]$/.test(event.key) ||
                 Number(event.key) > tabs.length
               )
                 return;

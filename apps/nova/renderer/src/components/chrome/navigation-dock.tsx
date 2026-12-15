@@ -2,6 +2,9 @@ import {
   House,
   Compass,
   LibraryBig,
+  Clapperboard,
+  Tv,
+  BookOpen,
   SlidersHorizontal,
   LayoutGrid,
 } from "lucide-react";
@@ -17,6 +20,9 @@ import "./navigation-dock.css";
 const destinations = [
   { icon: "home", Icon: House, label: "Home", to: "/" },
   { icon: "compass", Icon: Compass, label: "Discover", to: "/discover" },
+  { icon: "camera", Icon: Clapperboard, label: "Films", to: "/films" },
+  { icon: "image", Icon: Tv, label: "TV Shows", to: "/series" },
+  { icon: "book", Icon: BookOpen, label: "Manga", to: "/manga" },
   { icon: "folder", Icon: LibraryBig, label: "Library", to: "/library" },
   {
     icon: "settings",
@@ -97,7 +103,7 @@ export function NavigationDock() {
       )}
       <MonoDock
         tabs={[withGlyph(home), ...tabs.slice(1).map(withGlyph)]}
-        width={330}
+        width={Math.max(330, tabs.length * 62)}
         value={selected}
         reduceMotion={settings?.appearance.reducedMotion}
         onValueChange={(icon) => {

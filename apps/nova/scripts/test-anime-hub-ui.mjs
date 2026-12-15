@@ -13,7 +13,7 @@ try {
       contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);import {createQueryClient} from "./renderer/src/lib/query-client";import {onlineManager} from "@tanstack/react-query";onlineManager.setOnline(false);import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {AppShell} from "./renderer/src/components/chrome/app-shell";import {HomeRoute} from './renderer/src/routes/home';import {LibraryRoute} from './renderer/src/routes/collections';import {DiscoverRoute} from './renderer/src/routes/discover';import {ScheduleRoute} from './renderer/src/routes/schedule';import {usePlayer} from './renderer/src/lib/player-store';import {usePlaybackPersistence} from './renderer/src/components/player/use-playback-persistence';
  function Probe(){fixture.navigate=useNavigate();fixture.location=useLocation();fixture.cache=useQueryClient();fixture.player=usePlayer();return null;}
  function Persistence(){const [input,setInput]=useState({item:fixture.item('persist'),episodeId:'ep-four',episodeNumber:4,sessionId:1,position:10,duration:100,ready:true});fixture.setPlayback=setInput;usePlaybackPersistence(input);return <p>Persistence fixture</p>;}
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><Probe/><Routes><Route element={<AppShell/>}><Route path='/' element={<HomeRoute/>}/><Route path='/discover' element={<DiscoverRoute/>}/><Route path='/schedule' element={<ScheduleRoute/>}/><Route path='/anime' element={<p>Anime search destination</p>}/><Route path='/search' element={<p>Catalogue search destination</p>}/><Route path='/library' element={<LibraryRoute/>}/><Route path='/persistence' element={<Persistence/>}/></Route></Routes></MemoryRouter></QueryClientProvider>);`,
+ createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><Probe/><Routes><Route element={<AppShell/>}><Route path='/' element={<HomeRoute/>}/><Route path='/discover' element={<DiscoverRoute/>}/><Route path='/schedule' element={<ScheduleRoute/>}/><Route path='/anime' element={<p>Anime search destination</p>}/><Route path='/films' element={<p>Films destination</p>}/><Route path='/series' element={<p>TV destination</p>}/><Route path='/manga' element={<p>Manga destination</p>}/><Route path='/search' element={<p>Catalogue search destination</p>}/><Route path='/library' element={<LibraryRoute/>}/><Route path='/persistence' element={<Persistence/>}/></Route></Routes></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -110,7 +110,14 @@ try {
  assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).position'), 'absolute');
  assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).pointerEvents'), 'none');
  assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock [role=tablist]")).pointerEvents'), 'auto');
- assert.equal(await run('document.querySelectorAll(".nova-dock .nova-dock-glyph").length'), 5);
+ assert.equal(await run('document.querySelectorAll(".nova-dock .nova-dock-glyph").length'), 8);
+ win.setContentSize(375,900);
+ await until('(()=>{const dock=document.querySelector(".nova-dock [role=tablist]").getBoundingClientRect();return innerWidth===375 && dock.left>=0 && dock.right<=innerWidth;})()');
+ for (const [label,path] of [["Films","/films"],["TV Shows","/series"],["Manga","/manga"]]) {
+   await run('Array.from(document.querySelectorAll(".nova-dock [role=tab]")).find(tab=>tab.getAttribute("aria-label")==='+JSON.stringify(label)+').click()');
+   await until('fixture.location.pathname==='+JSON.stringify(path));
+ }
+ win.setContentSize(1440,900);
  await run('document.querySelector(".nova-dock [aria-label=Library]").click()');
  await until('fixture.location.pathname==="/library" && document.querySelector(".nova-titlebar [aria-haspopup=dialog]")');
  await until('document.body.textContent.includes("Local film")');
@@ -136,7 +143,8 @@ try {
  await run('fixtureBridge.settings.patch({appearance:{navigationLayout:"dock"}})');
  await until('document.querySelector(".nova-dock") && !document.querySelector(".nova-nav-rail")');
  await run('document.querySelector(".nova-dock [aria-label=More]").click()');
- await until('[...document.querySelectorAll(".nova-dock-more a")].some(a=>a.getAttribute("href")==="/series")');
+ await until('[...document.querySelectorAll(".nova-dock-more a")].some(a=>a.getAttribute("href")==="/schedule")');
+ assert.equal(await run('[...document.querySelectorAll(".nova-dock-more a")].some(a=>["/films","/series","/manga"].includes(a.getAttribute("href")))'),false);
  await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
  await until('!document.querySelector(".nova-dock-more")');
  await run('fixtureBridge.settings.patch({appearance:{unpinnedMenuItems:["/library"]}})');
