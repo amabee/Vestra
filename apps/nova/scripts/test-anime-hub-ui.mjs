@@ -107,6 +107,10 @@ try {
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("source")'),'ext-two');
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("q")'),'anime & manga');
  await until('document.querySelector(".nova-dock [aria-label=Library]")');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).position'), 'absolute');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).pointerEvents'), 'none');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock [role=tablist]")).pointerEvents'), 'auto');
+ assert.equal(await run('document.querySelectorAll(".nova-dock .nova-dock-glyph").length'), 5);
  await run('document.querySelector(".nova-dock [aria-label=Library]").click()');
  await until('fixture.location.pathname==="/library" && document.querySelector(".nova-titlebar [aria-haspopup=dialog]")');
  await until('document.body.textContent.includes("Local film")');

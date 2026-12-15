@@ -1,16 +1,22 @@
+[data-floating-dock] > main {
+  padding-block-end: 6rem;
+}
+
 .nova-dock {
-  display: flex;
-  position: relative;
+  position: absolute;
   z-index: 15;
-  align-items: center;
+  inset-inline: 0;
+  inset-block-end: 0.75rem;
+  display: flex;
   justify-content: center;
-  min-height: 5.25rem;
-  background: #10252d;
+  pointer-events: none;
 }
 
 .nova-dock [role="tablist"] {
-  background: #132f39;
-  border-color: #9dbeb859;
+  pointer-events: auto;
+  background: rgb(15 35 43 / 96%);
+  border-color: #9dbeb873;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 35%);
 }
 
 .nova-dock [role="tab"] > span {
@@ -25,7 +31,21 @@
   background-color: #ff8882;
 }
 
+.nova-dock-glyph {
+  width: 48%;
+  height: 48%;
+  color: #e0ebe7;
+  fill: rgb(157 190 184 / 19%);
+  stroke-width: 1.65;
+}
+
+.nova-dock [role="tab"]:is(:hover, :focus-visible, [aria-selected="true"]) .nova-dock-glyph {
+  color: #ffb3a7;
+  fill: rgb(255 136 130 / 22%);
+}
+
 .nova-dock-more {
+  pointer-events: auto;
   position: absolute;
   bottom: calc(100% + 0.35rem);
   inset-inline: 0;

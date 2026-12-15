@@ -76,18 +76,20 @@ export function AppShell() {
         {settings?.appearance.hideTopNavbar !== true && <CommandField />}
       </TitleBar>
 
-      <div className="flex min-h-0 flex-1">
+      <div
+        className="relative flex min-h-0 flex-1"
+        data-floating-dock={(!sidebar && !playing) || undefined}
+      >
         {sidebar && <NavRail />}
         <main className="min-w-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
+        {!sidebar && !playing && (
+          <Suspense fallback={null}>
+            <NavigationDock />
+          </Suspense>
+        )}
       </div>
-
-      {!sidebar && !playing && (
-        <Suspense fallback={null}>
-          <NavigationDock />
-        </Suspense>
-      )}
       {settings?.app.showStatusBar !== false && <StatusBar />}
       <PlayerOverlay />
       <UpdatePrompt />

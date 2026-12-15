@@ -1,3 +1,10 @@
+import {
+  House,
+  Compass,
+  LibraryBig,
+  SlidersHorizontal,
+  LayoutGrid,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { useSettings } from "@/lib/queries";
@@ -8,11 +15,16 @@ import { SidebarAniListAccount } from "./anilist-account";
 import "./navigation-dock.css";
 
 const destinations = [
-  { icon: "home", label: "Home", to: "/" },
-  { icon: "compass", label: "Discover", to: "/discover" },
-  { icon: "folder", label: "Library", to: "/library" },
-  { icon: "settings", label: "Settings", to: "/settings" },
-  { icon: "work", label: "More" },
+  { icon: "home", Icon: House, label: "Home", to: "/" },
+  { icon: "compass", Icon: Compass, label: "Discover", to: "/discover" },
+  { icon: "folder", Icon: LibraryBig, label: "Library", to: "/library" },
+  {
+    icon: "settings",
+    Icon: SlidersHorizontal,
+    label: "Settings",
+    to: "/settings",
+  },
+  { icon: "work", Icon: LayoutGrid, label: "More" },
 ] as const;
 
 export function NavigationDock() {
@@ -35,6 +47,10 @@ export function NavigationDock() {
       (item) => !tabs.some((entry) => "to" in entry && entry.to === item.to),
     ),
   );
+  const withGlyph = ({ Icon, ...tab }: (typeof destinations)[number]) => ({
+    ...tab,
+    glyph: <Icon className="nova-dock-glyph" aria-hidden="true" />,
+  });
   const selected =
     tabs.find((item) => "to" in item && item.to === pathname)?.icon ?? "";
   useEffect(() => {
@@ -80,7 +96,7 @@ export function NavigationDock() {
         </div>
       )}
       <MonoDock
-        tabs={tabs}
+        tabs={[withGlyph(home), ...tabs.slice(1).map(withGlyph)]}
         width={330}
         value={selected}
         reduceMotion={settings?.appearance.reducedMotion}

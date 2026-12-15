@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
 import {
   animate,
   motion,
@@ -19,7 +19,7 @@ import {
 } from "../../lib/mono-icon-playback";
 import type { MonoIconName } from "../../lib/mono-icons";
 
-type Tab = { icon: MonoIconName; label: string };
+type Tab = { icon: MonoIconName; label: string; glyph?: ReactNode };
 type DockTabs = readonly [Tab, ...Tab[]];
 const defaultTabs: DockTabs = [
   { icon: "home", label: "Home" },
@@ -139,7 +139,7 @@ function DockItem({
         className="flex size-full items-center justify-center transition-[filter] duration-200 data-[bright=true]:brightness-125 motion-reduce:transition-none"
         data-bright={active || selected}
       >
-        <Glyph name={tab.icon} active={active} playing={playing} rate={rate} />
+        {tab.glyph ?? <Glyph name={tab.icon} active={active} playing={playing} rate={rate} />}
       </span>
       {!demo && (
         <motion.span
