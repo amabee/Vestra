@@ -101,6 +101,9 @@ try {
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Check extension updates').click()");await wait("document.body.textContent.includes('Update 1.1.0 available')");assert.equal(await run("document.body.textContent.includes('Update 9.0.0')"),false);
  await section('Updates');await wait("document.querySelector('#app-updates')");
  await section('Interface & Appearance');await wait("document.querySelector('[aria-label=\"Interface preview\"]')");
+ assert.equal(await run("document.querySelector('[aria-label=\"Navigation layout\"]').value"),'dock');
+ await run("var nav=document.querySelector('[aria-label=\"Navigation layout\"]');nav.value='sidebar';nav.dispatchEvent(new Event('change',{bubbles:true}))");
+ await wait("fixture.settings.appearance.navigationLayout==='sidebar'");
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset interface').click()");await wait("document.documentElement.dataset.colorMode==='dark'");
  if(process.env.VESTRA_SETTINGS_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');fs.mkdirSync(path.dirname(process.env.VESTRA_SETTINGS_SCREENSHOT),{recursive:true});for(const width of [1280,700]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,350));fs.writeFileSync(process.env.VESTRA_SETTINGS_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
 

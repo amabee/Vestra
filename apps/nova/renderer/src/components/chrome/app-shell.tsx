@@ -4,18 +4,21 @@ import { bridge } from "@/lib/bridge";
 import { UpdatePrompt } from "@/components/updates/update-prompt";
 import { UpdateIndicator } from "@/components/updates/app-updates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
-import {
-  Outlet,
-  useNavigate,
-  useLocation,
-} from "react-router";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { Outlet, useNavigate, useLocation } from "react-router";
 
 import { NavRail } from "@/components/chrome/nav-rail";
 import { TitleBar } from "@/components/chrome/title-bar";
 import { PlayerOverlay } from "@/components/player/player-overlay";
 import { MediaCommand } from "@/components/media/anime-command";
+import { usePlayer } from "@/lib/player-store";
 import "@/styles/nova-glass.css";
+
+const NavigationDock = lazy(() =>
+  import("./navigation-dock").then(({ NavigationDock }) => ({
+    default: NavigationDock,
+  })),
+);
 
 /**
  * Application shell.
@@ -25,6 +28,8 @@ import "@/styles/nova-glass.css";
  */
 export function AppShell() {
   const { data: settings } = useSettings();
+  const playing = usePlayer((state) => state.item !== null);
+  const sidebar = settings?.appearance.navigationLayout === "sidebar";
   const cache = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -72,12 +77,17 @@ export function AppShell() {
       </TitleBar>
 
       <div className="flex min-h-0 flex-1">
-        <NavRail />
+        {sidebar && <NavRail />}
         <main className="min-w-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </div>
 
+      {!sidebar && !playing && (
+        <Suspense fallback={null}>
+          <NavigationDock />
+        </Suspense>
+      )}
       {settings?.app.showStatusBar !== false && <StatusBar />}
       <PlayerOverlay />
       <UpdatePrompt />
@@ -89,7 +99,9 @@ function CommandField() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const animeContext = ["/", "/discover", "/schedule"].includes(location.pathname);
+  const animeContext = ["/", "/discover", "/schedule"].includes(
+    location.pathname,
+  );
 
   if (
     ["/anime", "/manga"].includes(location.pathname) ||

@@ -444,6 +444,21 @@ export function AppearancePreferences({ settings: s, update }: Props) {
       {preferenceGroups.map((group) => (
         <section className="settings-section" key={group.title}>
           <h3 className="font-serif text-2xl">{group.title}</h3>
+          {group.title === "Navigation & layout" && (
+            <PreferenceRow label="Navigation layout">
+              <select
+                aria-label="Navigation layout"
+                className="select"
+                value={a.navigationLayout}
+                onChange={(event) =>
+                  set("navigationLayout", event.target.value)
+                }
+              >
+                <option value="dock">Mono Dock</option>
+                <option value="sidebar">Sidebar</option>
+              </select>
+            </PreferenceRow>
+          )}
           {group.fields.map(([key, label]) => (
             <Toggle
               key={key}
