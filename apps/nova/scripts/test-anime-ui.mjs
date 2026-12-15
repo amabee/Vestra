@@ -129,7 +129,12 @@ try {
           assert.equal(await run('Array.from(document.querySelectorAll(".anime-backdrop")).every(e=>e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1)'),true,'Backdrop covers episode controls at '+width);
         }
         assert.equal(await run('getComputedStyle(document.querySelector(".anime-introduction h1")).fontFamily.includes("Instrument Serif")'),true);
-        assert.equal(await run('document.querySelector(".anime-information").getBoundingClientRect().bottom<=document.querySelector(".anime-tabs").getBoundingClientRect().top'),true);
+        assert.equal(await run('!!document.querySelector(".anime-show-details .anime-hero") && !document.querySelector(".anime-show-details .anime-poster-column")'), true);
+        assert.equal(await run('!!document.querySelector(".anime-information")'), false);
+        await run('[...document.querySelectorAll(".anime-tabs button")].find(button=>button.textContent.trim()==="Overview").click()');
+        await until('document.querySelector("#anime-overview") && document.querySelector(".anime-body").hidden');
+        await run('document.querySelector(".anime-tabs button").click()');
+        await until('!document.querySelector("#anime-overview") && !document.querySelector(".anime-body").hidden');
         assert.equal(await run('window.fixture.calls[0].source'),'ext-second');
         assert.equal(await run('window.fixture.location.search'),'?source=ext-second');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play episode 1").click()');

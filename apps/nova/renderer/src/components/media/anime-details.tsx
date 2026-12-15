@@ -61,16 +61,6 @@ const LOCAL_SOURCE = "local";
 /** Dropdown value for the deep links to the provider's own pages. */
 const LINK_SOURCE = "links";
 
-/** Scrolls to a section of this page. Plain scrolling, so the router is not touched. */
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "auto"
-      : "smooth",
-    block: "start",
-  });
-}
-
 export function AnimeDetails() {
   const { source, kind, id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -191,6 +181,8 @@ export function AnimeDetails() {
     enabled: !!ref,
   });
   const choosingSource = params.get("chooseSource") === "1";
+  const [section, setSection] = useState("anime-episodes");
+  const activeSection = choosingSource ? "anime-episodes" : section;
   useEffect(() => {
     if (!choosingSource || extensions.isPending || details.isPending) return;
     const picker = document.getElementById("anime-playback-source");
@@ -392,9 +384,6 @@ export function AnimeDetails() {
       ? "Other links"
       : available?.name;
   const watchedCount = queue.filter((entry) => saved(entry)?.completed).length;
-  const watchPercent = queue.length
-    ? Math.round((watchedCount / queue.length) * 100)
-    : 0;
   const episodeMetadata = new Map(
     (data?.seasons ?? []).flatMap((season) =>
       season.episodes.map(
@@ -406,12 +395,6 @@ export function AnimeDetails() {
       ),
     ),
   );
-  const [section, setSection] = useState("anime-episodes");
-  const goTo = (id: string) => {
-    setSection(id);
-    jumpTo(id);
-  };
-
   if (data?.isAdult && settings?.privacy.showAdultContent !== true)
     return (
       <div className="anime-details">
@@ -430,26 +413,12 @@ export function AnimeDetails() {
   return (
     <article
       ref={detailsPage}
-      className="anime-details nova-media-page"
+      className="anime-details nova-media-page anime-show-details"
       data-adult-blurred={
         data?.isAdult && settings?.privacy.blurAdultContent ? "true" : undefined
       }
     >
       <MediaPageBackground image={backdrop ?? cover} />
-      <nav className="anime-navigation" aria-label="Anime navigation">
-        <button
-          type="button"
-          className="anime-text-button"
-          onClick={() => void navigate(-1)}
-        >
-          <ArrowLeft size={16} />
-          Back
-        </button>
-        <Link to="/extensions" className="anime-text-link">
-          Manage extensions
-        </Link>
-        <MediaCommand source={selected} />
-      </nav>
 
       {saveDialog && data && (
         <PlaylistPicker
@@ -465,54 +434,22 @@ export function AnimeDetails() {
       >
         <MediaBanner
           className="anime-backdrop"
-          backdrop={backdrop}
+          backdrop={backdrop === cover ? null : backdrop}
           fallback={cover}
           onError={(url) => setFailedCovers((values) => [...values, url])}
         />
 
+        <nav className="anime-navigation" aria-label="Anime navigation">
+          <button
+            type="button"
+            className="anime-text-button"
+            onClick={() => void navigate(-1)}
+          >
+            <ArrowLeft size={16} /> Back
+          </button>
+          <MediaCommand source={selected} />
+        </nav>
         <div className="anime-hero-body">
-          <div className="anime-poster-column">
-            <div className="anime-poster">
-              {cover ? (
-                <img
-                  key={cover}
-                  src={cover}
-                  width={400}
-                  height={600}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  decoding="async"
-                  onError={() =>
-                    setFailedCovers((values) => [...values, cover])
-                  }
-                />
-              ) : (
-                <div className="anime-cover-empty">
-                  <Film size={36} />
-                  <span>
-                    {details.isPending
-                      ? "Loading artwork…"
-                      : "Artwork unavailable"}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="anime-series-progress">
-              <div>
-                <span>
-                  {watchedCount} / {queue.length || "—"} watched
-                </span>
-                <span>{watchPercent}%</span>
-              </div>
-              <progress
-                value={watchedCount}
-                max={queue.length || 1}
-                aria-label="Series watch progress"
-              />
-            </div>
-          </div>
-
           <div className="anime-introduction">
             {data?.originalTitle && data.originalTitle !== data.title && (
               <p className="anime-alternative">{data.originalTitle}</p>
@@ -545,7 +482,13 @@ export function AnimeDetails() {
                     </span>
                   )}
                 {data.year && <span>{data.year}</span>}
-                {queue.length > 0 && <span>{queue.length} episodes</span>}
+                {data.isSeries && (
+                  <span>
+                    {data.durationSeconds
+                      ? `${formatDuration(data.durationSeconds)} per episode`
+                      : "Series"}
+                  </span>
+                )}
                 {data.certification && (
                   <span className="anime-badge">{data.certification}</span>
                 )}
@@ -564,7 +507,7 @@ export function AnimeDetails() {
             )}
 
             {data?.overview && !settings?.privacy.hideAnimeSpoilers && (
-              <div className="anime-synopsis" id="anime-overview">
+              <div className="anime-synopsis">
                 <p className={expanded ? undefined : "anime-clamp"}>
                   {data.overview}
                 </p>
@@ -705,84 +648,24 @@ export function AnimeDetails() {
         </div>
       </header>
 
-      <section className="anime-information" aria-label="Anime information">
-        {data && (
-          <div>
-            <dl className="anime-facts">
-              <div>
-                <dt>Format</dt>
-                <dd>{data.isSeries ? "Series" : "Movie"}</dd>
-              </div>
-              {data.year && (
-                <div>
-                  <dt>Year</dt>
-                  <dd>{data.year}</dd>
-                </div>
-              )}
-              <div>
-                <dt>Status</dt>
-                <dd>{data.status.replaceAll("-", " ")}</dd>
-              </div>
-              <div>
-                <dt>Episodes</dt>
-                <dd>{queue.length ? queue.length : "Unknown"}</dd>
-              </div>
-              {data.durationSeconds ? (
-                <div>
-                  <dt>Runtime</dt>
-                  <dd>{formatDuration(data.durationSeconds)}</dd>
-                </div>
-              ) : null}
-              {!!data.studios.length && (
-                <div>
-                  <dt>Studio</dt>
-                  <dd>{data.studios.join(", ")}</dd>
-                </div>
-              )}
-              {!!data.countries.length && (
-                <div>
-                  <dt>Country</dt>
-                  <dd>{data.countries.join(", ")}</dd>
-                </div>
-              )}
-              {!!data.languages.length && (
-                <div>
-                  <dt>Languages</dt>
-                  <dd>{data.languages.join(", ")}</dd>
-                </div>
-              )}
-              {!settings?.privacy.hideAudienceScores &&
-                data.rating.score != null && (
-                  <div>
-                    <dt>Score</dt>
-                    <dd>
-                      {data.rating.score}%
-                      <span className="anime-score-bar" aria-hidden="true">
-                        <i style={{ width: `${data.rating.score}%` }} />
-                      </span>
-                    </dd>
-                  </div>
-                )}
-            </dl>
-          </div>
-        )}
-      </section>
-
       <nav className="anime-tabs" aria-label="Page sections">
         <button
           type="button"
-          className={`anime-tab ${section === "anime-episodes" ? "is-active" : ""}`}
-          aria-current={section === "anime-episodes" ? "location" : undefined}
-          onClick={() => goTo("anime-episodes")}
+          className={`anime-tab ${activeSection === "anime-episodes" ? "is-active" : ""}`}
+          aria-current={activeSection === "anime-episodes" ? "true" : undefined}
+          onClick={() => setSection("anime-episodes")}
         >
           Episodes
           {queue.length > 0 && <span>{queue.length}</span>}
         </button>
-        {data?.overview && (
+        {data && (
           <button
             type="button"
-            className={`anime-tab ${section === "anime-overview" ? "is-active" : ""}`}
-            onClick={() => goTo("anime-overview")}
+            className={`anime-tab ${activeSection === "anime-overview" ? "is-active" : ""}`}
+            aria-current={
+              activeSection === "anime-overview" ? "true" : undefined
+            }
+            onClick={() => setSection("anime-overview")}
           >
             Overview
           </button>
@@ -790,8 +673,11 @@ export function AnimeDetails() {
         {!!data?.related.length && (
           <button
             type="button"
-            className={`anime-tab ${section === "anime-related" ? "is-active" : ""}`}
-            onClick={() => goTo("anime-related")}
+            className={`anime-tab ${activeSection === "anime-related" ? "is-active" : ""}`}
+            aria-current={
+              activeSection === "anime-related" ? "true" : undefined
+            }
+            onClick={() => setSection("anime-related")}
           >
             Related anime
             <span>{data.related.length}</span>
@@ -799,7 +685,77 @@ export function AnimeDetails() {
         )}
       </nav>
 
-      <div className="anime-body">
+      {activeSection === "anime-overview" && (
+        <section
+          id="anime-overview"
+          className="anime-information"
+          aria-label="Anime information"
+        >
+          <h2>About this anime</h2>
+          {data && (
+            <div>
+              <dl className="anime-facts">
+                <div>
+                  <dt>Format</dt>
+                  <dd>{data.isSeries ? "Series" : "Movie"}</dd>
+                </div>
+                {data.year && (
+                  <div>
+                    <dt>Year</dt>
+                    <dd>{data.year}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Status</dt>
+                  <dd>{data.status.replaceAll("-", " ")}</dd>
+                </div>
+                <div>
+                  <dt>Episodes</dt>
+                  <dd>{queue.length ? queue.length : "Unknown"}</dd>
+                </div>
+                {data.durationSeconds ? (
+                  <div>
+                    <dt>Runtime</dt>
+                    <dd>{formatDuration(data.durationSeconds)}</dd>
+                  </div>
+                ) : null}
+                {!!data.studios.length && (
+                  <div>
+                    <dt>Studio</dt>
+                    <dd>{data.studios.join(", ")}</dd>
+                  </div>
+                )}
+                {!!data.countries.length && (
+                  <div>
+                    <dt>Country</dt>
+                    <dd>{data.countries.join(", ")}</dd>
+                  </div>
+                )}
+                {!!data.languages.length && (
+                  <div>
+                    <dt>Languages</dt>
+                    <dd>{data.languages.join(", ")}</dd>
+                  </div>
+                )}
+                {!settings?.privacy.hideAudienceScores &&
+                  data.rating.score != null && (
+                    <div>
+                      <dt>Score</dt>
+                      <dd>
+                        {data.rating.score}%
+                        <span className="anime-score-bar" aria-hidden="true">
+                          <i style={{ width: `${data.rating.score}%` }} />
+                        </span>
+                      </dd>
+                    </div>
+                  )}
+              </dl>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div className="anime-body" hidden={activeSection !== "anime-episodes"}>
         <section
           className="anime-episodes"
           id="anime-episodes"
@@ -817,6 +773,15 @@ export function AnimeDetails() {
                       ? "Finding episodes…"
                       : "No playable episodes"}
               </p>
+              {queue.length > 0 && watchedCount > 0 && (
+                <div className="anime-series-progress">
+                  <progress
+                    value={watchedCount}
+                    max={queue.length}
+                    aria-label="Series watch progress"
+                  />
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -1260,6 +1225,7 @@ export function AnimeDetails() {
 
       {!!data?.related.length && (
         <section
+          hidden={activeSection !== "anime-related"}
           className="anime-related"
           id="anime-related"
           aria-labelledby="anime-related-title"
