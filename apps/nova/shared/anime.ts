@@ -12,6 +12,18 @@ export interface AnimeSourceTitle {
   handle: string;
   title: string;
 }
+export interface AnimeProviderChoice {
+  id: string;
+  sessionId: number;
+}
+
+export interface AnimePlayerProviders {
+  options: { id: string; name: string }[];
+  active: string | null;
+  pending: string | null;
+  error: string | null;
+}
+
 export interface AnimeSourceEpisodes {
   episodesComplete?: boolean;
   provider?: string;

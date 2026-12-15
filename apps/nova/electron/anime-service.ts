@@ -193,6 +193,7 @@ export class AnimeService {
     this.requireCurrent(source);
     const queue: PlaybackSource[] = episodes.slice(0, 2000).map((episode) => ({
       kind: "stream",
+      streamingProvider: source.id,
       progressId:
         "stream-" +
         createHash("sha256")

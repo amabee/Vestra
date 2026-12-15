@@ -279,6 +279,13 @@ export const api = {
       invoke("player:set-interactive", interactive),
     setQuality: (locator: string): Promise<unknown> =>
       invoke("player:set-quality", { locator }),
+    setAnimeProvider: (choice: unknown): Promise<unknown> =>
+      invoke("player:set-anime-provider", choice),
+    onAnimeProvider: (listener: (choice: unknown) => void): (() => void) => {
+      const wrapped = (_event: unknown, choice: unknown) => listener(choice);
+      ipcRenderer.on("player:anime-provider", wrapped);
+      return () => ipcRenderer.off("player:anime-provider", wrapped);
+    },
     onNowPlaying: (listener: (value: unknown) => void): (() => void) => {
       const wrapped = (_event: unknown, value: unknown) => listener(value);
       ipcRenderer.on("player:now-playing", wrapped);

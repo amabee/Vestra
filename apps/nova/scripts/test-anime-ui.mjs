@@ -141,11 +141,13 @@ try {
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Bookmark episode 2").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove bookmark for episode 2")');
         console.log('PASS per-episode watched state and bookmarks use stable streaming identities');
-        await run('(()=>{const s=Array.from(document.querySelectorAll("select")).find(e=>e.getAttribute("aria-label")==="Playback source");s.value="ext-first";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        assert.equal(await run('!!document.querySelector("#anime-playback-source")'), false);
+        assert.equal(await run('document.querySelector(".anime-playback-provider strong")?.textContent'), 'Second source');
+        await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-first",{replace:true})');
         await until('window.fixture.calls.at(-1).source==="ext-first" && Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 watched")');
-        await run('(()=>{const s=Array.from(document.querySelectorAll("select")).find(e=>e.getAttribute("aria-label")==="Playback source");s.value="ext-second";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-second",{replace:true})');
         await until('Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 unwatched")');
-        console.log('PASS switching extensions in details reloads matching episodes and isolates watch status');
+        console.log('PASS the current provider sits beside Play and explicit source links still load matching episodes');
         await run('window.fixture.navigate(-1)');
         await until('document.querySelector("select")?.value === "ext-second"');
         await run('window.fixture.navigate("/anime?source=ext-first")');
@@ -220,6 +222,7 @@ try {
 
         await run('window.fixture.fail=true;window.fixture.navigate("/media/anilist/anime/456?source=ext-first")');
         await until('document.getElementById("root").textContent.includes("Fixture source failure")');
+        assert.equal(await run('!!document.querySelector("#anime-playback-source")'), true);
         await run('window.fixture.fail=false;Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Retry episodes").click()');
         await until('document.getElementById("root").textContent.includes("Episode 1")');
         assert.equal(await run('window.fixture.calls.at(-1).source'),'ext-first');

@@ -473,7 +473,7 @@
   background: var(--nova-glass-surface);
 }
 
-.anime-details :is(.anime-information, .anime-tabs, .anime-episode-list li, .screen-episode-row) {
+.anime-details :is(.anime-information, .anime-tabs, .screen-episode-row) {
   background: var(--nova-glass-surface);
 }
 

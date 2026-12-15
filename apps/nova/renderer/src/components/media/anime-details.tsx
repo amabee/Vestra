@@ -382,6 +382,15 @@ export function AnimeDetails() {
       (url): url is string => !!url && !failedCovers.includes(url),
     ) ?? cover;
   const busy = !localMode && episodes.isFetching;
+  const showSourceRecovery =
+    choosingSource ||
+    linkMode ||
+    (!queue.length && !busy && !extensions.isPending);
+  const providerName = localMode
+    ? "Local files"
+    : linkMode
+      ? "Other links"
+      : available?.name;
   const watchedCount = queue.filter((entry) => saved(entry)?.completed).length;
   const watchPercent = queue.length
     ? Math.round((watchedCount / queue.length) * 100)
@@ -571,39 +580,45 @@ export function AnimeDetails() {
             )}
 
             <div className="anime-actions">
-              <button
-                type="button"
-                className="anime-primary"
-                disabled={
-                  !queue.length ||
-                  busy ||
-                  (!localMode && !available) ||
-                  (params.has("resumeEpisode") && !recovery)
-                }
-                onClick={() =>
-                  play(
-                    first,
-                    undefined,
-                    recovery?.startAt ??
-                      (resumeIndex >= 0
-                        ? Math.floor(saved(queue[first]!)?.positionSeconds ?? 0)
-                        : 0),
-                  )
-                }
-              >
-                <Play size={17} className="fill-current" />
-                {busy
-                  ? "Finding episodes…"
-                  : recovery || resumeIndex >= 0
-                    ? `Resume episode ${queue[first]?.episode ?? first + 1}`
-                    : `Play episode ${queue[first]?.episode ?? 1}`}
-              </button>
-              {resumeLeft !== null && resumeIndex >= 0 && (
-                <span className="anime-resume-note">
-                  {resumeLeft} min left in episode{" "}
-                  {queue[resumeIndex]?.episode ?? resumeIndex + 1}
-                </span>
-              )}
+              <div className="anime-playback-action">
+                <button
+                  type="button"
+                  className="anime-primary"
+                  disabled={
+                    !queue.length ||
+                    busy ||
+                    (!localMode && !available) ||
+                    (params.has("resumeEpisode") && !recovery)
+                  }
+                  onClick={() =>
+                    play(
+                      first,
+                      undefined,
+                      recovery?.startAt ??
+                        (resumeIndex >= 0
+                          ? Math.floor(
+                              saved(queue[first]!)?.positionSeconds ?? 0,
+                            )
+                          : 0),
+                    )
+                  }
+                >
+                  <Play size={17} className="fill-current" />
+                  {busy
+                    ? "Finding episodes…"
+                    : recovery || resumeIndex >= 0
+                      ? `Resume episode ${queue[first]?.episode ?? first + 1}`
+                      : `Play episode ${queue[first]?.episode ?? 1}`}
+                </button>
+                {providerName && (
+                  <span className="anime-playback-provider">
+                    <strong>{providerName}</strong>
+                    {!recovery && resumeLeft !== null && resumeIndex >= 0 && (
+                      <span>{resumeLeft} min left</span>
+                    )}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 aria-pressed={!!inLibrary}
@@ -798,7 +813,9 @@ export function AnimeDetails() {
                   ? `${queue.length} available, ${watchedCount} watched`
                   : linkMode
                     ? "Open a link in your browser"
-                    : "Choose a playback source to watch"}
+                    : busy || extensions.isPending
+                      ? "Finding episodes…"
+                      : "No playable episodes"}
               </p>
             </div>
             <button
@@ -811,34 +828,38 @@ export function AnimeDetails() {
             >
               <CheckCheck size={17} />
             </button>
-            <label className="anime-source-label">
-              Playback source
-              <select
-                id="anime-playback-source"
-                aria-label="Playback source"
-                value={selected}
-                onChange={(event) => patch("source", event.target.value)}
-                disabled={
-                  !hasLocal &&
-                  !hasLinks &&
-                  (extensions.isPending || !extensions.data?.length)
-                }
-              >
-                {!selected && <option value="">No sources available</option>}
-                {selected && !available && !localMode && !linkMode && (
-                  <option value={selected} disabled>
-                    Selected source unavailable
-                  </option>
-                )}
-                {extensions.data?.map((extension) => (
-                  <option key={extension.id} value={extension.id}>
-                    {extension.name}
-                  </option>
-                ))}
-                {hasLocal && <option value={LOCAL_SOURCE}>Local files</option>}
-                {hasLinks && <option value={LINK_SOURCE}>Other links</option>}
-              </select>
-            </label>
+            {showSourceRecovery && (
+              <label className="anime-source-label">
+                Playback source
+                <select
+                  id="anime-playback-source"
+                  aria-label="Playback source"
+                  value={selected}
+                  onChange={(event) => patch("source", event.target.value)}
+                  disabled={
+                    !hasLocal &&
+                    !hasLinks &&
+                    (extensions.isPending || !extensions.data?.length)
+                  }
+                >
+                  {!selected && <option value="">No sources available</option>}
+                  {selected && !available && !localMode && !linkMode && (
+                    <option value={selected} disabled>
+                      Selected source unavailable
+                    </option>
+                  )}
+                  {extensions.data?.map((extension) => (
+                    <option key={extension.id} value={extension.id}>
+                      {extension.name}
+                    </option>
+                  ))}
+                  {hasLocal && (
+                    <option value={LOCAL_SOURCE}>Local files</option>
+                  )}
+                  {hasLinks && <option value={LINK_SOURCE}>Other links</option>}
+                </select>
+              </label>
+            )}
           </div>
 
           {linkMode ? (
@@ -907,11 +928,6 @@ export function AnimeDetails() {
             </div>
           ) : (
             <>
-              {episodes.data?.providerTitle && (
-                <p className="anime-provider-title">
-                  Listed as {episodes.data.providerTitle}
-                </p>
-              )}
               <div className="anime-toolbar">
                 {seasonNumbers.length > 1 && (
                   <select
@@ -1061,9 +1077,6 @@ export function AnimeDetails() {
                           className={current ? "anime-episode-current" : ""}
                           aria-current={current ? "true" : undefined}
                         >
-                          <span className="anime-episode-number">
-                            {String(number).padStart(2, "0")}
-                          </span>
                           <button
                             type="button"
                             className="anime-episode-thumb"
@@ -1088,9 +1101,7 @@ export function AnimeDetails() {
                                 }
                               />
                             )}
-                            <span className="anime-thumb-episode">
-                              EP {String(number).padStart(2, "0")}
-                            </span>
+
                             <Play
                               size={20}
                               className="anime-thumb-play fill-current"
@@ -1106,18 +1117,8 @@ export function AnimeDetails() {
                             <span
                               className={`anime-episode-state ${current ? "is-playing" : ""}`}
                             >
-                              {current
-                                ? "Currently playing"
-                                : watched
-                                  ? "Completed"
-                                  : partial
-                                    ? "Continue watching"
-                                    : `Episode ${String(number).padStart(2, "0")}`}
-                              {metadata?.airDate && (
-                                <time dateTime={metadata.airDate}>
-                                  {metadata.airDate.slice(0, 10)}
-                                </time>
-                              )}
+                              Episode {number}
+                              {runtime && <span>{runtime}</span>}
                             </span>
                             <h3>
                               {(settings?.privacy.hideAnimeSpoilers
@@ -1129,15 +1130,15 @@ export function AnimeDetails() {
                                   : entry.label) ??
                                 `Episode ${number}`}
                             </h3>
-                            <span>
-                              {current
-                                ? "Now playing"
-                                : watched
-                                  ? "Watched"
-                                  : partial
-                                    ? `In progress, ${percent}%`
-                                    : "Not watched"}
-                            </span>
+                            {(current || watched || partial) && (
+                              <span>
+                                {current
+                                  ? "Now playing"
+                                  : watched
+                                    ? "Watched"
+                                    : `${percent}% watched`}
+                              </span>
+                            )}
                             {metadata?.overview &&
                               !settings?.privacy.hideAnimeSpoilers &&
                               !settings?.appearance.hideEpisodeSummary && (
@@ -1146,9 +1147,6 @@ export function AnimeDetails() {
                                 </p>
                               )}
                           </div>
-                          <span className="anime-episode-runtime">
-                            {runtime}
-                          </span>
                           <div className="anime-row-actions">
                             {entry.kind === "stream" &&
                               entry.locator.startsWith("vestra-stream://") && (
@@ -1319,11 +1317,8 @@ export function AnimeDetails() {
 function LinkList({ links }: { links: PlaybackSource[] }) {
   return (
     <ol className="anime-episode-list">
-      {links.map((link, index) => (
+      {links.map((link) => (
         <li key={link.locator}>
-          <span className="anime-episode-number">
-            {String(index + 1).padStart(2, "0")}
-          </span>
           <div className="anime-episode-thumb" aria-hidden="true">
             <ExternalLink size={13} />
           </div>
@@ -1331,7 +1326,6 @@ function LinkList({ links }: { links: PlaybackSource[] }) {
             <h3>{link.label ?? link.kind}</h3>
             <span>{link.kind}</span>
           </div>
-          <span className="anime-episode-runtime" />
           <div className="anime-row-actions">
             <button
               type="button"

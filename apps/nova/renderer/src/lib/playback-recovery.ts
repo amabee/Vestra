@@ -70,6 +70,16 @@ export function sourceRecoveryResume(
     position > 360000
   )
     return null;
+  return matchingPlaybackEpisode(queue, episode, season, position);
+}
+
+export function matchingPlaybackEpisode(
+  queue: PlaybackSource[],
+  episode: number | null | undefined,
+  season: number,
+  position: number,
+) {
+  if (episode == null || episode < 1) return null;
   const matches = queue
     .map((row, index) => ({ row, index }))
     .filter(
