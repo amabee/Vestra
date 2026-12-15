@@ -257,6 +257,7 @@ export const mediaDetailsSchema = mediaItemSchema.extend({
   cast: z.array(castMemberSchema).default([]),
   seasons: z.array(seasonSchema).default([]),
   related: z.array(mediaItemSchema).default([]),
+  recommendations: z.array(mediaItemSchema).optional(),
   studios: z.array(z.string()).default([]),
   countries: z.array(z.string()).default([]),
   languages: z.array(z.string()).default([]),

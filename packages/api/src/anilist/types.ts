@@ -14,11 +14,7 @@ export interface AnilistCoverImage {
 }
 
 export type AnilistStatus =
-  | "FINISHED"
-  | "RELEASING"
-  | "NOT_YET_RELEASED"
-  | "CANCELLED"
-  | "HIATUS";
+  "FINISHED" | "RELEASING" | "NOT_YET_RELEASED" | "CANCELLED" | "HIATUS";
 
 export interface AnilistMedia {
   id: number;
@@ -40,23 +36,41 @@ export interface AnilistMedia {
   countryOfOrigin?: string | null;
   studios?: { nodes?: { name: string }[] | null } | null;
   characters?: {
-    edges?: {
-      role?: string | null;
-      node?: {
-        id: number;
-        name?: { full?: string | null } | null;
-        image?: { medium?: string | null } | null;
-      } | null;
-    }[] | null;
+    edges?:
+      | {
+          role?: string | null;
+          node?: {
+            id: number;
+            name?: { full?: string | null } | null;
+            image?: { medium?: string | null } | null;
+          } | null;
+        }[]
+      | null;
   } | null;
   relations?: {
-    edges?: {
-      relationType?: string | null;
-      node?: (AnilistMedia & { type?: string | null }) | null;
-    }[] | null;
+    edges?:
+      | {
+          relationType?: string | null;
+          node?: (AnilistMedia & { type?: string | null }) | null;
+        }[]
+      | null;
+  } | null;
+  recommendations?: {
+    nodes?:
+      | {
+          rating?: number | null;
+          mediaRecommendation?:
+            (AnilistMedia & { type?: string | null }) | null;
+        }[]
+      | null;
   } | null;
   streamingEpisodes?:
-    | { title?: string | null; thumbnail?: string | null; url?: string | null; site?: string | null }[]
+    | {
+        title?: string | null;
+        thumbnail?: string | null;
+        url?: string | null;
+        site?: string | null;
+      }[]
     | null;
 }
 

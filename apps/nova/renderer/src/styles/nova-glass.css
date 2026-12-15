@@ -531,8 +531,8 @@
 .anime-show-details .anime-hero-body {
   display: flex;
   align-items: end;
-  min-height: clamp(17rem, 40vh, 28rem);
-  padding: clamp(2rem, 7vh, 5rem) var(--nova-media-gutter) clamp(1.6rem, 4vh, 3rem);
+  min-height: clamp(17rem, 34vh, 23rem);
+  padding: clamp(1.2rem, 3.5vh, 2.5rem) var(--nova-media-gutter) clamp(1.35rem, 3vh, 2.25rem);
 }
 
 :root[data-media-banner-size="medium"] .anime-show-details .anime-hero-body {
@@ -601,43 +601,22 @@
     linear-gradient(180deg, #13151fc7, transparent 35%);
 }
 
-.anime-show-details > .anime-tabs {
-  margin-top: 0;
-  padding-block: 0;
-  gap: clamp(0.8rem, 3vw, 2.2rem);
-  background: var(--color-base-100);
-}
-
-.anime-show-details .anime-tabs .anime-tab {
-  min-height: 3.35rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding-inline: 0.25rem;
-  background: transparent;
-  font-size: 0.875rem;
-}
-
-.anime-show-details .anime-tabs .anime-tab.is-active {
-  color: var(--color-base-content);
-  border-color: var(--nova-glass-accent);
-  background: transparent;
-}
-
-.anime-show-details > .anime-information {
-  margin-block-start: 1.5rem;
-}
-
-.anime-show-details .anime-information h2 {
-  margin-bottom: 1rem;
-  font-size: 1.75rem;
-}
-
 .anime-show-details .anime-series-progress {
   max-width: 12rem;
 }
 
 @media (max-width: 650px) {
+  .anime-show-details .anime-tools-popover {
+    position: fixed;
+    position-area: none;
+    inset: auto 1rem 1rem;
+    margin: 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
   .anime-show-details .anime-hero-body {
     min-height: 19rem;
     padding-block-start: 3.5rem;
@@ -645,5 +624,223 @@
 
   .anime-show-details .anime-backdrop::after {
     background: linear-gradient(0deg, #13151f 4%, #13151fe8 42%, #13151f48 100%);
+  }
+}
+
+.anime-show-details .anime-show-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 24%);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.anime-show-details .anime-show-content:not(:has(.anime-information)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.anime-show-details .anime-information {
+  padding: 1rem;
+  border: 1px solid var(--nova-glass-line);
+  border-radius: 0.75rem;
+}
+
+.anime-about-controls {
+  display: flex;
+  gap: 1.1rem;
+  border-bottom: 1px solid var(--nova-glass-line);
+  margin-bottom: 0.8rem;
+}
+
+.anime-about-controls button {
+  min-height: 2.6rem;
+  padding-inline: 0.2rem;
+  font-size: 0.875rem;
+  border-bottom: 2px solid transparent;
+  color: var(--anime-muted);
+}
+
+.anime-about-controls [aria-pressed="true"] {
+  border-color: var(--nova-glass-accent);
+  color: var(--color-base-content);
+}
+
+.anime-show-details .anime-about-summary {
+  max-height: 9.75rem;
+  overflow: auto;
+  padding-inline-end: 0.25rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.anime-show-details .anime-information .anime-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.anime-episode-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+
+.anime-episode-selectors :is(.anime-source-label, .anime-season-label) {
+  display: grid;
+  gap: 0.2rem;
+  width: auto;
+  max-width: min(100%, 18rem);
+  color: var(--anime-muted);
+  font-size: 0.75rem;
+}
+
+.anime-episode-selectors select {
+  min-height: 2.65rem;
+  max-width: 100%;
+}
+
+.anime-episode-filters {
+  margin-block: -0.25rem 0.55rem;
+}
+
+.anime-episode-filters summary {
+  width: fit-content;
+  padding-block: 0.35rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  color: var(--anime-muted);
+}
+
+.anime-episode-filters summary:focus-visible {
+  outline: 2px solid var(--nova-glass-accent);
+  outline-offset: 3px;
+}
+
+.anime-show-details .anime-toolbar {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  margin-bottom: 0.8rem;
+}
+
+.anime-show-details .anime-episode-shelf {
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(10rem, 20%, 13.5rem);
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: inline proximity;
+  padding: 0.3rem 0.3rem 0.6rem;
+}
+
+.anime-shelf-controls {
+  display: flex;
+  justify-content: end;
+  gap: 0.35rem;
+}
+
+.anime-shelf-controls .anime-icon-button {
+  width: 2rem;
+  height: 2rem;
+}
+
+.anime-show-details .anime-episode-shelf li {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.45rem;
+  border: 1px solid var(--nova-glass-line);
+  border-radius: 0.65rem;
+  scroll-snap-align: start;
+  padding: 0.45rem;
+  background: var(--nova-glass-surface);
+}
+
+.anime-show-details .anime-episode-shelf li:hover,
+.anime-show-details .anime-episode-shelf .anime-episode-current {
+  border-color: var(--nova-glass-accent);
+}
+
+.anime-show-details .anime-row-actions {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+
+.anime-card-runtime {
+  position: absolute;
+  inset: auto 0.4rem 0.4rem auto;
+  padding: 0.13rem 0.33rem;
+  color: white;
+  background: rgb(0 0 0 / 82%);
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+}
+
+:root[data-smaller-episode-cards="on"] .anime-show-details .anime-episode-shelf {
+  grid-auto-columns: clamp(8rem, 17%, 10rem);
+}
+
+.anime-show-details :is(.anime-related, .anime-characters) {
+  margin-top: 1.9rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--nova-glass-line);
+}
+
+.anime-show-details .anime-related-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+}
+
+.anime-show-details .anime-related-art {
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+}
+
+.anime-show-details .anime-related-art img {
+  object-position: center 30%;
+}
+
+.anime-show-details .anime-characters ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+  max-width: 58rem;
+  gap: 1rem;
+}
+
+.anime-characters li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.anime-characters li :is(img, svg) {
+  width: 3.75rem;
+  height: 3.75rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.anime-show-details [data-blur="true"] .anime-related-art img,
+.anime-show-details[data-adult-blurred="true"] .anime-characters img {
+  filter: blur(16px);
+}
+
+@media (max-width: 980px) {
+  .anime-show-details .anime-show-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .anime-show-details .anime-episode-shelf {
+    grid-auto-columns: clamp(8.75rem, 42%, 11rem);
+  }
+
+  .anime-show-details .anime-related-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
   }
 }

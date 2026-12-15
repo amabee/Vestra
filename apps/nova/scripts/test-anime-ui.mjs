@@ -50,7 +50,7 @@ try {
     join(scratch, "index.html"),
     `<!doctype html><html lang="en" data-theme="vestra" data-color-mode="dark" data-glass="on"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", css)).href}"><link rel="stylesheet" href="${pathToFileURL(join(scratch, "fixture.css")).href}"></head><body><div id="root"></div><script>
     window.fixture={calls:[],fail:false, noMatch:false, saved:{}, marks:{},later:[],lists:[],nextList:1};
-    const item={source:'anilist',kind:'anime',sourceId:'123',title:'Catalogue Anime',originalTitle:'Original Anime',images:{poster:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"},rating:{score:null},isSeries:true,genres:[],seasons:[],studios:[],cast:[],countries:[],languages:[],related:[],status:'released'};
+    const item={source:'anilist',kind:'anime',sourceId:'123',title:'Catalogue Anime',originalTitle:'Original Anime',images:{poster:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"},rating:{score:null},isSeries:true,genres:[],seasons:[],studios:[],cast:[{id:'1',name:'Frieren',role:'Main',image:null}],countries:[],languages:[],related:[],recommendations:[{source:'anilist',kind:'anime',sourceId:'321',title:'Recommended Anime',images:{},rating:{}}],status:'released'};
     fixture.item=item;
     const queue=[1,2].map(n=>({kind:'stream',locator:'vestra-stream://fixture-'+n,mimeType:null,label:'Episode '+n,priority:80,episode:n}));
     window.fixture.managed=[{id:'existing-provider',name:'Existing Anime Extension',type:'onlinestream-provider',hosts:['source.example'],preferences:{},enabled:true,status:'ready',servers:[],versions:[],sourceHash:'a'.repeat(64)}];
@@ -130,11 +130,11 @@ try {
         }
         assert.equal(await run('getComputedStyle(document.querySelector(".anime-introduction h1")).fontFamily.includes("Instrument Serif")'),true);
         assert.equal(await run('!!document.querySelector(".anime-show-details .anime-hero") && !document.querySelector(".anime-show-details .anime-poster-column")'), true);
-        assert.equal(await run('!!document.querySelector(".anime-information")'), false);
-        await run('[...document.querySelectorAll(".anime-tabs button")].find(button=>button.textContent.trim()==="Overview").click()');
-        await until('document.querySelector("#anime-overview") && document.querySelector(".anime-body").hidden');
-        await run('document.querySelector(".anime-tabs button").click()');
-        await until('!document.querySelector("#anime-overview") && !document.querySelector(".anime-body").hidden');
+        assert.equal(await run('!!document.querySelector("#anime-overview .anime-about-controls") && !!document.querySelector(".anime-episode-shelf")'), true);
+        assert.equal(await run('document.querySelector(".anime-related-link").textContent.includes("Recommended Anime")'), true);
+        assert.equal(await run('document.querySelector(".anime-characters").textContent.includes("Frieren")'), true);
+        await run('[...document.querySelectorAll(".anime-about-controls button")].find(button=>button.textContent.trim()==="Details").click()');
+        await until('document.querySelector("#anime-overview").textContent.includes("Format") && !!document.querySelector(".anime-episode-shelf")');
         assert.equal(await run('window.fixture.calls[0].source'),'ext-second');
         assert.equal(await run('window.fixture.location.search'),'?source=ext-second');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play episode 1").click()');
@@ -146,13 +146,14 @@ try {
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Bookmark episode 2").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove bookmark for episode 2")');
         console.log('PASS per-episode watched state and bookmarks use stable streaming identities');
-        assert.equal(await run('!!document.querySelector("#anime-playback-source")'), false);
+        assert.equal(await run('document.querySelector("#anime-playback-source").value'), 'ext-second');
+        assert.equal(await run('document.querySelector(".anime-season-select").value'), '1');
         assert.equal(await run('document.querySelector(".anime-playback-provider strong")?.textContent'), 'Second source');
-        await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-first",{replace:true})');
+        await run('(()=>{const select=document.querySelector("#anime-playback-source");select.value="ext-first";select.dispatchEvent(new Event("change",{bubbles:true}));})()');
         await until('window.fixture.calls.at(-1).source==="ext-first" && Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 watched")');
         await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-second",{replace:true})');
         await until('Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 unwatched")');
-        console.log('PASS the current provider sits beside Play and explicit source links still load matching episodes');
+        console.log('PASS season and provider selectors stay above episodes, and switching updates the provider beside Watch now');
         await run('window.fixture.navigate(-1)');
         await until('document.querySelector("select")?.value === "ext-second"');
         await run('window.fixture.navigate("/anime?source=ext-first")');

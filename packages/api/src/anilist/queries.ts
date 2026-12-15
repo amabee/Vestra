@@ -69,6 +69,9 @@ export const ANIME_DETAILS_QUERY = `
           node { ${MEDIA_FIELDS} type }
         }
       }
+      recommendations(perPage: 12, sort: RATING_DESC) {
+        nodes { rating mediaRecommendation { ${MEDIA_FIELDS} type } }
+      }
       streamingEpisodes { title thumbnail url site }
     }
   }
