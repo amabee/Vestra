@@ -1,5 +1,6 @@
+import { Tabs } from "@base-ui/react/tabs";
 import { PluginToolDialog } from "../plugins/PluginToolDialog";
-import { MediaCommand } from "./anime-command";
+import { animeDetailsHref, MediaCommand } from "./anime-command";
 import { MediaBanner, MediaPageBackground } from "./media-banner";
 import {
   preferredAnimeSource,
@@ -42,6 +43,10 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
+  rememberedShowProvider,
+  rememberShowProvider,
+} from "@/lib/show-provider";
+import {
   keys,
   useSettings,
   useBookmarks,
@@ -57,21 +62,12 @@ const LOCAL_SOURCE = "local";
 /** Dropdown value for the deep links to the provider's own pages. */
 const LINK_SOURCE = "links";
 
-/** Scrolls to a section of this page. Plain scrolling, so the router is not touched. */
-function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "auto"
-      : "smooth",
-    block: "start",
-  });
-}
-
 export function AnimeDetails() {
   const { source, kind, id } = useParams();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const detailsPage = useRef<HTMLElement>(null);
+  const recoveryButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const main = detailsPage.current?.closest("main");
     if (main) main.scrollTop = 0;
@@ -153,9 +149,9 @@ export function AnimeDetails() {
     (entry) => entry.kind === "external",
   );
   const hasLocal = localList.length > 0;
-  const hasLinks = linkList.length > 0;
   const selected =
-    params.get("source") ??
+    (params.get("source") || undefined) ??
+    (ref ? rememberedShowProvider(ref) : undefined) ??
     (settings?.playback.defaultEpisodeSource &&
     (extensions.data?.some(
       (s) => s.id === settings.playback.defaultEpisodeSource,
@@ -187,11 +183,8 @@ export function AnimeDetails() {
   });
   const choosingSource = params.get("chooseSource") === "1";
   useEffect(() => {
-    if (!choosingSource || extensions.isPending || details.isPending) return;
-    const picker = document.getElementById("anime-playback-source");
-    picker?.scrollIntoView({ block: "center" });
-    picker?.focus({ preventScroll: true });
-  }, [choosingSource, extensions.isPending, details.isPending]);
+    if (choosingSource && !details.isPending) recoveryButton.current?.focus();
+  }, [choosingSource, details.isPending]);
   const episodes = useQuery({
     queryKey: ["anime-source-details", identity, selected],
     queryFn: () => bridge.anime.resolve(selected, ref!),
@@ -211,6 +204,14 @@ export function AnimeDetails() {
   const data =
     details.data ??
     (episodes.data?.item ? mediaDetailsSchema.parse(episodes.data.item) : null);
+  const canShowTitle = (item: MediaItem) =>
+    !item.isAdult || settings?.privacy.showAdultContent === true;
+  const recommendations = data?.recommendations?.filter(canShowTitle) ?? [];
+  const suggestions = (
+    recommendations.length
+      ? recommendations
+      : (data?.related ?? []).filter(canShowTitle)
+  ).slice(0, 12);
   const queue = localMode ? localList : (episodes.data?.queue ?? []);
   useEffect(() => {
     if (episodes.data || localFiles.data)
@@ -219,10 +220,13 @@ export function AnimeDetails() {
   const query = params.get("episode") ?? "";
   const filter = params.get("filter") ?? "all";
   const descending = params.get("order") === "newest";
-  const season = params.get("season") ?? "all";
+  const requestedSeason = Number(params.get("season") ?? NaN);
   const seasonNumbers = [
     ...new Set(queue.map((entry) => entry.season ?? 1)),
   ].sort((a, b) => a - b);
+  const season = seasonNumbers.includes(requestedSeason)
+    ? String(requestedSeason)
+    : "all";
   const patch = (key: string, value: string) => {
     setParams(
       (current) => {
@@ -297,6 +301,7 @@ export function AnimeDetails() {
     const entry = queue[index];
     const item = localMode ? (data ?? ref) : episodes.data?.item;
     if (!item || !entry) return;
+    if (ref && selected) rememberShowProvider(ref, selected);
     player.open(
       item as MediaItem,
       queue,
@@ -375,10 +380,17 @@ export function AnimeDetails() {
       (url): url is string => !!url && !failedCovers.includes(url),
     ) ?? cover;
   const busy = !localMode && episodes.isFetching;
+  const needsSource =
+    choosingSource ||
+    !queue.length ||
+    (params.has("resumeEpisode") && !recovery);
+  const canChooseSource = !!data && (hasLocal || !!extensions.data?.length);
+  const providerName = localMode
+    ? "Local files"
+    : linkMode
+      ? "Other links"
+      : available?.name;
   const watchedCount = queue.filter((entry) => saved(entry)?.completed).length;
-  const watchPercent = queue.length
-    ? Math.round((watchedCount / queue.length) * 100)
-    : 0;
   const episodeMetadata = new Map(
     (data?.seasons ?? []).flatMap((season) =>
       season.episodes.map(
@@ -390,12 +402,6 @@ export function AnimeDetails() {
       ),
     ),
   );
-  const [section, setSection] = useState("anime-episodes");
-  const goTo = (id: string) => {
-    setSection(id);
-    jumpTo(id);
-  };
-
   if (data?.isAdult && settings?.privacy.showAdultContent !== true)
     return (
       <div className="anime-details">
@@ -414,26 +420,12 @@ export function AnimeDetails() {
   return (
     <article
       ref={detailsPage}
-      className="anime-details nova-media-page"
+      className="anime-details nova-media-page anime-show-details"
       data-adult-blurred={
         data?.isAdult && settings?.privacy.blurAdultContent ? "true" : undefined
       }
     >
       <MediaPageBackground image={backdrop ?? cover} />
-      <nav className="anime-navigation" aria-label="Anime navigation">
-        <button
-          type="button"
-          className="anime-text-button"
-          onClick={() => void navigate(-1)}
-        >
-          <ArrowLeft size={16} />
-          Back
-        </button>
-        <Link to="/extensions" className="anime-text-link">
-          Manage extensions
-        </Link>
-        <MediaCommand source={selected} />
-      </nav>
 
       {saveDialog && data && (
         <PlaylistPicker
@@ -449,54 +441,22 @@ export function AnimeDetails() {
       >
         <MediaBanner
           className="anime-backdrop"
-          backdrop={backdrop}
+          backdrop={backdrop === cover ? null : backdrop}
           fallback={cover}
           onError={(url) => setFailedCovers((values) => [...values, url])}
         />
 
+        <nav className="anime-navigation" aria-label="Anime navigation">
+          <button
+            type="button"
+            className="anime-text-button"
+            onClick={() => void navigate(-1)}
+          >
+            <ArrowLeft size={16} /> Back
+          </button>
+          <MediaCommand source={selected} />
+        </nav>
         <div className="anime-hero-body">
-          <div className="anime-poster-column">
-            <div className="anime-poster">
-              {cover ? (
-                <img
-                  key={cover}
-                  src={cover}
-                  width={400}
-                  height={600}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  decoding="async"
-                  onError={() =>
-                    setFailedCovers((values) => [...values, cover])
-                  }
-                />
-              ) : (
-                <div className="anime-cover-empty">
-                  <Film size={36} />
-                  <span>
-                    {details.isPending
-                      ? "Loading artwork…"
-                      : "Artwork unavailable"}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="anime-series-progress">
-              <div>
-                <span>
-                  {watchedCount} / {queue.length || "—"} watched
-                </span>
-                <span>{watchPercent}%</span>
-              </div>
-              <progress
-                value={watchedCount}
-                max={queue.length || 1}
-                aria-label="Series watch progress"
-              />
-            </div>
-          </div>
-
           <div className="anime-introduction">
             {data?.originalTitle && data.originalTitle !== data.title && (
               <p className="anime-alternative">{data.originalTitle}</p>
@@ -529,7 +489,13 @@ export function AnimeDetails() {
                     </span>
                   )}
                 {data.year && <span>{data.year}</span>}
-                {queue.length > 0 && <span>{queue.length} episodes</span>}
+                {data.isSeries && (
+                  <span>
+                    {data.durationSeconds
+                      ? `${formatDuration(data.durationSeconds)} per episode`
+                      : "Series"}
+                  </span>
+                )}
                 {data.certification && (
                   <span className="anime-badge">{data.certification}</span>
                 )}
@@ -548,7 +514,7 @@ export function AnimeDetails() {
             )}
 
             {data?.overview && !settings?.privacy.hideAnimeSpoilers && (
-              <div className="anime-synopsis" id="anime-overview">
+              <div className="anime-synopsis">
                 <p className={expanded ? undefined : "anime-clamp"}>
                   {data.overview}
                 </p>
@@ -564,39 +530,50 @@ export function AnimeDetails() {
             )}
 
             <div className="anime-actions">
-              <button
-                type="button"
-                className="anime-primary"
-                disabled={
-                  !queue.length ||
-                  busy ||
-                  (!localMode && !available) ||
-                  (params.has("resumeEpisode") && !recovery)
-                }
-                onClick={() =>
-                  play(
-                    first,
-                    undefined,
-                    recovery?.startAt ??
-                      (resumeIndex >= 0
-                        ? Math.floor(saved(queue[first]!)?.positionSeconds ?? 0)
-                        : 0),
-                  )
-                }
-              >
-                <Play size={17} className="fill-current" />
-                {busy
-                  ? "Finding episodes…"
-                  : recovery || resumeIndex >= 0
-                    ? `Resume episode ${queue[first]?.episode ?? first + 1}`
-                    : `Play episode ${queue[first]?.episode ?? 1}`}
-              </button>
-              {resumeLeft !== null && resumeIndex >= 0 && (
-                <span className="anime-resume-note">
-                  {resumeLeft} min left in episode{" "}
-                  {queue[resumeIndex]?.episode ?? resumeIndex + 1}
-                </span>
-              )}
+              <div className="anime-playback-action">
+                <button
+                  type="button"
+                  className="anime-primary"
+                  disabled={
+                    busy ||
+                    (needsSource ? !canChooseSource : !localMode && !available)
+                  }
+                  ref={recoveryButton}
+                  onClick={() => {
+                    if (needsSource && data) {
+                      player.open(data, []);
+                      return;
+                    }
+                    play(
+                      first,
+                      undefined,
+                      recovery?.startAt ??
+                        (resumeIndex >= 0
+                          ? Math.floor(
+                              saved(queue[first]!)?.positionSeconds ?? 0,
+                            )
+                          : 0),
+                    );
+                  }}
+                >
+                  <Play size={17} className="fill-current" />
+                  {busy
+                    ? "Finding episodes…"
+                    : needsSource && canChooseSource
+                      ? "Open player"
+                      : recovery || resumeIndex >= 0
+                        ? `Resume episode ${queue[first]?.episode ?? first + 1}`
+                        : "Watch now"}
+                </button>
+                {providerName && (
+                  <span className="anime-playback-provider">
+                    <strong>{providerName}</strong>
+                    {!recovery && resumeLeft !== null && resumeIndex >= 0 && (
+                      <span>{resumeLeft} min left</span>
+                    )}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 aria-pressed={!!inLibrary}
@@ -608,7 +585,7 @@ export function AnimeDetails() {
                 ) : (
                   <Bookmark size={17} />
                 )}
-                {inLibrary ? "In watchlist" : "Watch later"}
+                {inLibrary ? "In library" : "Add to library"}
               </button>
               <button
                 type="button"
@@ -661,9 +638,9 @@ export function AnimeDetails() {
             </div>
             {params.has("resumeEpisode") && !recovery && !busy && (
               <p role="status" className="anime-message">
-                The interrupted episode is not available from this source.
-                Choose another source or select an episode below. Your saved
-                progress is retained.
+                The interrupted episode is not available from this source. Open
+                the player to try a different source, or select an episode
+                below. Your saved progress is retained.
               </p>
             )}
             {library.error && (
@@ -683,101 +660,7 @@ export function AnimeDetails() {
         </div>
       </header>
 
-      <section className="anime-information" aria-label="Anime information">
-        {data && (
-          <div>
-            <dl className="anime-facts">
-              <div>
-                <dt>Format</dt>
-                <dd>{data.isSeries ? "Series" : "Movie"}</dd>
-              </div>
-              {data.year && (
-                <div>
-                  <dt>Year</dt>
-                  <dd>{data.year}</dd>
-                </div>
-              )}
-              <div>
-                <dt>Status</dt>
-                <dd>{data.status.replaceAll("-", " ")}</dd>
-              </div>
-              <div>
-                <dt>Episodes</dt>
-                <dd>{queue.length ? queue.length : "Unknown"}</dd>
-              </div>
-              {data.durationSeconds ? (
-                <div>
-                  <dt>Runtime</dt>
-                  <dd>{formatDuration(data.durationSeconds)}</dd>
-                </div>
-              ) : null}
-              {!!data.studios.length && (
-                <div>
-                  <dt>Studio</dt>
-                  <dd>{data.studios.join(", ")}</dd>
-                </div>
-              )}
-              {!!data.countries.length && (
-                <div>
-                  <dt>Country</dt>
-                  <dd>{data.countries.join(", ")}</dd>
-                </div>
-              )}
-              {!!data.languages.length && (
-                <div>
-                  <dt>Languages</dt>
-                  <dd>{data.languages.join(", ")}</dd>
-                </div>
-              )}
-              {!settings?.privacy.hideAudienceScores &&
-                data.rating.score != null && (
-                  <div>
-                    <dt>Score</dt>
-                    <dd>
-                      {data.rating.score}%
-                      <span className="anime-score-bar" aria-hidden="true">
-                        <i style={{ width: `${data.rating.score}%` }} />
-                      </span>
-                    </dd>
-                  </div>
-                )}
-            </dl>
-          </div>
-        )}
-      </section>
-
-      <nav className="anime-tabs" aria-label="Page sections">
-        <button
-          type="button"
-          className={`anime-tab ${section === "anime-episodes" ? "is-active" : ""}`}
-          aria-current={section === "anime-episodes" ? "location" : undefined}
-          onClick={() => goTo("anime-episodes")}
-        >
-          Episodes
-          {queue.length > 0 && <span>{queue.length}</span>}
-        </button>
-        {data?.overview && (
-          <button
-            type="button"
-            className={`anime-tab ${section === "anime-overview" ? "is-active" : ""}`}
-            onClick={() => goTo("anime-overview")}
-          >
-            Overview
-          </button>
-        )}
-        {!!data?.related.length && (
-          <button
-            type="button"
-            className={`anime-tab ${section === "anime-related" ? "is-active" : ""}`}
-            onClick={() => goTo("anime-related")}
-          >
-            Related anime
-            <span>{data.related.length}</span>
-          </button>
-        )}
-      </nav>
-
-      <div className="anime-body">
+      <div className="anime-body anime-show-content">
         <section
           className="anime-episodes"
           id="anime-episodes"
@@ -791,8 +674,19 @@ export function AnimeDetails() {
                   ? `${queue.length} available, ${watchedCount} watched`
                   : linkMode
                     ? "Open a link in your browser"
-                    : "Choose a playback source to watch"}
+                    : busy || extensions.isPending
+                      ? "Finding episodes…"
+                      : "No playable episodes"}
               </p>
+              {queue.length > 0 && watchedCount > 0 && (
+                <div className="anime-series-progress">
+                  <progress
+                    value={watchedCount}
+                    max={queue.length}
+                    aria-label="Series watch progress"
+                  />
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -804,37 +698,42 @@ export function AnimeDetails() {
             >
               <CheckCheck size={17} />
             </button>
-            <label className="anime-source-label">
-              Playback source
-              <select
-                id="anime-playback-source"
-                aria-label="Playback source"
-                value={selected}
-                onChange={(event) => patch("source", event.target.value)}
-                disabled={
-                  !hasLocal &&
-                  !hasLinks &&
-                  (extensions.isPending || !extensions.data?.length)
-                }
-              >
-                {!selected && <option value="">No sources available</option>}
-                {selected && !available && !localMode && !linkMode && (
-                  <option value={selected} disabled>
-                    Selected source unavailable
-                  </option>
-                )}
-                {extensions.data?.map((extension) => (
-                  <option key={extension.id} value={extension.id}>
-                    {extension.name}
-                  </option>
-                ))}
-                {hasLocal && <option value={LOCAL_SOURCE}>Local files</option>}
-                {hasLinks && <option value={LINK_SOURCE}>Other links</option>}
-              </select>
-            </label>
           </div>
 
-          {linkMode ? (
+          <div className="anime-episode-selectors">
+            {seasonNumbers.length > 0 && (
+              <label className="anime-season-label">
+                Season
+                <select
+                  className="anime-season-select"
+                  aria-label="Season"
+                  value={
+                    seasonNumbers.length === 1
+                      ? String(seasonNumbers[0])
+                      : season
+                  }
+                  onChange={(event) =>
+                    patch(
+                      "season",
+                      event.target.value === "all" ? "" : event.target.value,
+                    )
+                  }
+                >
+                  {seasonNumbers.length > 1 && (
+                    <option value="all">All seasons</option>
+                  )}
+                  {seasonNumbers.map((number) => (
+                    <option key={number} value={number}>
+                      Season {number}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+
+          {linkMode ||
+          (!queue.length && linkList.length > 0 && !canChooseSource) ? (
             <LinkList links={linkList} />
           ) : !localMode && extensions.isPending ? (
             <EpisodeSkeleton />
@@ -854,8 +753,8 @@ export function AnimeDetails() {
           ) : !localMode && !available ? (
             <div className="anime-message" role="alert">
               <p>
-                This extension was disabled or removed. Select an available
-                extension above.
+                This extension was disabled or removed. Open the player to
+                choose a source.
               </p>
               <Link to="/extensions">Manage extensions</Link>
             </div>
@@ -876,7 +775,7 @@ export function AnimeDetails() {
               </h3>
               <p>
                 This extension did not return a unique match for this anime.
-                Choose another extension or search its titles.
+                Open the player to try a different source.
               </p>
               <Link to={`/anime?${new URLSearchParams({ source: selected })}`}>
                 Search this extension
@@ -900,70 +799,53 @@ export function AnimeDetails() {
             </div>
           ) : (
             <>
-              {episodes.data?.providerTitle && (
-                <p className="anime-provider-title">
-                  Listed as {episodes.data.providerTitle}
-                </p>
-              )}
-              <div className="anime-toolbar">
-                {seasonNumbers.length > 1 && (
-                  <select
-                    className="anime-season-select"
-                    aria-label="Season"
-                    value={season}
-                    onChange={(event) =>
-                      patch(
-                        "season",
-                        event.target.value === "all" ? "" : event.target.value,
-                      )
-                    }
-                  >
-                    <option value="all">All seasons</option>
-                    {seasonNumbers.map((number) => (
-                      <option key={number} value={number}>
-                        Season {number}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <label>
-                  <span className="anime-input-label">
-                    <Search size={13} /> Find episode
-                  </span>
-                  <input
-                    type="search"
-                    value={query}
-                    placeholder="Number or title"
-                    onChange={(event) => patch("episode", event.target.value)}
-                  />
-                </label>
-                <label>
-                  Show
-                  <select
-                    value={filter}
-                    onChange={(event) => patch("filter", event.target.value)}
-                  >
-                    <option value="all">All episodes</option>
-                    <option value="unwatched">Unwatched</option>
-                    <option value="bookmarked">Bookmarked</option>
-                  </select>
-                </label>
-                <label>
-                  Order
-                  <select
-                    value={descending ? "newest" : "oldest"}
-                    onChange={(event) =>
-                      patch(
-                        "order",
-                        event.target.value === "newest" ? "newest" : "",
-                      )
-                    }
-                  >
-                    <option value="oldest">First to last</option>
-                    <option value="newest">Last to first</option>
-                  </select>
-                </label>
-              </div>
+              <details
+                className="anime-episode-filters"
+                open={
+                  query || filter !== "all" || descending ? true : undefined
+                }
+              >
+                <summary>Filter episodes</summary>
+                <div className="anime-toolbar">
+                  <label>
+                    <span className="anime-input-label">
+                      <Search size={13} /> Find episode
+                    </span>
+                    <input
+                      type="search"
+                      value={query}
+                      placeholder="Number or title"
+                      onChange={(event) => patch("episode", event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Show
+                    <select
+                      value={filter}
+                      onChange={(event) => patch("filter", event.target.value)}
+                    >
+                      <option value="all">All episodes</option>
+                      <option value="unwatched">Unwatched</option>
+                      <option value="bookmarked">Bookmarked</option>
+                    </select>
+                  </label>
+                  <label>
+                    Order
+                    <select
+                      value={descending ? "newest" : "oldest"}
+                      onChange={(event) =>
+                        patch(
+                          "order",
+                          event.target.value === "newest" ? "newest" : "",
+                        )
+                      }
+                    >
+                      <option value="oldest">First to last</option>
+                      <option value="newest">Last to first</option>
+                    </select>
+                  </label>
+                </div>
+              </details>
 
               {(mark.error || bookmark.error) && (
                 <p role="alert" className="anime-error">
@@ -1019,7 +901,7 @@ export function AnimeDetails() {
                       )}
                     </p>
                   )}
-                  <ol className="anime-episode-list">
+                  <ol className="anime-episode-list anime-episode-shelf">
                     {visible.slice(0, limit).map(({ entry, index }) => {
                       const saves = saved(entry);
                       const watched = saves?.completed;
@@ -1054,9 +936,6 @@ export function AnimeDetails() {
                           className={current ? "anime-episode-current" : ""}
                           aria-current={current ? "true" : undefined}
                         >
-                          <span className="anime-episode-number">
-                            {String(number).padStart(2, "0")}
-                          </span>
                           <button
                             type="button"
                             className="anime-episode-thumb"
@@ -1081,13 +960,16 @@ export function AnimeDetails() {
                                 }
                               />
                             )}
-                            <span className="anime-thumb-episode">
-                              EP {String(number).padStart(2, "0")}
-                            </span>
+
                             <Play
                               size={20}
                               className="anime-thumb-play fill-current"
                             />
+                            {runtime && (
+                              <span className="anime-card-runtime">
+                                {runtime}
+                              </span>
+                            )}
                             {partial && (
                               <span
                                 className="anime-episode-progress"
@@ -1099,18 +981,7 @@ export function AnimeDetails() {
                             <span
                               className={`anime-episode-state ${current ? "is-playing" : ""}`}
                             >
-                              {current
-                                ? "Currently playing"
-                                : watched
-                                  ? "Completed"
-                                  : partial
-                                    ? "Continue watching"
-                                    : `Episode ${String(number).padStart(2, "0")}`}
-                              {metadata?.airDate && (
-                                <time dateTime={metadata.airDate}>
-                                  {metadata.airDate.slice(0, 10)}
-                                </time>
-                              )}
+                              Episode {number}
                             </span>
                             <h3>
                               {(settings?.privacy.hideAnimeSpoilers
@@ -1122,15 +993,15 @@ export function AnimeDetails() {
                                   : entry.label) ??
                                 `Episode ${number}`}
                             </h3>
-                            <span>
-                              {current
-                                ? "Now playing"
-                                : watched
-                                  ? "Watched"
-                                  : partial
-                                    ? `In progress, ${percent}%`
-                                    : "Not watched"}
-                            </span>
+                            {(current || watched || partial) && (
+                              <span>
+                                {current
+                                  ? "Now playing"
+                                  : watched
+                                    ? "Watched"
+                                    : `${percent}% watched`}
+                              </span>
+                            )}
                             {metadata?.overview &&
                               !settings?.privacy.hideAnimeSpoilers &&
                               !settings?.appearance.hideEpisodeSummary && (
@@ -1139,9 +1010,6 @@ export function AnimeDetails() {
                                 </p>
                               )}
                           </div>
-                          <span className="anime-episode-runtime">
-                            {runtime}
-                          </span>
                           <div className="anime-row-actions">
                             {entry.kind === "stream" &&
                               entry.locator.startsWith("vestra-stream://") && (
@@ -1251,9 +1119,141 @@ export function AnimeDetails() {
             </>
           )}
         </section>
+        {data && (
+          <aside
+            id="anime-overview"
+            className="anime-information"
+            aria-label="About this anime"
+          >
+            <Tabs.Root key={identity} defaultValue="about">
+              <Tabs.List
+                className="anime-about-controls"
+                aria-label="Anime information"
+              >
+                <Tabs.Tab value="about">About</Tabs.Tab>
+                {!!data.cast.length && !settings?.privacy.hideAnimeSpoilers && (
+                  <Tabs.Tab value="characters">Characters</Tabs.Tab>
+                )}
+                <Tabs.Tab value="details">Details</Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="details">
+                <dl className="anime-facts">
+                  <div>
+                    <dt>Format</dt>
+                    <dd>{data.isSeries ? "Series" : "Movie"}</dd>
+                  </div>
+                  {data.year && (
+                    <div>
+                      <dt>Year</dt>
+                      <dd>{data.year}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Status</dt>
+                    <dd>{data.status.replaceAll("-", " ")}</dd>
+                  </div>
+                  <div>
+                    <dt>Episodes</dt>
+                    <dd>
+                      {data.external?.episodes || queue.length || "Unknown"}
+                    </dd>
+                  </div>
+                  {data.durationSeconds ? (
+                    <div>
+                      <dt>Runtime</dt>
+                      <dd>{formatDuration(data.durationSeconds)}</dd>
+                    </div>
+                  ) : null}
+                  {!!data.studios.length && (
+                    <div>
+                      <dt>Studio</dt>
+                      <dd>{data.studios.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!!data.countries.length && (
+                    <div>
+                      <dt>Country</dt>
+                      <dd>{data.countries.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!!data.languages.length && (
+                    <div>
+                      <dt>Languages</dt>
+                      <dd>{data.languages.join(", ")}</dd>
+                    </div>
+                  )}
+                  {!settings?.privacy.hideAudienceScores &&
+                    data.rating.score != null && (
+                      <div>
+                        <dt>Score</dt>
+                        <dd>
+                          {data.rating.score}%
+                          <span className="anime-score-bar" aria-hidden="true">
+                            <i style={{ width: `${data.rating.score}%` }} />
+                          </span>
+                        </dd>
+                      </div>
+                    )}
+                </dl>
+              </Tabs.Panel>
+              <Tabs.Panel value="about">
+                {data.overview && !settings?.privacy.hideAnimeSpoilers && (
+                  <p className="anime-about-summary">{data.overview}</p>
+                )}
+                <dl className="anime-facts">
+                  {data.studios.length > 0 && (
+                    <div>
+                      <dt>Studio</dt>
+                      <dd>{data.studios.join(", ")}</dd>
+                    </div>
+                  )}
+                  {data.year && (
+                    <div>
+                      <dt>Year</dt>
+                      <dd>{data.year}</dd>
+                    </div>
+                  )}
+                  {(data.external?.episodes || queue.length > 0) && (
+                    <div>
+                      <dt>Episodes</dt>
+                      <dd>{data.external?.episodes || queue.length}</dd>
+                    </div>
+                  )}
+                </dl>
+              </Tabs.Panel>
+              <Tabs.Panel value="characters" className="anime-characters">
+                <ul aria-label="Characters and Japanese voice cast">
+                  {data.cast.map((character) => (
+                    <li key={character.id}>
+                      {character.image ? (
+                        <img
+                          src={character.image}
+                          alt=""
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <Users size={24} aria-hidden="true" />
+                      )}
+                      <div>
+                        <strong>{character.name}</strong>
+                        {!!character.japaneseVoiceActors?.length && (
+                          <span>
+                            {character.japaneseVoiceActors.join(", ")}{" "}
+                            <small>(Japanese)</small>
+                          </span>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Tabs.Panel>
+            </Tabs.Root>
+          </aside>
+        )}
       </div>
 
-      {!!data?.related.length && (
+      {suggestions.length > 0 && (
         <section
           className="anime-related"
           id="anime-related"
@@ -1261,20 +1261,34 @@ export function AnimeDetails() {
         >
           <div className="anime-section-head">
             <div>
-              <h2 id="anime-related-title">Related anime</h2>
+              <h2 id="anime-related-title">
+                {recommendations.length ? "You may also like" : "Related anime"}
+              </h2>
             </div>
           </div>
           <ul className="anime-related-grid">
-            {data.related.map((item) => (
-              <li key={mediaKey(item)} className="anime-related-card">
+            {suggestions.map((item) => (
+              <li
+                key={mediaKey(item)}
+                className="anime-related-card"
+                data-blur={
+                  item.isAdult && settings?.privacy.blurAdultContent
+                    ? "true"
+                    : undefined
+                }
+              >
                 <Link
                   className="anime-related-link"
-                  to={`/media/${item.source}/${item.kind}/${encodeURIComponent(item.sourceId)}?${new URLSearchParams({ source: selected })}`}
+                  to={animeDetailsHref(item, selected)}
                 >
                   <div className="anime-related-art">
-                    {item.images.poster ? (
+                    {item.images.backdrop || item.images.poster ? (
                       <img
-                        src={item.images.poster}
+                        src={
+                          item.images.backdrop ??
+                          item.images.poster ??
+                          undefined
+                        }
                         alt=""
                         loading="lazy"
                         referrerPolicy="no-referrer"
@@ -1312,11 +1326,8 @@ export function AnimeDetails() {
 function LinkList({ links }: { links: PlaybackSource[] }) {
   return (
     <ol className="anime-episode-list">
-      {links.map((link, index) => (
+      {links.map((link) => (
         <li key={link.locator}>
-          <span className="anime-episode-number">
-            {String(index + 1).padStart(2, "0")}
-          </span>
           <div className="anime-episode-thumb" aria-hidden="true">
             <ExternalLink size={13} />
           </div>
@@ -1324,7 +1335,6 @@ function LinkList({ links }: { links: PlaybackSource[] }) {
             <h3>{link.label ?? link.kind}</h3>
             <span>{link.kind}</span>
           </div>
-          <span className="anime-episode-runtime" />
           <div className="anime-row-actions">
             <button
               type="button"

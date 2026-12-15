@@ -41,5 +41,6 @@ if (process.isMainFrame)
       toggleMaximize: player.toggleMaximize,
       setInteractive: player.setInteractive,
       setQuality: player.setQuality,
+      setAnimeProvider: player.setAnimeProvider,
     },
   });

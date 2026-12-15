@@ -12,6 +12,8 @@ export function AnimeFeature({
   index,
   onChange,
   blurAdult,
+  renderKicker,
+  sourceLabel,
   renderPrimaryAction,
 }: {
   items: MediaItem[];
@@ -20,6 +22,8 @@ export function AnimeFeature({
   index: number;
   onChange: (value: number) => void;
   blurAdult: boolean;
+  renderKicker?: (item: MediaItem) => ReactNode;
+  sourceLabel?: (item: MediaItem) => string | undefined;
   renderPrimaryAction?: (item: MediaItem) => ReactNode;
 }) {
   const [failedArt, setFailedArt] = useState<string[]>([]);
@@ -29,6 +33,7 @@ export function AnimeFeature({
   }>();
   const item = items[index] ?? items[0];
   if (!item) return null;
+  const providerName = sourceLabel?.(item);
   const screen = kind !== "anime";
   const label =
     kind === "movie" ? "movie" : kind === "tv" ? "TV show" : "anime";
@@ -80,7 +85,8 @@ export function AnimeFeature({
       )}
       <div className="anime-feature-copy" aria-live="polite">
         <span>
-          {item.year ??
+          {renderKicker?.(item) ??
+            item.year ??
             (kind === "movie" ? "Movie" : kind === "tv" ? "TV show" : "Anime")}
           {items.length > 1 && ` · ${active + 1} of ${items.length}`}
         </span>
@@ -91,11 +97,16 @@ export function AnimeFeature({
           <Link
             className="anime-feature-link"
             data-anime-return={`feature:${mediaKey(item)}`}
-            to={screen ? screenDetailsHref(item) : animeDetailsHref(item, source)}
+            to={
+              screen ? screenDetailsHref(item) : animeDetailsHref(item, source)
+            }
           >
             {kind === "movie" ? "View details" : "View episodes"}
           </Link>
         </div>
+        {providerName && (
+          <p className="nova-home-hero-source">Using {providerName}</p>
+        )}
       </div>
       {items.length > 1 && (
         <div className="anime-feature-controls">

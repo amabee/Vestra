@@ -115,6 +115,14 @@ function mapCharacters(media: AnilistMedia): CastMember[] {
           name: node.name?.full ?? "Unknown",
           role: edge.role ?? null,
           image: node.image?.medium ?? null,
+          japaneseVoiceActors: [
+            ...new Set(
+              (edge.voiceActors ?? []).flatMap((actor) => {
+                const name = actor?.name?.full?.trim();
+                return name ? [name] : [];
+              }),
+            ),
+          ],
         },
       ];
     })
@@ -163,15 +171,81 @@ export function normaliseAnimeDetails(media: AnilistMedia): MediaDetails {
     })
     .slice(0, 12);
 
+  const seen = new Set([media.id]);
+  const recommendations = (media.recommendations?.nodes ?? []).flatMap(
+    (entry) => {
+      const node = entry?.mediaRecommendation;
+      if (
+        node?.type !== "ANIME" ||
+        (entry.rating ?? 0) <= 0 ||
+        seen.has(node.id)
+      )
+        return [];
+      seen.add(node.id);
+      return [normaliseAnime(node)];
+    },
+  );
+
+  const episodes = new Map<
+    number,
+    MediaDetails["seasons"][number]["episodes"][number]
+  >();
+  for (const entry of media.streamingEpisodes ?? []) {
+    const match = /^Episode\s+(\d+)(?:\s*[-–—:]\s*(.+))?$/i.exec(
+      entry?.title?.trim() ?? "",
+    );
+    const number = Number(match?.[1]);
+    if (
+      !match ||
+      !Number.isInteger(number) ||
+      number < 1 ||
+      number > 10000 ||
+      episodes.has(number)
+    )
+      continue;
+    let still = null;
+    try {
+      const url = new URL(entry.thumbnail ?? "");
+      if (url.protocol === "https:" && !url.username && !url.password)
+        still = url.href;
+    } catch {
+      // Some official entries do not include an image.
+    }
+    if (!still && !match?.[2]) continue;
+    episodes.set(number, {
+      id: String(number),
+      seasonNumber: 1,
+      episodeNumber: number,
+      title: match?.[2] ?? null,
+      overview: null,
+      still,
+      airDate: null,
+      durationSeconds: media.duration ? media.duration * 60 : null,
+    });
+  }
+
   return {
     ...normaliseAnime(media),
     tagline: null,
     // AniList has no age-rating system beyond an adult flag.
     certification: media.isAdult ? "18+" : null,
     cast: mapCharacters(media),
-    // AniList exposes episode counts, not a full episode list, so seasons stay empty.
-    seasons: [],
+    seasons: episodes.size
+      ? [
+          {
+            id: "1",
+            seasonNumber: 1,
+            title: null,
+            episodeCount: media.episodes ?? episodes.size,
+            poster: null,
+            episodes: [...episodes.values()].sort(
+              (a, b) => a.episodeNumber - b.episodeNumber,
+            ),
+          },
+        ]
+      : [],
     related,
+    recommendations,
     studios: (media.studios?.nodes ?? []).map((s) => s.name),
     countries: media.countryOfOrigin ? [media.countryOfOrigin] : [],
     languages: [],

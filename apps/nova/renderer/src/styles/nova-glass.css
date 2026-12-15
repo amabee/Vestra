@@ -473,7 +473,7 @@
   background: var(--nova-glass-surface);
 }
 
-.anime-details :is(.anime-information, .anime-tabs, .anime-episode-list li, .screen-episode-row) {
+.anime-details :is(.anime-information, .anime-tabs, .screen-episode-row) {
   background: var(--nova-glass-surface);
 }
 
@@ -486,7 +486,7 @@
   border-color: var(--nova-glass-line);
 }
 
-.anime-details :is(.anime-tab.is-active, .screen-provider-options [aria-pressed="true"]) {
+.anime-details .anime-tab.is-active {
   color: var(--color-base-content);
   background: var(--nova-glass-highlight);
   border-color: var(--nova-glass-accent);
@@ -511,4 +511,314 @@
 :root[data-glass="on"] :is(.hub-explore-toolbar, .screen-browse-filters, .anime-details .anime-tabs) {
   background: color-mix(in srgb, var(--nova-glass-surface) 92%, transparent);
   backdrop-filter: blur(8px);
+}
+
+/* Anime show details lead with the artwork and put episodes directly below it. */
+.nova-media-page.anime-show-details > .anime-hero {
+  min-height: 0;
+}
+
+.anime-show-details .anime-navigation {
+  position: relative;
+  z-index: 2;
+  padding-inline: var(--nova-media-gutter);
+}
+
+.anime-show-details .anime-navigation .anime-text-button {
+  color: inherit;
+}
+
+.anime-show-details .anime-hero-body {
+  display: flex;
+  align-items: end;
+  min-height: clamp(17rem, 34vh, 23rem);
+  padding: clamp(1.2rem, 3.5vh, 2.5rem) var(--nova-media-gutter) clamp(1.35rem, 3vh, 2.25rem);
+}
+
+:root[data-media-banner-size="medium"] .anime-show-details .anime-hero-body {
+  min-height: 17rem;
+}
+
+:root[data-media-banner-size="small"] .anime-show-details .anime-hero-body {
+  min-height: 0;
+  padding-block-start: 1.5rem;
+}
+
+.anime-show-details .anime-introduction {
+  display: block;
+  max-width: 41rem;
+}
+
+.anime-show-details .anime-introduction h1 {
+  max-width: 17ch;
+  font-size: clamp(2.9rem, 6vw, 5.4rem);
+  line-height: 0.97;
+  text-wrap: pretty;
+}
+
+.anime-show-details .anime-synopsis p {
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.anime-show-details .anime-actions {
+  margin-top: 1.25rem;
+}
+
+.anime-show-details .anime-hero:has(.anime-backdrop img) {
+  --anime-muted: #e0dbd8;
+  color: #faf6f1;
+  background: #151721;
+}
+
+.anime-show-details .anime-hero:has(.anime-backdrop img) :is(.anime-score, .anime-status-pill, .anime-alternative, .anime-synopsis .anime-text-button) {
+  color: #f3d8c9;
+}
+
+.anime-show-details .anime-hero:has(.anime-backdrop img) .anime-playback-provider strong {
+  color: inherit;
+}
+
+.anime-show-details .anime-hero:has(.anime-backdrop img) .anime-actions > button {
+  background: rgb(15 17 23 / 76%);
+  color: inherit;
+  border-color: rgb(255 255 255 / 28%);
+}
+
+.anime-show-details .anime-backdrop[data-has-backdrop="false"] img {
+  object-position: right 32% !important;
+  mask-image: linear-gradient(90deg, transparent 35%, black 71%);
+}
+
+.anime-show-details .anime-backdrop:not(.is-blurred) img {
+  filter: none;
+}
+
+.anime-show-details .anime-backdrop::after {
+  background:
+    linear-gradient(90deg, #13151fe8 0%, #13151fba 38%, #13151f2b 76%),
+    linear-gradient(0deg, #13151fe8, transparent 66%),
+    linear-gradient(180deg, #13151fc7, transparent 35%);
+}
+
+.anime-show-details .anime-series-progress {
+  max-width: 12rem;
+}
+
+@media (max-width: 650px) {
+  .anime-show-details .anime-tools-popover {
+    position: fixed;
+    position-area: none;
+    inset: auto 1rem 1rem;
+    margin: 0;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+
+  .anime-show-details .anime-hero-body {
+    min-height: 19rem;
+    padding-block-start: 3.5rem;
+  }
+
+  .anime-show-details .anime-backdrop::after {
+    background: linear-gradient(0deg, #13151f 4%, #13151fe8 42%, #13151f48 100%);
+  }
+}
+
+.anime-show-details .anime-show-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 24%);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.anime-show-details .anime-show-content:not(:has(.anime-information)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.anime-show-details .anime-information {
+  padding: 1rem;
+  border: 1px solid var(--nova-glass-line);
+  border-radius: 0.75rem;
+}
+
+.anime-about-controls {
+  display: flex;
+  gap: 1.1rem;
+  border-bottom: 1px solid var(--nova-glass-line);
+  margin-bottom: 0.8rem;
+}
+
+.anime-about-controls button {
+  min-height: 2.6rem;
+  padding-inline: 0.2rem;
+  font-size: 0.875rem;
+  border-bottom: 2px solid transparent;
+  color: var(--anime-muted);
+}
+
+.anime-about-controls [aria-selected="true"] {
+  border-color: var(--nova-glass-accent);
+  color: var(--color-base-content);
+}
+
+.anime-show-details .anime-about-summary {
+  max-height: 9.75rem;
+  overflow: auto;
+  padding-inline-end: 0.25rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.anime-show-details .anime-information .anime-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.anime-episode-selectors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-bottom: 0.85rem;
+}
+
+.anime-episode-selectors .anime-season-label {
+  display: grid;
+  gap: 0.2rem;
+  width: auto;
+  max-width: min(100%, 18rem);
+  color: var(--anime-muted);
+  font-size: 0.75rem;
+}
+
+.anime-episode-selectors select {
+  min-height: 2.65rem;
+  max-width: 100%;
+}
+
+.anime-episode-filters {
+  margin-block: -0.25rem 0.55rem;
+}
+
+.anime-episode-filters summary {
+  width: fit-content;
+  padding-block: 0.35rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  color: var(--anime-muted);
+}
+
+.anime-episode-filters summary:focus-visible {
+  outline: 2px solid var(--nova-glass-accent);
+  outline-offset: 3px;
+}
+
+.anime-show-details .anime-toolbar {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  margin-bottom: 0.8rem;
+}
+
+/* Episode rows follow the page scroll, with no separate scrolling surface. */
+.anime-show-details .anime-episode-shelf {
+  gap: 0;
+}
+
+.anime-show-details .anime-episode-shelf li {
+  padding: 0.8rem 0.45rem;
+  border-radius: 0;
+}
+
+.anime-show-details .anime-episode-shelf .anime-episode-current {
+  border-color: var(--nova-glass-accent);
+}
+
+.anime-show-details .anime-row-actions {
+  flex-wrap: wrap;
+}
+
+.anime-card-runtime {
+  position: absolute;
+  inset: auto 0.4rem 0.4rem auto;
+  padding: 0.13rem 0.33rem;
+  color: white;
+  background: rgb(0 0 0 / 82%);
+  border-radius: 0.25rem;
+  font-size: 0.72rem;
+}
+
+.anime-show-details .anime-related {
+  margin-top: 1.9rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--nova-glass-line);
+}
+
+.anime-show-details .anime-related-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+}
+
+.anime-show-details .anime-related-art {
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+}
+
+.anime-show-details .anime-related-art img {
+  object-position: center 30%;
+}
+
+.anime-characters ul {
+  list-style: none;
+  padding: 0;
+}
+
+.anime-characters li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-block: 0.55rem;
+  font-size: 0.8rem;
+}
+
+.anime-characters li + li {
+  border-top: 1px solid var(--nova-glass-line);
+}
+
+.anime-characters li :is(img, svg) {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.anime-characters li strong,
+.anime-characters li span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.anime-characters li span {
+  margin-top: 0.2rem;
+  color: var(--anime-muted);
+}
+
+.anime-show-details [data-blur="true"] .anime-related-art img,
+.anime-show-details[data-adult-blurred="true"] .anime-characters img {
+  filter: blur(16px);
+}
+
+@media (max-width: 980px) {
+  .anime-show-details .anime-show-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .anime-show-details .anime-related-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  }
 }

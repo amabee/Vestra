@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
+import { rememberedShowProvider } from "@/lib/show-provider";
 import {
   useSettings,
   useWatchlist,
@@ -25,6 +26,7 @@ import {
 } from "@/components/media/anime-hub-cards";
 import { AnimeFeature } from "@/components/media/anime-feature";
 import "@/styles/nova-glass.css";
+import "./home-cinema.css";
 import { animeHomeModel } from "@/components/media/anime-hub-model";
 import { playlistKey } from "@/components/media/playlist-picker";
 
@@ -122,8 +124,8 @@ export function HomeRoute() {
     discovery.data?.sections.find((section) => section.id === "trending")
       ?.items ?? [];
   const candidates = [
-    ...trending.map(({ item }) => item),
     ...continueWatching.map(({ item }) => item),
+    ...trending.map(({ item }) => item),
     ...model.groups.flatMap(({ items }) => items.map(({ item }) => item)),
   ].filter((item) => item.isAdult !== true);
   const byTitle = new Map<string, MediaItem>();
@@ -135,8 +137,23 @@ export function HomeRoute() {
   }
   const featured = [...byTitle.values()]
     .filter((item) => item.images.backdrop || item.images.poster)
-    .sort((a, b) => Number(!!b.images.backdrop) - Number(!!a.images.backdrop))
     .slice(0, 5);
+  const resumeByTitle = new Map(
+    continueWatching.map(({ item, progress }) => [mediaKey(item), progress]),
+  );
+  const providerFor = (item: MediaItem) =>
+    rememberedShowProvider(item) ?? hub.provider;
+  const canPlay = (item: MediaItem) => {
+    const provider = providerFor(item);
+    return provider === "local"
+      ? hub.hasLocal
+      : !!hub.sources.data?.some((source) => source.id === provider);
+  };
+  const sourceName = (item: MediaItem) =>
+    providerFor(item) === "local"
+      ? "Local files"
+      : hub.sources.data?.find((source) => source.id === providerFor(item))
+          ?.name;
   const savedKeys = new Set(
     (watchlist.data ?? []).map(({ ref }) => mediaKey(ref)),
   );
@@ -144,7 +161,7 @@ export function HomeRoute() {
     controls.actions.isPending &&
     mediaKey(controls.actions.variables.item) === mediaKey(item);
   const play = (item: MediaItem) =>
-    controls.actions.mutate({ item, provider: hub.provider });
+    controls.actions.mutate({ item, provider: providerFor(item) });
   const cards = (
     rows: {
       item: MediaItem;
@@ -179,12 +196,13 @@ export function HomeRoute() {
             season: null,
             format: null,
           }}
-          provider={hub.provider}
+          provider={providerFor(row.item)}
           status={row.status}
           percent={resume ? row.progress?.percent : undefined}
           landscape={resume}
+          glassCaption={resume}
           onPlay={() => play(row.item)}
-          disabled={!hub.available}
+          disabled={!canPlay(row.item)}
           busy={playing(row.item)}
           onRemoveContinue={
             resume
@@ -212,16 +230,31 @@ export function HomeRoute() {
           index={featureIndex}
           onChange={setFeatureIndex}
           blurAdult={settings.privacy.blurAdultContent}
+          renderKicker={(item) => {
+            if (!resumeByTitle.has(mediaKey(item))) return null;
+            const saved = resumeByTitle.get(mediaKey(item));
+            const remaining = saved
+              ? Math.ceil((saved.durationSeconds - saved.positionSeconds) / 60)
+              : 0;
+            return [
+              "Continue watching",
+              saved?.episodeNumber != null
+                ? `Episode ${saved.episodeNumber}`
+                : null,
+              remaining > 0 ? `${remaining} min left` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+          }}
+          sourceLabel={sourceName}
           renderPrimaryAction={(item) => {
-            const resume = continueWatching.some(
-              (row) => mediaKey(row.item) === mediaKey(item),
-            );
+            const resume = resumeByTitle.has(mediaKey(item));
             return (
               <button
                 type="button"
                 className="nova-home-play"
                 aria-label={`${resume ? "Resume" : "Play"} featured anime: ${item.title}`}
-                disabled={!hub.available || controls.actions.isPending}
+                disabled={!canPlay(item) || controls.actions.isPending}
                 onClick={() => play(item)}
               >
                 <Play size={16} aria-hidden="true" />

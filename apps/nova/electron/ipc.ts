@@ -425,6 +425,7 @@ export function registerDataIpc(): void {
 
     if (
       (ref.kind === "movie" || ref.kind === "tv") &&
+      selectedSource !== "builtin" &&
       (getStreamSourceRegistry().get(ref.source) ||
         (ref.source.startsWith("ext-") && !getProviderRegistry().forRef(ref)))
     ) {

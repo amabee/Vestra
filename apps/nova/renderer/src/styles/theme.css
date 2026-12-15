@@ -376,15 +376,13 @@
   display: none;
 }
 :root[data-episode-cards="off"] .anime-episode-list li {
-  grid-template-columns: 1.5rem minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   min-height: 4rem;
 }
 :root[data-smaller-episode-cards="on"] .anime-episode-list li {
+  --episode-art-width: 6rem;
   min-height: 4rem;
   padding-block: 0.4rem;
-}
-:root[data-smaller-episode-cards="on"] .anime-episode-thumb {
-  max-width: 5.5rem;
 }
 :root[data-media-banner-size="medium"] .anime-hero-body {
   grid-template-columns: 9rem minmax(0, 1fr);

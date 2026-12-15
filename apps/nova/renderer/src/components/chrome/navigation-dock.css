@@ -1,0 +1,86 @@
+[data-floating-dock] > main {
+  padding-block-end: 6rem;
+}
+
+.nova-dock {
+  position: absolute;
+  z-index: 15;
+  inset-inline: 0;
+  inset-block-end: 0.75rem;
+  padding-inline: 0.5rem;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.nova-dock [role="tablist"] {
+  pointer-events: auto;
+  background: rgb(15 35 43 / 96%);
+  border-color: #9dbeb873;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 35%);
+}
+
+.nova-dock [role="tab"] > span {
+  background: #214856;
+}
+
+.nova-dock [role="tab"][aria-selected="true"] > span {
+  background: #38616a;
+}
+
+.nova-dock [role="tab"][aria-selected="true"] > span > span:last-child {
+  background-color: #ff8882;
+}
+
+.nova-dock-glyph {
+  width: 48%;
+  height: 48%;
+  color: #e0ebe7;
+  fill: rgb(157 190 184 / 19%);
+  stroke-width: 1.65;
+}
+
+.nova-dock [role="tab"]:is(:hover, :focus-visible, [aria-selected="true"]) .nova-dock-glyph {
+  color: #ffb3a7;
+  fill: rgb(255 136 130 / 22%);
+}
+
+.nova-dock-more {
+  pointer-events: auto;
+  position: absolute;
+  bottom: calc(100% + 0.35rem);
+  inset-inline: 0;
+  width: min(24rem, calc(100% - 1rem));
+  max-height: min(22rem, 50vh);
+  margin-inline: auto;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+  padding: 0.65rem;
+  border: 1px solid #9dbeb859;
+  border-radius: 0.75rem;
+  background: #142f39;
+  color: #f6f3ed;
+}
+
+.nova-dock-more a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.35rem;
+}
+
+.nova-dock-more a:is(:hover, [aria-current="page"]) {
+  background: #214856;
+}
+
+.nova-dock-more .nova-sidebar-account {
+  grid-column: 1 / -1;
+}
+
+.nova-dock-more .nova-sidebar-account > div {
+  position: static;
+  margin: 0;
+}

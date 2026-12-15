@@ -1,4 +1,8 @@
 import { z } from "zod";
+import type {
+  AnimePlayerProviders,
+  AnimeProviderChoice,
+} from "../../../shared/anime";
 import {
   pluginSummarySchema,
   pluginPanelSchema,
@@ -333,6 +337,8 @@ interface RawBridge {
     setInteractive: (interactive: boolean) => Promise<unknown>;
     setQuality: (locator: string) => Promise<unknown>;
     onQuality: (listener: (locator: string) => void) => () => void;
+    setAnimeProvider: (choice: AnimeProviderChoice) => Promise<unknown>;
+    onAnimeProvider: (listener: (choice: unknown) => void) => () => void;
     onNowPlaying: (listener: (value: unknown) => void) => () => void;
     onCommand: (listener: (command: string) => void) => () => void;
   };
@@ -504,6 +510,7 @@ export interface NowPlaying {
   streamSource: string | null;
   /** The stream playing now: the source itself, or the chosen quality. */
   activeStream: string | null;
+  animeProviders?: AnimePlayerProviders;
 }
 
 export type PlayerCommand =
@@ -1287,6 +1294,17 @@ export const bridge = {
 
     onQuality: (listener: (locator: string) => void): (() => void) =>
       raw().player.onQuality(listener),
+
+    setAnimeProvider: async (choice: AnimeProviderChoice): Promise<void> => {
+      await raw().player.setAnimeProvider(choice);
+    },
+
+    onAnimeProvider: (
+      listener: (choice: AnimeProviderChoice) => void,
+    ): (() => void) =>
+      raw().player.onAnimeProvider((choice) =>
+        listener(choice as AnimeProviderChoice),
+      ),
   },
 };
 

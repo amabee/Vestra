@@ -29,7 +29,7 @@ import {
  * hover, so nothing is lost.
  */
 
-const SECTIONS = [
+export const navigationSections = [
   {
     label: "Browse",
     items: [
@@ -70,7 +70,7 @@ export function NavRail() {
       className="nova-nav-rail select-none flex min-h-0 shrink-0 flex-col items-center gap-4 border-r rule py-4"
     >
       <div className="nova-nav-sections flex min-h-0 w-full flex-col items-center gap-6 overflow-y-auto overflow-x-hidden">
-        {SECTIONS.map((section) => (
+        {navigationSections.map((section) => (
           <div key={section.label} className="flex flex-col items-center gap-1">
             {section.items
               .filter(
@@ -87,11 +87,12 @@ export function NavRail() {
         <details className="relative">
           <summary className="cursor-pointer px-2 py-1 text-xs">More</summary>
           <div className="absolute left-full bottom-0 z-30 grid gap-1 border rule bg-base-200 p-2 min-w-40">
-            {SECTIONS.flatMap<{
-              to: string;
-              label: string;
-              icon: typeof Compass;
-            }>((s) => [...s.items])
+            {navigationSections
+              .flatMap<{
+                to: string;
+                label: string;
+                icon: typeof Compass;
+              }>((s) => [...s.items])
               .filter((item) =>
                 unpinned.includes(item.to as (typeof unpinned)[number]),
               )

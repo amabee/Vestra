@@ -48,6 +48,7 @@ export const appearanceSettingsSchema = z.object({
     ])
     .default("default"),
   mediaBannerSize: z.enum(["large", "medium", "small"]).default("large"),
+  navigationLayout: z.enum(["dock", "sidebar"]).default("dock"),
   expandSidebarOnHover: z.boolean().default(false),
   opaqueSidebar: z.boolean().default(false),
   hideTopNavbar: z.boolean().default(false),

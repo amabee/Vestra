@@ -9,6 +9,7 @@ import {
 import { bridge } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
 import { keys } from "@/lib/queries";
+import { rememberShowProvider } from "@/lib/show-provider";
 import type { AnimeSourceEpisodes } from "../../../../shared/anime";
 
 export function animeResume(
@@ -84,6 +85,7 @@ export function useAnimeActions() {
           "No playable episodes matched. Open details or try the source matches below.",
         );
       const resume = animeResume(result.item, result.queue, progress);
+      rememberShowProvider(item, provider);
       usePlayer
         .getState()
         .open(result.item, result.queue, resume.index, resume.startAt);

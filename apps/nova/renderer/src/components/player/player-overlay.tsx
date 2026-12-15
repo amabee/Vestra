@@ -2,13 +2,19 @@ import { playbackIssue } from "../../../../shared/playback-errors";
 import {
   PlaybackCheckpoint,
   playbackSourceLink,
+  matchingPlaybackEpisode,
+  sourceRecoveryResume,
+  screenProviderQueue,
 } from "@/lib/playback-recovery";
 import { usePlaybackPersistence } from "./use-playback-persistence";
 import { mediaKey, type MediaItem } from "@vestra/types";
 import { preferChapters, skipRangesFromChapters } from "@vestra/core/chapters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { rememberShowProvider } from "@/lib/show-provider";
+import { AnimeProviderMenu } from "./anime-provider-menu";
+import type { AnimeProviderChoice } from "../../../../shared/anime";
 
 import { VideoLoader } from "./video-loader";
 import { getSubtitleColor, getSubtitleFont } from "./subtitle-style";
@@ -63,8 +69,21 @@ async function resumeSecondsFor(
 export function PlayerOverlay() {
   const { item, queue, index, next, previous, close } = usePlayer();
   const sessionId = usePlayer((state) => state.sessionId);
+  const carriedDuration = usePlayer((state) => state.carriedDuration);
+  const startAt = usePlayer((state) => state.startAt);
   const source = queue[index] ?? null;
   const navigate = useNavigate();
+  const locationRef = useLatest(useLocation());
+  const providerRequest = useRef<AnimeProviderChoice | null>(null);
+  const [providerFeedback, setProviderFeedback] = useState<{
+    sessionId: number;
+    pending: string | null;
+    error: string | null;
+  } | null>(null);
+  const [fallbackProviderSession, setFallbackProviderSession] = useState<
+    number | null
+  >(null);
+  const fallbackSourcesOpen = fallbackProviderSession === sessionId;
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -107,6 +126,81 @@ export function PlayerOverlay() {
 
   const settings = useSettings();
   const queryClient = useQueryClient();
+  const animeTitle = item?.kind === "anime" ? item : null;
+  const screenTitle =
+    item?.kind === "tv" || item?.kind === "movie" ? item : null;
+  const canSwitchProvider = !!(animeTitle || screenTitle);
+  const screenSources = useQuery({
+    queryKey: ["screen-sources", screenTitle?.kind],
+    queryFn: () =>
+      bridge.screen.sources(screenTitle?.kind === "movie" ? "movie" : "tv"),
+    enabled: !!screenTitle,
+    retry: false,
+  });
+  const animeSources = useQuery({
+    queryKey: ["anime-sources"],
+    queryFn: () => bridge.anime.sources(),
+    enabled: !!animeTitle,
+    retry: false,
+  });
+  const localAnime = useQuery({
+    queryKey: ["anime-local-files", animeTitle ? mediaKey(animeTitle) : null],
+    queryFn: () => bridge.media.resolvePlayback(animeTitle!, "builtin"),
+    enabled: !!animeTitle,
+    staleTime: 30000,
+    retry: false,
+  });
+  const localScreen = useQuery({
+    queryKey: [
+      "screen-local-files",
+      screenTitle ? mediaKey(screenTitle) : null,
+    ],
+    queryFn: () => bridge.media.resolvePlayback(screenTitle!, "builtin"),
+    enabled: !!screenTitle,
+    retry: false,
+    staleTime: 30000,
+  });
+  const providerOptions = useMemo(() => {
+    const options = (
+      (screenTitle ? screenSources.data : animeSources.data) ?? []
+    )
+      .slice(0, 99)
+      .map(({ id, name }) => ({ id, name }));
+    const files = screenTitle ? localScreen.data : localAnime.data;
+    if (files?.some((entry) => entry.kind === "file"))
+      options.push({
+        id: screenTitle ? "builtin" : "local",
+        name: "Local files",
+      });
+    return options;
+  }, [
+    screenTitle,
+    screenSources.data,
+    animeSources.data,
+    localScreen.data,
+    localAnime.data,
+  ]);
+  const activeProvider =
+    source?.kind === "file"
+      ? screenTitle
+        ? "builtin"
+        : "local"
+      : (source?.streamingProvider ?? null);
+  const animeProviders = useMemo(
+    () => ({
+      options: providerOptions,
+      active: activeProvider,
+      pending:
+        providerFeedback?.sessionId === sessionId
+          ? providerFeedback.pending
+          : null,
+      error:
+        providerFeedback?.sessionId === sessionId
+          ? providerFeedback.error
+          : null,
+    }),
+    [providerOptions, activeProvider, providerFeedback, sessionId],
+  );
   const seekStep = settings.data?.playback.seekStepSeconds ?? 10;
   const autoplayNext = settings.data?.playback.autoplayNext ?? true;
   const skipSegments = settings.data?.playback.skipSegments ?? true;
@@ -185,6 +279,7 @@ export function PlayerOverlay() {
       state.index,
       checkpoint.current.read(state.sessionId, state.startAt),
       state.renditionOverrides,
+      state.carriedDuration,
     );
   }, []);
   const changeSource = useCallback(() => {
@@ -198,6 +293,193 @@ export function PlayerOverlay() {
     state.close();
     void navigate(url);
   }, [navigate]);
+  const screenCheckpoint = useRef({ sessionId: -1, duration: 0 });
+  if (screenCheckpoint.current.sessionId !== sessionId)
+    screenCheckpoint.current = { sessionId, duration: 0 };
+  const currentDuration = usingMpv
+    ? playbackCurrent && !mpv.idle
+      ? mpv.duration
+      : 0
+    : builtinClock.session === sessionId
+      ? builtinClock.duration
+      : 0;
+  if (screenTitle && currentDuration > 0 && Number.isFinite(currentDuration))
+    screenCheckpoint.current.duration = currentDuration;
+  const choosePlaybackProvider = useCallback(
+    async (choice: AnimeProviderChoice) => {
+      const state = usePlayer.getState();
+      const current = state.item;
+      const episode = state.queue[state.index];
+      const { id, sessionId } = choice;
+      const target = providerOptions.find((option) => option.id === id);
+      if (
+        (current?.kind !== "anime" &&
+          current?.kind !== "tv" &&
+          current?.kind !== "movie") ||
+        !target ||
+        id === activeProvider ||
+        sessionId !== state.sessionId ||
+        providerRequest.current?.sessionId === sessionId
+      )
+        return;
+
+      providerRequest.current = choice;
+      setProviderFeedback({ sessionId, pending: id, error: null });
+      const stillPlaying = () => {
+        const latest = usePlayer.getState();
+        return !!latest.item && latest.sessionId === sessionId;
+      };
+
+      try {
+        const result =
+          current.kind === "anime" && id !== "local"
+            ? await bridge.anime.open(id, current)
+            : null;
+        const screenQueue =
+          current.kind === "tv" || current.kind === "movie"
+            ? screenProviderQueue(
+                id === "builtin"
+                  ? (localScreen.data ?? [])
+                  : await bridge.media.resolvePlayback(current, id),
+                id,
+              )
+            : undefined;
+        const savedDuration =
+          (current.kind === "tv" || current.kind === "movie") &&
+          episode &&
+          !screenCheckpoint.current.duration &&
+          !state.carriedDuration
+            ? await bridge.progress
+                .all()
+                .then((entries) => {
+                  const id = episode.fileId ?? episode.progressId;
+                  return id
+                    ? entries[`${mediaKey(current)}#${id}`]?.durationSeconds
+                    : undefined;
+                })
+                .catch(() => undefined)
+            : undefined;
+        if (!stillPlaying()) return;
+        const replacement =
+          (current.kind === "movie" ? screenQueue?.slice(0, 1) : screenQueue) ??
+          (id === "local"
+            ? (localAnime.data ?? []).filter((entry) => entry.kind === "file")
+            : (result?.queue ?? []));
+        const recovery = new URLSearchParams(locationRef.current.search);
+        const at =
+          current.kind === "movie"
+            ? replacement.length
+              ? {
+                  index: 0,
+                  startAt: episode
+                    ? checkpoint.current.read(sessionId, state.startAt)
+                    : null,
+                }
+              : null
+            : episode
+              ? matchingPlaybackEpisode(
+                  replacement,
+                  episode.episode,
+                  episode.season ?? 1,
+                  checkpoint.current.read(sessionId, state.startAt),
+                )
+              : recovery.has("resumeEpisode")
+                ? sourceRecoveryResume(recovery, replacement)
+                : replacement.length
+                  ? { index: 0, startAt: null }
+                  : null;
+        if (!at) {
+          setProviderFeedback({
+            sessionId,
+            pending: null,
+            error:
+              current.kind === "movie"
+                ? `${target.name} has no playable video for this film.`
+                : episode || recovery.has("resumeEpisode")
+                  ? `${target.name} has no matching episode.`
+                  : `${target.name} has no playable episodes for this title.`,
+          });
+          return;
+        }
+
+        if (result) {
+          queryClient.setQueryData(
+            ["anime-source-details", mediaKey(current), id],
+            result,
+          );
+        }
+        if (screenQueue) {
+          queryClient.setQueryData(
+            ["playback", current.source, current.kind, current.sourceId, id],
+            screenQueue,
+          );
+        }
+        rememberShowProvider(current, id);
+        const { pathname, search } = locationRef.current;
+        const detailsPath = playbackSourceLink(current, undefined, 0).split(
+          "?",
+        )[0];
+        if (pathname === detailsPath) {
+          const params = new URLSearchParams(search);
+          params.set("source", id);
+          params.delete("chooseSource");
+          params.delete("resumeEpisode");
+          params.delete("resumeSeason");
+          params.delete("resumeAt");
+          void navigate(
+            { pathname, search: params.toString() },
+            { replace: true },
+          );
+        }
+        setFallbackProviderSession(null);
+        const duration =
+          screenCheckpoint.current.duration ||
+          state.carriedDuration ||
+          savedDuration;
+        state.open(
+          current,
+          replacement,
+          at.index,
+          at.startAt,
+          {},
+          (current.kind === "tv" || current.kind === "movie") &&
+            at.startAt !== null &&
+            duration &&
+            at.startAt < duration
+            ? duration
+            : null,
+        );
+      } catch {
+        if (stillPlaying()) {
+          setProviderFeedback({
+            sessionId,
+            pending: null,
+            error: `Could not load playback from ${target.name}. Try again or choose another provider.`,
+          });
+        }
+      } finally {
+        if (providerRequest.current === choice) providerRequest.current = null;
+      }
+    },
+    [
+      activeProvider,
+      localAnime.data,
+      localScreen.data,
+      locationRef,
+      navigate,
+      providerOptions,
+      queryClient,
+    ],
+  );
+
+  useEffect(
+    () =>
+      bridge.player.onAnimeProvider((choice) => {
+        void choosePlaybackProvider(choice);
+      }),
+    [choosePlaybackProvider],
+  );
+
   const skipTimes = useQuery({
     queryKey: [
       "skip-times",
@@ -306,6 +588,7 @@ export function PlayerOverlay() {
         sessionId,
         streamSource: streamSourceLocator,
         activeStream: streamLocator ?? null,
+        animeProviders: canSwitchProvider ? animeProviders : undefined,
       })
       .catch(() => undefined);
   }, [
@@ -324,6 +607,8 @@ export function PlayerOverlay() {
     sessionId,
     streamSourceLocator,
     streamLocator,
+    canSwitchProvider,
+    animeProviders,
   ]);
 
   /**
@@ -371,13 +656,8 @@ export function PlayerOverlay() {
    * Keyboard
    * ---------------------------------------------------------------------- */
 
-  /**
-   * Shortcuts live here, not in the controls window.
-   *
-   * That window is deliberately non-focusable so it cannot steal focus from
-   * the interface, which means it never receives key events. This window has
-   * focus while playing, so it is the one that can hear them.
-   */
+  // Keep shortcuts available when the catalogue window has focus, including
+  // Chromium playback and errors before mpv creates its controls window.
   useEffect(() => {
     if (!item) return;
 
@@ -493,6 +773,10 @@ export function PlayerOverlay() {
           break;
 
         case "escape":
+          if (fallbackSourcesOpen) {
+            setFallbackProviderSession(null);
+            break;
+          }
           // Leave fullscreen first; only close the player when already windowed.
           void bridge.window
             .isFullscreen()
@@ -574,6 +858,7 @@ export function PlayerOverlay() {
     next,
     previous,
     close,
+    fallbackSourcesOpen,
   ]);
 
   /* ---------------------------------------------------------------------- *
@@ -678,6 +963,14 @@ export function PlayerOverlay() {
     mpv.duration,
   ]);
 
+  // Switching to Chromium playback also needs to hide mpv's native windows.
+  const wasUsingMpv = useRef(false);
+  useEffect(() => {
+    if (item && wasUsingMpv.current && !usingMpv)
+      void bridge.mpv.close().catch(() => undefined);
+    wasUsingMpv.current = usingMpv;
+  }, [item, usingMpv]);
+
   // Leaving the player packs both extra windows away; mpv itself keeps running
   // so the next episode does not pay for another process launch.
   useEffect(() => {
@@ -717,14 +1010,33 @@ export function PlayerOverlay() {
     ready: usingMpv
       ? playbackCurrent && !mpv.idle
       : builtinClock.session === sessionId,
+    carriedProgress:
+      carriedDuration && startAt
+        ? { position: startAt, duration: carriedDuration }
+        : undefined,
   });
 
   // Roll on when an episode finishes, if there is somewhere to go.
   useEffect(() => {
-    if (!usingMpv || !mpv.ended || !hasNext || !autoplayNext) return;
+    if (
+      !usingMpv ||
+      !playbackCurrent ||
+      !mpv.ended ||
+      !hasNext ||
+      !autoplayNext
+    )
+      return;
     persist();
     next();
-  }, [usingMpv, mpv.ended, hasNext, autoplayNext, persist, next]);
+  }, [
+    usingMpv,
+    playbackCurrent,
+    mpv.ended,
+    hasNext,
+    autoplayNext,
+    persist,
+    next,
+  ]);
 
   // Watched state is derived from progress, so refresh the views that show it.
   useEffect(() => {
@@ -733,7 +1045,44 @@ export function PlayerOverlay() {
     void queryClient.invalidateQueries({ queryKey: keys.history });
   }, [item, queryClient]);
 
-  if (!item || !source) return null;
+  if (!item) return null;
+  if (!source) {
+    return (
+      <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black p-4 text-white">
+        <div className="grid justify-items-center gap-4">
+          <h2 className="max-w-sm text-center font-serif text-3xl">
+            {item.title}
+          </h2>
+          {animeProviders.options.length ? (
+            <AnimeProviderMenu
+              providers={animeProviders}
+              onChoose={(id) => void choosePlaybackProvider({ id, sessionId })}
+              onClose={close}
+            />
+          ) : (
+            <>
+              <p role="status">
+                {(
+                  screenTitle
+                    ? screenSources.isPending || localScreen.isPending
+                    : animeSources.isPending || localAnime.isPending
+                )
+                  ? "Loading sources…"
+                  : "No playback sources available."}
+              </p>
+              <button
+                type="button"
+                className="rounded border border-white/30 px-4 py-2"
+                onClick={close}
+              >
+                Back
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const error = failed ?? (usingMpv ? mpv.error : null);
 
@@ -781,6 +1130,36 @@ export function PlayerOverlay() {
         />
       )}
 
+      {canSwitchProvider &&
+        animeProviders.options.some(({ id }) => id !== activeProvider) &&
+        (!usingMpv || fallbackSourcesOpen) && (
+          <div className="absolute right-4 top-4 z-10 text-white">
+            <button
+              type="button"
+              aria-expanded={fallbackSourcesOpen}
+              className="rounded-lg bg-black/80 px-3 py-2 text-sm hover:bg-black"
+              onClick={() =>
+                setFallbackProviderSession(
+                  fallbackSourcesOpen ? null : sessionId,
+                )
+              }
+            >
+              Source
+            </button>
+            {fallbackSourcesOpen && (
+              <div className="absolute right-0 top-full mt-2">
+                <AnimeProviderMenu
+                  providers={animeProviders}
+                  onChoose={(id) =>
+                    void choosePlaybackProvider({ id, sessionId })
+                  }
+                  onClose={() => setFallbackProviderSession(null)}
+                />
+              </div>
+            )}
+          </div>
+        )}
+
       {decision.needsMpv ? <MpvMissing reasons={decision.reasons} /> : null}
 
       {(opening || mpv.loading || mpv.buffering) && !error && (
@@ -816,7 +1195,13 @@ export function PlayerOverlay() {
             <button
               type="button"
               className="mt-6 mr-3 rounded-field border border-base-content/20 px-4 py-2 text-sm"
-              onClick={changeSource}
+              onClick={() => {
+                if (
+                  animeProviders.options.some(({ id }) => id !== activeProvider)
+                )
+                  setFallbackProviderSession(sessionId);
+                else changeSource();
+              }}
             >
               Choose another source
             </button>

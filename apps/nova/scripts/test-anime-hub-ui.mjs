@@ -10,10 +10,10 @@ const scratch = await mkdtemp(join(nova, "node_modules/.hub-ui-"));
 try {
   await build({
     stdin: {
-      contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);import {createQueryClient} from "./renderer/src/lib/query-client";import {onlineManager} from "@tanstack/react-query";onlineManager.setOnline(false);import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {AppShell} from "./renderer/src/components/chrome/app-shell";import {HomeRoute} from './renderer/src/routes/home';import {DiscoverRoute} from './renderer/src/routes/discover';import {ScheduleRoute} from './renderer/src/routes/schedule';import {usePlayer} from './renderer/src/lib/player-store';import {usePlaybackPersistence} from './renderer/src/components/player/use-playback-persistence';
+      contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);import {createQueryClient} from "./renderer/src/lib/query-client";import {onlineManager} from "@tanstack/react-query";onlineManager.setOnline(false);import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {AppShell} from "./renderer/src/components/chrome/app-shell";import {HomeRoute} from './renderer/src/routes/home';import {LibraryRoute} from './renderer/src/routes/collections';import {DiscoverRoute} from './renderer/src/routes/discover';import {ScheduleRoute} from './renderer/src/routes/schedule';import {usePlayer} from './renderer/src/lib/player-store';import {usePlaybackPersistence} from './renderer/src/components/player/use-playback-persistence';
  function Probe(){fixture.navigate=useNavigate();fixture.location=useLocation();fixture.cache=useQueryClient();fixture.player=usePlayer();return null;}
  function Persistence(){const [input,setInput]=useState({item:fixture.item('persist'),episodeId:'ep-four',episodeNumber:4,sessionId:1,position:10,duration:100,ready:true});fixture.setPlayback=setInput;usePlaybackPersistence(input);return <p>Persistence fixture</p>;}
- createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><Probe/><Routes><Route element={<AppShell/>}><Route path='/' element={<HomeRoute/>}/><Route path='/discover' element={<DiscoverRoute/>}/><Route path='/schedule' element={<ScheduleRoute/>}/><Route path='/anime' element={<p>Anime search destination</p>}/><Route path='/search' element={<p>Catalogue search destination</p>}/><Route path='/library' element={<p>Library destination</p>}/><Route path='/persistence' element={<Persistence/>}/></Route></Routes></MemoryRouter></QueryClientProvider>);`,
+ createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><Probe/><Routes><Route element={<AppShell/>}><Route path='/' element={<HomeRoute/>}/><Route path='/discover' element={<DiscoverRoute/>}/><Route path='/schedule' element={<ScheduleRoute/>}/><Route path='/anime' element={<p>Anime search destination</p>}/><Route path='/films' element={<p>Films destination</p>}/><Route path='/series' element={<p>TV destination</p>}/><Route path='/manga' element={<p>Manga destination</p>}/><Route path='/search' element={<p>Catalogue search destination</p>}/><Route path='/library' element={<LibraryRoute/>}/><Route path='/persistence' element={<Persistence/>}/></Route></Routes></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -65,7 +65,7 @@ try {
  updates:{state:async()=>({phase:'idle'}),onChanged:()=>()=>{}},
  continueShelf:{list:async()=>structuredClone(fixture.dismissed??{}),dismiss:async target=>{if(fixture.dismissFailure)throw Error('Fixture dismissal failed');fixture.dismissed??={};fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(fixture.dismissed);},restore:async target=>{delete fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(fixture.dismissed);}},settings:{get:async()=>{if(fixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(fixtureDefaults);},onChanged:(listener)=>{(fixture.settingsListeners??=new Set()).add(listener);return ()=>fixture.settingsListeners.delete(listener);},patch:async(data)=>{Object.assign(fixtureDefaults.appearance,data.appearance);const updated=structuredClone(fixtureDefaults);for(const listener of fixture.settingsListeners??[])listener(updated);return updated;}},
  anime:{inventories:async()=>({}),snapshots:async(ids)=>ids.map(id=>item(String(id))),sources:async()=>[{id:'ext-one',name:'First extension'},{id:'ext-two',name:'Second extension'}],open:async(source,item)=>{fixture.opens.push({source,item});return {item,queue:[{kind:'stream',locator:'vestra-stream://fixture',priority:80,progressId:'stable-1',episode:1,label:'Episode 1'}]};},explore:async(query)=>{fixture.exploreCalls.push(query);if(fixture.exploreFail)throw Error('Discovery offline');return {genres:['Action','Comedy'],sections:[{id:'trending',title:'Trending right now',items:fixture.exploreEmpty?[]:titles},{id:'season',title:'Top anime of Fall 2026',items:fixture.exploreEmpty?[]:titles.slice(0,6)},{id:'upcoming',title:'Coming soon',items:fixture.exploreEmpty?[]:titles.slice(4,10).map(t=>({...t,releasing:false,airedEpisodes:0,item:{...t.item,status:'upcoming'}}))},{id:'movies',title:'Top anime movies',items:fixture.exploreEmpty?[]:titles.slice(8,14).map(t=>({...t,format:'MOVIE',totalEpisodes:1,airedEpisodes:1,releasing:false,item:{...t.item,status:'released'}}))}]};},schedule:async(query)=>{fixture.scheduleCalls.push(query);if(fixture.scheduleFail)throw Error('Schedule offline');const events=[{id:'one',airingAt:query.from+3600,episode:2,item:item('watching'),status:'watching',watched:false},{id:'two',airingAt:query.from+90000,episode:1,item:item('planned'),status:'planned',watched:true}];return {events:fixture.scheduleEmpty?[]:events.filter(event=>query.status==='all'||event.status===query.status),tracked:2,unmatched:[],truncated:false};}},
- library:{files:async()=>[]},
+ library:{files:async()=>[],entries:async()=>[{item:{...item('film'),kind:'movie',title:'Local film'},matched:true,files:[{addedAt:1}],totalBytes:50},{item:item('watching'),matched:true,files:[{addedAt:2}],totalBytes:50}]},
  watchlist:{list:async()=>structuredClone(fixture.watchlist),add:async(item,status='planned')=>{const old=fixture.watchlist.find(row=>row.ref.sourceId===item.sourceId);if(old){old.status=status;old.updatedAt=Date.now();}else fixture.watchlist.push({ref:item,snapshot:item,status,addedAt:Date.now(),updatedAt:Date.now()});return structuredClone(fixture.watchlist);},remove:async()=>{}},
  history:{list:async()=>structuredClone(fixture.history),add:async(input)=>{fixture.historyWrites.push(input);return []; }},
  progress:{all:async()=>structuredClone(fixture.progress),save:async(input)=>{fixture.saves.push(input);const result={...input,percent:input.positionSeconds/input.durationSeconds,completed:input.positionSeconds/input.durationSeconds>=.9,updatedAt:Date.now()};fixture.progress[input.ref.source+':anime:'+input.ref.sourceId+'#'+input.episodeId]=result;return result;}},
@@ -88,6 +88,9 @@ try {
  await until('document.querySelector("#continue-heading") && document.querySelectorAll(".hub-card").length>=5');
  await until('document.querySelector(".nova-home .anime-feature h2") && document.querySelector("#trending-heading")');
  const homeFeature=await run('document.querySelector(".nova-home .anime-feature h2").textContent');
+ assert.equal(homeFeature,'Watching Anime');
+ assert.match(await run('document.querySelector(".nova-home .anime-feature-copy > span").textContent'),/Continue watching · Episode 1/);
+ assert.equal(await run('!!document.querySelector(".nova-home [data-glass-caption] .hub-card-caption")'),true);
  await run('[...document.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Next featured anime").click()');
  assert.notEqual(await run('document.querySelector(".nova-home .anime-feature h2").textContent'),homeFeature);
  await run('[...document.querySelectorAll("button")].find(button=>button.getAttribute("aria-label")==="Previous featured anime").click()');
@@ -103,8 +106,22 @@ try {
  await until('fixture.location.pathname==="/anime"');
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("source")'),'ext-two');
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("q")'),'anime & manga');
- await run('[...document.querySelectorAll("nav.nova-nav-rail a")].find(link=>link.getAttribute("href")==="/library").click()');
+ await until('document.querySelector(".nova-dock [aria-label=Library]")');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).position'), 'absolute');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock")).pointerEvents'), 'none');
+ assert.equal(await run('getComputedStyle(document.querySelector(".nova-dock [role=tablist]")).pointerEvents'), 'auto');
+ assert.equal(await run('document.querySelectorAll(".nova-dock .nova-dock-glyph").length'), 8);
+ win.setContentSize(375,900);
+ await until('(()=>{const dock=document.querySelector(".nova-dock [role=tablist]").getBoundingClientRect();return innerWidth===375 && dock.left>=0 && dock.right<=innerWidth;})()');
+ for (const [label,path] of [["Films","/films"],["TV Shows","/series"],["Manga","/manga"]]) {
+   await run('Array.from(document.querySelectorAll(".nova-dock [role=tab]")).find(tab=>tab.getAttribute("aria-label")==='+JSON.stringify(label)+').click()');
+   await until('fixture.location.pathname==='+JSON.stringify(path));
+ }
+ win.setContentSize(1440,900);
+ await run('document.querySelector(".nova-dock [aria-label=Library]").click()');
  await until('fixture.location.pathname==="/library" && document.querySelector(".nova-titlebar [aria-haspopup=dialog]")');
+ await until('document.body.textContent.includes("Local film")');
+ await click('Films');await until('fixture.location.search.includes("kind=movie") && !document.querySelector("main").textContent.includes("Watching Anime")');
  await run('document.querySelector(".nova-titlebar [aria-haspopup=dialog]").click()');
  await until('document.querySelector("dialog[open] [role=option]")');
  const previousMode=await run('document.documentElement.dataset.colorMode');
@@ -115,12 +132,26 @@ try {
  await until('document.querySelector("dialog[open] [role=option]")?.textContent.includes("movie")');
  await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
  await until('fixture.location.pathname==="/search" && fixture.location.search==="?q=movie"');
- await run('[...document.querySelectorAll("nav.nova-nav-rail a")].find(link=>link.getAttribute("href")==="/").click()');
+ await run('document.querySelector(".nova-dock [aria-label=Home]").click()');
  await until('fixture.location.pathname==="/" && document.querySelector(".nova-home")');
  await run('fixture.navigate("/?source=ext-one")');
  await until('[...document.querySelectorAll("select")].find(el=>el.getAttribute("aria-label")==="Streaming extension")?.value==="ext-one"');
+ await run('fixtureBridge.settings.patch({appearance:{navigationLayout:"sidebar"}})');
+ await until('document.querySelector(".nova-nav-rail") && !document.querySelector(".nova-dock")');
  assert.equal(await run('getComputedStyle(document.querySelector(".nova-nav-rail")).userSelect'),"none");
  assert.equal(await run('document.querySelector(".nova-nav-link[aria-current=page]").draggable'),false);
+ await run('fixtureBridge.settings.patch({appearance:{navigationLayout:"dock"}})');
+ await until('document.querySelector(".nova-dock") && !document.querySelector(".nova-nav-rail")');
+ await run('document.querySelector(".nova-dock [aria-label=More]").click()');
+ await until('[...document.querySelectorAll(".nova-dock-more a")].some(a=>a.getAttribute("href")==="/schedule")');
+ assert.equal(await run('[...document.querySelectorAll(".nova-dock-more a")].some(a=>["/films","/series","/manga"].includes(a.getAttribute("href")))'),false);
+ await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+ await until('!document.querySelector(".nova-dock-more")');
+ await run('fixtureBridge.settings.patch({appearance:{unpinnedMenuItems:["/library"]}})');
+ await until('!document.querySelector(".nova-dock [aria-label=Library]")');
+ await run('document.querySelector(".nova-dock [aria-label=More]").click()');
+ await until('[...document.querySelectorAll(".nova-dock-more a")].some(a=>a.getAttribute("href")==="/library")');
+ await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));fixtureBridge.settings.patch({appearance:{unpinnedMenuItems:[]}})');
  console.log('PASS Home carousel, landscape Continue cards, shared Ctrl+K search, source retention, theme switch, and rail navigation');
  await until('document.querySelector("#continue-heading") && document.querySelectorAll(".hub-card").length>=5');
  await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Remove Watching Anime from Continue").click()');
@@ -136,11 +167,18 @@ try {
  assert.equal(await run('document.querySelector("#list-watching-heading").textContent'),'Currently watching');
  assert.equal(await run('document.querySelector("#list-planned-heading").parentElement.parentElement.textContent.includes("Planned Anime")'),true);
  await run('Array.from(document.querySelectorAll("button")).find(button=>button.getAttribute("aria-label")==="Resume Watching Anime").click()');await until('fixture.opens.length===1');assert.equal(await run('fixture.opens[0].source'),'ext-one');await until('fixture.player.queue.length===1');assert.equal(await run('fixture.player.startAt'),30);
+ await until('!document.querySelector(".nova-dock")');
+ await run('fixture.player.close()');await select('Streaming extension','ext-two');
+ await until('fixture.location.search==="?source=ext-two"');
+ await run('[...document.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")==="Resume Watching Anime").click()');
+ await until('fixture.player.item?.title==="Watching Anime"');
+ assert.equal(await run('fixture.opens.at(-1).source'),'ext-one');
  await select('List status for Watching Anime','completed');await until('document.querySelector("#list-completed-heading").parentElement.parentElement.textContent.includes("Watching Anime")');
  await run('fixture.progress["anilist:anime:55#legacy"]={ref:fixture.item("55"),episodeId:"legacy",percent:.4,positionSeconds:40,durationSeconds:100,completed:false,updatedAt:40};fixture.cache.invalidateQueries({queryKey:["progress"]})');await until('document.getElementById("root").textContent.includes("Anime 55")');
  console.log('PASS Home saved-list shelves, status changes, real progress, legacy title recovery and resume handoff');
  await run('fixture.navigate("/discover?source=ext-two")');await until('document.querySelectorAll("#explore-trending-heading").length===1');
  assert.equal(await run('document.querySelectorAll(".hub-airing").length>0'),true);assert.equal(await run('document.querySelector(".hub-feature").textContent.includes("3 / 12 aired")'),true);
+ await click('After darkMystery');await until('fixture.exploreCalls.at(-1).genre==="Mystery"');
  await select('Genre','Action');await until('fixture.exploreCalls.at(-1).genre===\"Action\"');await select('Release year','2026');await until('fixture.exploreCalls.at(-1).year===2026');await select('Release status','FINISHED');await until('fixture.exploreCalls.at(-1).status===\"FINISHED\"');await select('Season','SUMMER');await until('fixture.exploreCalls.at(-1).season===\"SUMMER\"');await select('Format','MOVIE');
  await until('fixture.exploreCalls.at(-1).format==="MOVIE"');assert.equal(await run('fixture.exploreCalls.at(-1).genre'),'Action');assert.equal(await run('fixture.exploreCalls.at(-1).year'),2026);assert.equal(await run('fixture.location.search.includes("status=FINISHED")'),true);
  await run('Array.from(document.querySelectorAll("button")).find(button=>button.getAttribute("aria-label")==="Next Trending right now").click()');await until('document.querySelector("#explore-trending-heading").parentElement.parentElement.querySelector(".hub-carousel").scrollLeft>0');

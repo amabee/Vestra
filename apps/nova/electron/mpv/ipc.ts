@@ -1,3 +1,4 @@
+import type { AnimePlayerProviders } from "../../shared/anime";
 import { handleIpc } from "../ipc-security";
 import { playbackDiagnostics } from "../playback-diagnostics";
 import {
@@ -47,6 +48,7 @@ const overlay = new MpvOverlay();
 interface NowPlaying {
   loading?: boolean;
   playbackError?: string | null;
+  animeProviders?: AnimePlayerProviders;
   title: string;
   episodeLabel: string | null;
   index: number;
@@ -65,6 +67,7 @@ interface NowPlaying {
 }
 
 let nowPlaying: NowPlaying | null = null;
+let playbackOwner: Electron.WebContents | null = null;
 let openRevision = 0;
 let activeStreamLocator: string | undefined;
 
@@ -347,6 +350,7 @@ export function registerMpvIpc(): void {
     overlay.setVisible(false);
     surface.setVisible(false);
     nowPlaying = null;
+    playbackOwner = null;
     if (session.running) await session.stop();
     return null;
   });
@@ -356,13 +360,31 @@ export function registerMpvIpc(): void {
    * --------------------------------------------------------------------- */
 
   /** Published by the catalogue window; read by the controls window. */
-  handle("player:set-now-playing", (_event, raw) => {
+  handle("player:set-now-playing", (event, raw) => {
     nowPlaying = parse(nowPlayingSchema, raw, "now playing") as NowPlaying;
+    playbackOwner = event.sender;
     overlay.webContents?.send("player:now-playing", nowPlaying);
     return null;
   });
 
   handle("player:get-now-playing", () => nowPlaying);
+
+  handle("player:set-anime-provider", (_event, raw) => {
+    const choice = parse(
+      z.object({ id: animeProviderId, sessionId: z.number().int().min(0) }),
+      raw,
+      "anime provider choice",
+    );
+    if (
+      choice.sessionId === nowPlaying?.sessionId &&
+      nowPlaying.animeProviders?.options.some(({ id }) => id === choice.id) &&
+      playbackOwner &&
+      !playbackOwner.isDestroyed()
+    ) {
+      playbackOwner.send("player:anime-provider", choice);
+    }
+    return null;
+  });
 
   /**
    * Actions the controls window cannot perform itself.
@@ -472,6 +494,8 @@ export function registerMpvIpc(): void {
   });
 }
 
+const animeProviderId = z.string().min(1).max(120);
+
 const nowPlayingSchema = z.object({
   loading: z.boolean().default(false),
   playbackError: z.string().max(8000).nullable().default(null),
@@ -495,6 +519,21 @@ const nowPlayingSchema = z.object({
   sessionId: z.number().int().min(0).default(0),
   streamSource: z.string().max(2000).nullable().default(null),
   activeStream: z.string().max(2000).nullable().default(null),
+  animeProviders: z
+    .object({
+      options: z
+        .array(
+          z.object({
+            id: animeProviderId,
+            name: z.string().min(1).max(200),
+          }),
+        )
+        .max(100),
+      active: animeProviderId.nullable(),
+      pending: animeProviderId.nullable(),
+      error: z.string().max(250).nullable(),
+    })
+    .optional(),
 });
 
 const commandSchema = z.enum([

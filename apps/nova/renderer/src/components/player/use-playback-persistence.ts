@@ -13,6 +13,7 @@ export function usePlaybackPersistence(input: {
   position: number;
   duration: number;
   ready: boolean;
+  carriedProgress?: { position: number; duration: number };
 }) {
   const cache = useQueryClient();
   const { data: settings } = useSettings();
@@ -30,13 +31,18 @@ export function usePlaybackPersistence(input: {
       item,
       episodeId,
       episodeNumber,
-      position: 0,
-      duration: 0,
+      position: input.carriedProgress?.position ?? 0,
+      duration: input.carriedProgress?.duration ?? 0,
       checkedList: false,
     }),
     [item, episodeId, sessionId],
   );
-  if (ready && duration > 0 && Number.isFinite(duration)) {
+  if (
+    ready &&
+    duration > 0 &&
+    Number.isFinite(duration) &&
+    !(snapshot.duration > 0 && position === 0 && input.carriedProgress)
+  ) {
     snapshot.position = position;
     snapshot.duration = duration;
   }

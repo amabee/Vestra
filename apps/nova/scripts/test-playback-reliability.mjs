@@ -88,6 +88,20 @@ test("recovery links keep source IDs as internal path data and omit stream URLs"
   assert.ok(link.startsWith("/media/ext-provider/anime/https%3A%2F%2F"));
   assert.doesNotMatch(link, /secret|cdn\.example/);
 });
+test("TV recovery retains a fractional special and rejects ambiguous matches", () => {
+  const link = playbackSourceLink(
+    { source: "ext-screen", kind: "tv", sourceId: "show" },
+    { episode: 1.5, season: 0 },
+    75,
+  );
+  const params = new URL(link, "https://vestra.example").searchParams;
+  const special = { episode: 1.5, season: 0 };
+  assert.deepEqual(
+    sourceRecoveryResume(params, [{ episode: 1.5, season: 1 }, special]),
+    { index: 1, startAt: 75 },
+  );
+  assert.equal(sourceRecoveryResume(params, [special, special]), null);
+});
 test("manga source choice is remembered per catalogue title and ignores removed sources or broken storage", () => {
   const rows = new Map();
   globalThis.localStorage = {

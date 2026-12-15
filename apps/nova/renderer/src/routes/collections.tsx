@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { mediaKey } from "@vestra/types";
-import { useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import {
   EntryList,
@@ -138,25 +138,41 @@ export function HistoryRoute() {
 
 export function LibraryRoute() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const kind = params.get("kind") ?? "";
+  const sort = params.get("sort");
   const openPlayer = usePlayer((state) => state.open);
 
   const { data: entries = [], isPending, error } = useLibraryEntries();
 
   const { data: settings } = useSettings();
-  const matched = entries
-    .filter((entry) => entry.matched)
+  const addedAt = (entry: LibraryEntry) =>
+    entry.files.reduce((latest, file) => Math.max(latest, file.addedAt), 0);
+  const visible = entries
+    .filter(
+      (entry) =>
+        (!kind || entry.item.kind === kind) &&
+        (entry.item.isAdult !== true ||
+          settings?.privacy.showAdultContent === true),
+    )
     .sort((a, b) => {
-      if (a.item.kind !== "anime" || b.item.kind !== "anime") return 0;
+      if (sort === "title") return a.item.title.localeCompare(b.item.title);
+      if (sort === "recent") return addedAt(b) - addedAt(a);
+      if (
+        !a.matched ||
+        !b.matched ||
+        a.item.kind !== "anime" ||
+        b.item.kind !== "anime"
+      )
+        return 0;
       if (settings?.appearance.animeLibrarySort === "alphabetical")
         return a.item.title.localeCompare(b.item.title);
       if (settings?.appearance.animeLibrarySort === "release")
         return (b.item.year ?? 0) - (a.item.year ?? 0);
-      return (
-        Math.max(...b.files.map((f) => f.addedAt), 0) -
-        Math.max(...a.files.map((f) => f.addedAt), 0)
-      );
+      return addedAt(b) - addedAt(a);
     });
-  const unmatched = entries.filter((entry) => !entry.matched);
+  const matched = visible.filter((entry) => entry.matched);
+  const unmatched = visible.filter((entry) => !entry.matched);
 
   const play = useMutation({
     mutationFn: async (entry: LibraryEntry) => {
@@ -167,10 +183,8 @@ export function LibraryRoute() {
         return;
       }
 
-      const sources = await bridge.media.resolvePlayback(entry.item);
-      const local = sources.find(
-        (source) => !source.locator.startsWith("http"),
-      );
+      const sources = await bridge.media.resolvePlayback(entry.item, "builtin");
+      const local = sources.find((source) => source.kind === "file");
       if (!local) throw new Error("No local source resolved for this entry.");
       openPlayer(entry.item, [local]);
     },
@@ -185,10 +199,71 @@ export function LibraryRoute() {
   return (
     <Page>
       <PageHeader
-        eyebrow="Yours"
         title="Library"
-        lead="Everything on this machine, grouped into the works the files belong to."
+        lead="Browse your indexed media and files that need identifying."
+        actions={
+          <Link className="btn btn-sm" to="/settings?section=library">
+            Manage folders
+          </Link>
+        }
       />
+      {!!entries.length && (
+        <div className="my-5 flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap gap-2" aria-label="Library categories">
+            {(
+              [
+                ["", "All media"],
+                ["movie", "Films"],
+                ["tv", "TV"],
+                ["anime", "Anime"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={kind === value}
+                className={`btn btn-sm ${kind === value ? "btn-primary" : "btn-ghost"}`}
+                onClick={() =>
+                  setParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      if (value) next.set("kind", value);
+                      else next.delete("kind");
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            Sort
+            <select
+              className="select select-sm"
+              value={sort ?? ""}
+              onChange={(event) => {
+                const value = event.target.value;
+                setParams(
+                  (current) => {
+                    const next = new URLSearchParams(current);
+                    if (value) next.set("sort", value);
+                    else next.delete("sort");
+                    return next;
+                  },
+                  { replace: true },
+                );
+              }}
+            >
+              <option value="">Library preference</option>
+              <option value="title">Title</option>
+              <option value="recent">Recently added</option>
+            </select>
+          </label>
+        </div>
+      )}
 
       {isPending ? (
         <section className="mt-10">
@@ -210,19 +285,28 @@ export function LibraryRoute() {
         </section>
       ) : (
         <>
+          {matched.length + unmatched.length === 0 && (
+            <Notice
+              title="No media in this view"
+              body="Choose another library category."
+            />
+          )}
           {matched.length > 0 ? (
             <section className="mt-8">
-              <MediaGrid>
-                {matched.map((entry) => (
-                  <MediaCard
-                    key={mediaKey(entry.item)}
-                    item={entry.item}
-                    detail={describe(entry)}
-                    onSelect={() => open(entry)}
-                    onPlay={() => play.mutate(entry)}
-                  />
-                ))}
-              </MediaGrid>
+              <SectionRule label="Identified media" count={matched.length} />
+              <div className="mt-4">
+                <MediaGrid>
+                  {matched.map((entry) => (
+                    <MediaCard
+                      key={mediaKey(entry.item)}
+                      item={entry.item}
+                      detail={describe(entry)}
+                      onSelect={() => open(entry)}
+                      onPlay={() => play.mutate(entry)}
+                    />
+                  ))}
+                </MediaGrid>
+              </div>
             </section>
           ) : null}
 
