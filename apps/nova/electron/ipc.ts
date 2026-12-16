@@ -69,8 +69,10 @@ import {
 import {
   completeInstall,
   prepareInstall,
+  type InstalledExtension,
 } from "@vestra/extension-host/install";
 import {
+  getInstalled,
   listInstalled,
   readSource,
   setInstalledEnabled,
@@ -825,35 +827,66 @@ export function registerDataIpc(): void {
     ),
   );
   handle("extensions:installed", () => listInstalled(getDriver()));
+  const deactivateExtension = async (id: string) => {
+    detachExtensionProvider(id);
+    detachStreamSourceProvider(id);
+    detachMangaSourceProvider(id);
+    detachPluginProvider(id);
+    await unloadExtension(id);
+  };
+  const activateExtension = async (
+    record: InstalledExtension,
+    source: string,
+  ) => {
+    await deactivateExtension(record.id);
+    if (record.enabled === false) return;
+    const methods = await loadExtension({
+      extensionId: record.id,
+      source,
+      grant: record.grant,
+      role: record.manifest.role,
+      discovery: !!record.manifest.discovery,
+      pluginEvents: !!record.manifest.plugin?.events.length,
+      pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
+      pluginActions: record.manifest.plugin?.panels.some(
+        (p) => p.actions.length > 0,
+      ),
+    });
+    getProviderRegistry().setEnabled(`ext-${record.id}`, true);
+    getStreamSourceRegistry().setEnabled(`ext-${record.id}`, true);
+    attachExtensionProvider(record, methods);
+    attachStreamSourceProvider(record, methods);
+    attachMangaSourceProvider(record, methods);
+    attachPluginProvider(record, methods);
+  };
+  const installAndActivate = async (
+    record: InstalledExtension,
+    source: string,
+  ) => {
+    const driver = getDriver();
+    const previous = await getInstalled(driver, record.id);
+    const previousSource = previous && (await readSource(driver, previous));
+    try {
+      await activateExtension(record, source);
+      await saveInstalled(driver, record, source);
+    } catch (error) {
+      try {
+        if (previous && previousSource !== null)
+          await activateExtension(previous, previousSource);
+        else await deactivateExtension(record.id);
+      } catch {
+        throw Error(
+          `Installation failed and the extension runtime could not be restored. Restart Vestra to retry. ${error instanceof Error ? error.message : "Activation failed."}`,
+        );
+      }
+      throw error;
+    }
+    return record;
+  };
   const extensionUpdater = new ExtensionUpdater(
     getDriver(),
     transport,
-    async (record, source) => {
-      detachExtensionProvider(record.id);
-      detachStreamSourceProvider(record.id);
-      detachMangaSourceProvider(record.id);
-      detachPluginProvider(record.id);
-      await unloadExtension(record.id);
-      if (record.enabled === false) return;
-      const methods = await loadExtension({
-        extensionId: record.id,
-        source,
-        grant: record.grant,
-        role: record.manifest.role,
-        discovery: !!record.manifest.discovery,
-        pluginEvents: !!record.manifest.plugin?.events.length,
-        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
-        pluginActions: record.manifest.plugin?.panels.some(
-          (p) => p.actions.length > 0,
-        ),
-      });
-      getProviderRegistry().setEnabled(`ext-${record.id}`, true);
-      getStreamSourceRegistry().setEnabled(`ext-${record.id}`, true);
-      attachExtensionProvider(record, methods);
-      attachStreamSourceProvider(record, methods);
-      attachMangaSourceProvider(record, methods);
-      attachPluginProvider(record, methods);
-    },
+    activateExtension,
     (id) => bundledManifestPath(bundledRoot(), id),
   );
   handle("extensions:updates", async () => [
@@ -1003,28 +1036,7 @@ export function registerDataIpc(): void {
         transport,
       );
 
-      await saveInstalled(getDriver(), record, source);
-      const methods = await loadExtension({
-        extensionId: record.id,
-        source,
-        grant: record.grant,
-        role: record.manifest.role,
-        discovery: !!record.manifest.discovery,
-        pluginEvents: !!record.manifest.plugin?.events.length,
-        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
-        pluginActions: record.manifest.plugin?.panels.some(
-          (p) => p.actions.length > 0,
-        ),
-      });
-
-      getProviderRegistry().setEnabled(`ext-${record.id}`, true);
-      getStreamSourceRegistry().setEnabled(`ext-${record.id}`, true);
-      attachExtensionProvider(record, methods);
-      attachStreamSourceProvider(record, methods);
-      attachMangaSourceProvider(record, methods);
-      attachPluginProvider(record, methods);
-
-      return record;
+      return installAndActivate(record, source);
     }),
   );
 
@@ -1135,28 +1147,7 @@ export function registerDataIpc(): void {
 
       const { record, source } = await completeUnpacked(plan, granted);
 
-      await saveInstalled(getDriver(), record, source);
-      const methods = await loadExtension({
-        extensionId: record.id,
-        source,
-        grant: record.grant,
-        role: record.manifest.role,
-        discovery: !!record.manifest.discovery,
-        pluginEvents: !!record.manifest.plugin?.events.length,
-        pluginPreviews: record.manifest.plugin?.panels.some((p) => p.previews),
-        pluginActions: record.manifest.plugin?.panels.some(
-          (p) => p.actions.length > 0,
-        ),
-      });
-
-      getProviderRegistry().setEnabled(`ext-${record.id}`, true);
-      getStreamSourceRegistry().setEnabled(`ext-${record.id}`, true);
-      attachExtensionProvider(record, methods);
-      attachStreamSourceProvider(record, methods);
-      attachMangaSourceProvider(record, methods);
-      attachPluginProvider(record, methods);
-
-      return record;
+      return installAndActivate(record, source);
     }),
   );
 
