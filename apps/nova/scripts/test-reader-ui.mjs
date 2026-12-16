@@ -138,6 +138,7 @@ try {
       searchPage: async(provider,query,page)=>{readerFixture.pageCalls??=[];readerFixture.pageCalls.push({provider,query,page});if(query==='infinite'){return {page,hasMore:page<3,items:Array.from({length:24},(_,index)=>({id:'page-'+page+'-'+index,title:'Paged Fixture '+page+' '+index}))};}return {page,hasMore:false,items:await readerFixture.bridge.manga.search(provider,query)};},
       search: async (provider,query) => { const f=window.readerFixture; f.searches??=[]; f.searches.push({provider,query});if(f.failedSource===provider)throw Error('Fixture source unavailable');if(f.slowSource===provider)await new Promise(resolve=>f.releaseSearch=resolve); if(query==='none')return []; return Array.from({length:9},(_,index)=>({id:'result-'+index,title:['A Quiet Journey','The Last Horizon','City of Lanterns','After the Rain','Moonlit Garden','A New Beginning','Paper Worlds','Beyond the Clouds','Small Adventures'][index],...(index===2?{}:{cover:provider+'-cover-'+index})})); },
       recent: async () => ({entries:[{book:{id:'recent-a',title:'A Quiet Journey',cover:'cover-recent'},progress:{chapterId:'one',page:13,updatedAt:'2026-10-29T16:00:00Z'}},{book:{id:'recent-b',title:'City of Lanterns'},progress:{chapterId:'one',page:3,updatedAt:'2026-10-29T12:00:00Z'}},{book:{id:'recent-c',title:'After the Rain',cover:'cover-broken'},progress:{chapterId:'one',page:0,updatedAt:'2026-10-28T16:00:00Z'}}],unreadable:0,truncated:false}),
+      downloadChapter: async input => {readerFixture.chapterDownload=input;if(readerFixture.failDownload)throw Error("Fixture download failed");},
       chapters: async (provider,book) => {const f=window.readerFixture;f.chapterCalls??=[];f.chapterCalls.push({provider,book}); if(f.chapterFailure)throw new Error("Chapter failure"); if(f.chapterEmpty)return [];return [{id:'one',title:'Chapter 1',chapter:'1',index:0},{id:'two',title:'Chapter 2',chapter:'2',index:1}];},
       progress: async (_p,b) => readerFixture.progressFailure ? Promise.reject(new Error('Saved progress unavailable')) : readerFixture.progressOverride ?? (b==='recent-a'?{chapterId:'one',page:13,updatedAt:'2026-10-29T16:00:00Z'}:null),
       pages: async (_p,_b,c) => {const f=readerFixture;f.pageLoads=(f.pageLoads??0)+1;if(f.pageFailure)throw Error("Error invoking remote method 'manga:pages': Error: getPages() failed: AsuraScans has locked this chapter for early access.");if(f.pageEmpty)return [];if(f.holdPages)await new Promise(resolve=>f.releasePages=resolve);const prefix=f.expirePages?((f.pageGeneration=(f.pageGeneration??0)+1)===1?'expired-':'fresh-'):'';return Array.from({length:40},(_,index)=>({handle:prefix+c+'-'+index,index}));},
@@ -272,7 +273,7 @@ try {
         await until('readerFixture.pageLoads>'+pageLoads+' && document.querySelector("input[aria-label^=Reading]")?.value==="14"');
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.includes("Library")).click()');
         await until('document.querySelector("section[aria-label^=Continue]")');
-        assert.equal(await run('document.activeElement?.getAttribute("aria-label")'),'Continue reading A Quiet Journey');
+        await until('document.activeElement?.getAttribute("aria-label")==="Continue reading A Quiet Journey"');
         console.log('PASS one-click Continue Reading resumes the saved page, chapter refresh retains it and Back returns to the shelf');
         await run('window.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"k",cancelable:true}))');
         await until('document.querySelector(".anime-command[open]")');
@@ -328,6 +329,11 @@ try {
             shot.destroy();
           }
         }
+        await run('readerFixture.failDownload=true;[...document.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")==="Download Chapter 2").click()');
+        await until('document.body.textContent.includes("Fixture download failed")');
+        await run('readerFixture.failDownload=false;[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Retry download").click()');
+        await until('document.body.textContent.includes("Chapter saved.")');
+        assert.equal(await run('readerFixture.chapterDownload.chapter'),'two');
         await run('[...document.querySelectorAll(".manga-info__chapter")].find(e=>e.getAttribute("aria-label")==="Open Chapter 2").click()');
         await until('document.querySelector("[data-reader-title]")?.nextElementSibling.textContent==="Chapter 2"');
         await until('document.querySelector("[data-reader-title]")?.textContent==="A Quiet Journey"');

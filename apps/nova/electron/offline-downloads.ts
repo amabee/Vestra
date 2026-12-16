@@ -22,6 +22,12 @@ const fileSchema = z.object({
   path: z.string(),
   kind: z.enum(["video", "manga"]),
   sizeBytes: z.number().int().positive(),
+  chapter: z
+    .object({
+      number: z.string(),
+      index: z.number().finite(),
+    })
+    .optional(),
 });
 const downloadSchema = z.object({
   hash: torrentHash,
@@ -214,13 +220,44 @@ export class OfflineDownloads {
     await this.save({ hash, title, root, files: [file] });
   }
 
-  private async save(entry: SavedDownload) {
+  async addManga(
+    hash: string,
+    title: string,
+    root: string,
+    path: string,
+    id: string,
+    chapter: { name: string; number: string; index: number },
+  ) {
+    const file: SavedFile = {
+      id,
+      name: chapter.name,
+      path,
+      kind: "manga",
+      sizeBytes: (await stat(path)).size,
+      chapter: { number: chapter.number, index: chapter.index },
+    };
+    if (!(await checkFile(root, file)))
+      throw Error("The downloaded chapter could not be verified.");
+    await this.save({ hash, title, root, files: [file] }, true);
+  }
+
+  private async save(entry: SavedDownload, append = false) {
     const work = this.writes.then(async () => {
       const previous = await this.read();
+      const existing = append
+        ? previous.find(
+            (row) => row.hash === entry.hash && row.root === entry.root,
+          )
+        : undefined;
+      const ids = new Set(entry.files.map((file) => file.id));
+      const files = [
+        ...entry.files,
+        ...(existing?.files.filter((file) => !ids.has(file.id)) ?? []),
+      ];
       await this.driver.write(
         storageKey,
         indexSchema.parse([
-          entry,
+          { ...entry, files },
           ...previous.filter((row) => row.hash !== entry.hash),
         ]),
       );

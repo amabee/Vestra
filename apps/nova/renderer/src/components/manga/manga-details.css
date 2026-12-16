@@ -199,7 +199,6 @@
   width: 100%;
   padding: 0.875rem 0.75rem;
   text-align: left;
-  border-bottom: 1px solid var(--manga-info-rule);
 }
 .manga-info__number {
   min-width: 3rem;

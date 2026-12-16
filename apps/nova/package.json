@@ -35,6 +35,7 @@
     "electron-updater": "^6.8.11",
     "undici": "^7.30.1",
     "yauzl": "3.4.0",
+    "yazl": "3.3.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -50,6 +51,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "@vestra/tsconfig": "workspace:*",
     "@vitejs/plugin-react": "^5.2.0",
     "class-variance-authority": "0.7.1",

@@ -15,6 +15,7 @@ import { MangaTitleResolver } from "./manga-title-resolver";
 import { MangaDetails } from "./manga-details";
 import type { MangaBookmarkRepository } from "./manga-bookmarks";
 import { MangaService } from "./manga-service";
+import { chapterDownloadRequest, downloadMangaChapter } from "./manga-download";
 import { registerOfflineManga } from "./offline-manga";
 import { offlineDownloads } from "./offline-downloads";
 import { OFFLINE_MANGA_SOURCE } from "../shared/offline-downloads";
@@ -193,6 +194,9 @@ export function registerMangaIpc(
   );
   handleIpc("manga:chapters", (_e, p, b) =>
     api.chapters(text.parse(p), text.parse(b)),
+  );
+  handleIpc("manga:download-chapter", (_e, raw) =>
+    downloadMangaChapter(api, chapterDownloadRequest.parse(raw)),
   );
   handleIpc("manga:pages", (_e, p, b, c) =>
     api.pages(text.parse(p), text.parse(b), text.parse(c)),
