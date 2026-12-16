@@ -78,6 +78,7 @@ export function AnimeDetails() {
     mutationFn: (
       input: Parameters<typeof bridge.torrents.downloadEpisode>[0],
     ) => bridge.torrents.downloadEpisode(input),
+    retry: false,
     onSuccess: () =>
       void cache.invalidateQueries({ queryKey: ["offline-downloads"] }),
   });
@@ -898,6 +899,17 @@ export function AnimeDetails() {
                       {downloadEpisode.error.message.replace(
                         /^Error invoking remote method '[^']+': Error: /,
                         "",
+                      )}{" "}
+                      {downloadEpisode.variables && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() =>
+                            downloadEpisode.mutate(downloadEpisode.variables!)
+                          }
+                        >
+                          Retry download
+                        </button>
                       )}
                     </p>
                   )}

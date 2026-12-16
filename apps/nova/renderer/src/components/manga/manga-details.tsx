@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   BookOpen,
+  Download,
   Bookmark,
   ChevronRight,
   Search,
@@ -18,6 +19,7 @@ import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
 import type { ReaderImages } from "@/lib/reader-images";
 import { chapterSequence } from "@/lib/manga-reader";
+import { OFFLINE_MANGA_SOURCE } from "../../../../shared/offline-downloads";
 import type { MangaBook } from "../../../../shared/manga";
 import "./manga-details.css";
 
@@ -45,6 +47,14 @@ export function MangaDetailsPage({
 }: Shared & { book?: MangaBook; catalogueId?: number }) {
   const cache = useQueryClient();
   const { data: settings } = useSettings();
+  const download = useMutation({
+    mutationFn: bridge.manga.downloadChapter,
+    retry: false,
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["offline-downloads"] });
+      void cache.invalidateQueries({ queryKey: ["manga", "sources"] });
+    },
+  });
   const mark = useMutation({
     mutationFn: (read: boolean) =>
       bridge.manga.markChapters(props.provider, book!.id, read),
@@ -510,33 +520,88 @@ export function MangaDetailsPage({
                   </div>
                 ) : (
                   <div className="manga-info__chapters">
+                    {download.isSuccess && (
+                      <p role="status">
+                        Chapter saved.{" "}
+                        <Link className="link" to="/downloads">
+                          Open Downloads
+                        </Link>
+                      </p>
+                    )}
+                    {download.isError && download.variables && (
+                      <p role="alert" className="text-sm text-error">
+                        {download.error.message.replace(
+                          /^Error invoking remote method '[^']+': Error: /,
+                          "",
+                        )}{" "}
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => download.mutate(download.variables!)}
+                        >
+                          Retry download
+                        </button>
+                      </p>
+                    )}
                     {displayChapters.slice(0, limit).map((chapter) => (
-                      <button
-                        className="manga-info__chapter"
+                      <div
                         key={chapter.id}
-                        onClick={() => props.onRead(chapter.id)}
-                        aria-label={`Open ${chapter.title || `Chapter ${chapter.chapter}`}`}
+                        className="flex items-center border-b rule"
                       >
-                        <span className="manga-info__number">
-                          {chapter.chapter || String(chapter.index + 1)}
-                        </span>
-                        <span className="manga-info__chapter-name">
-                          <span>
-                            {chapter.title || `Chapter ${chapter.chapter}`}
+                        <button
+                          className="manga-info__chapter min-w-0 flex-1"
+                          onClick={() => props.onRead(chapter.id)}
+                          aria-label={`Open ${chapter.title || `Chapter ${chapter.chapter}`}`}
+                        >
+                          <span className="manga-info__number">
+                            {chapter.chapter || String(chapter.index + 1)}
                           </span>
-                          {(chapter.language || chapter.scanlator) && (
-                            <small>
-                              {[chapter.language, chapter.scanlator]
-                                .filter(Boolean)
-                                .join(", ")}
-                            </small>
+                          <span className="manga-info__chapter-name">
+                            <span>
+                              {chapter.title || `Chapter ${chapter.chapter}`}
+                            </span>
+                            {(chapter.language || chapter.scanlator) && (
+                              <small>
+                                {[chapter.language, chapter.scanlator]
+                                  .filter(Boolean)
+                                  .join(", ")}
+                              </small>
+                            )}
+                          </span>
+                          {progress.data?.chapterId === chapter.id && (
+                            <span className="manga-info__resume">Continue</span>
                           )}
-                        </span>
-                        {progress.data?.chapterId === chapter.id && (
-                          <span className="manga-info__resume">Continue</span>
+                          <ChevronRight className="size-4 shrink-0" />
+                        </button>
+                        {book && props.provider !== OFFLINE_MANGA_SOURCE && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm shrink-0"
+                            title="Download chapter for offline reading"
+                            aria-label={`Download ${chapter.title || `Chapter ${chapter.chapter}`}`}
+                            disabled={download.isPending}
+                            onClick={() =>
+                              download.mutate({
+                                provider: props.provider,
+                                book: book.id,
+                                chapter: chapter.id,
+                                title: title.slice(0, 500),
+                              })
+                            }
+                          >
+                            {download.isPending &&
+                            download.variables?.chapter === chapter.id ? (
+                              <span
+                                role="status"
+                                className="loading loading-spinner loading-xs"
+                                aria-label="Downloading chapter"
+                              />
+                            ) : (
+                              <Download className="size-4" aria-hidden="true" />
+                            )}
+                          </button>
                         )}
-                        <ChevronRight className="size-4 shrink-0" />
-                      </button>
+                      </div>
                     ))}
                   </div>
                 )}

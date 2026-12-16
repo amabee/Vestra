@@ -100,6 +100,8 @@ export const api = {
       invoke("manga:search-page", p, q, page),
     chapters: (p: string, b: string) => invoke("manga:chapters", p, b),
     pages: (p: string, b: string, c: string) => invoke("manga:pages", p, b, c),
+    downloadChapter: (request: unknown) =>
+      invoke("manga:download-chapter", request),
     image: (h: string) => invoke("manga:image", h),
     cover: (p: string, b: string, refresh: boolean) =>
       invoke("manga:cover", p, b, refresh),

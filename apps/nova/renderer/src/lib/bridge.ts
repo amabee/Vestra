@@ -147,6 +147,7 @@ interface RawBridge {
     searchPage: (p: string, q: string, page: number) => Promise<unknown>;
     chapters: (p: string, b: string) => Promise<unknown>;
     pages: (p: string, b: string, c: string) => Promise<unknown>;
+    downloadChapter: (request: unknown) => Promise<unknown>;
     image: (h: string) => Promise<unknown>;
     cover: (p: string, b: string, refresh: boolean) => Promise<unknown>;
     progress: (p: string, b: string) => Promise<unknown>;
@@ -715,6 +716,14 @@ export const bridge = {
         c,
       )) as import("../../../shared/manga").MangaPage[],
     image: async (h: string) => (await raw().manga.image(h)) as string,
+    downloadChapter: async (request: {
+      provider: string;
+      book: string;
+      chapter: string;
+      title: string;
+    }) => {
+      await raw().manga.downloadChapter(request);
+    },
     cover: (p: string, b: string, refresh = false) =>
       raw().manga.cover(p, b, refresh) as Promise<
         import("../../../shared/manga").MangaBook
