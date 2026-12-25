@@ -1,0 +1,96 @@
+/* Discover. The page frame, hero and cards come from the anime browse styles. */
+
+.discover-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cine-page .discover-filters select {
+  padding: 0 0.85rem;
+  border-radius: 1.2rem;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  font-weight: 560;
+  cursor: pointer;
+}
+.cine-page .discover-filters select:hover {
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+}
+/* A filter that is on reads as chosen without opening it. */
+.cine-page .discover-filters select[data-active] {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.discover-filters option {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.discover-filters > button {
+  min-height: 2.4rem;
+  padding: 0 0.6rem;
+}
+
+/* Facts in a row, parted by space rather than marks. */
+.discover-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.4rem;
+  margin-top: 0.9rem;
+  color: #f4f3efd9;
+  font-size: 0.9375rem;
+  text-shadow: 0 1px 14px #000b;
+}
+.discover-page .discover-facts + .cine-lead {
+  margin-top: 0.6rem;
+}
+
+.discover-genre {
+  position: relative;
+  flex: 0 0 clamp(10.5rem, 15vw, 15rem);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--color-base-300);
+  box-shadow: 0 10px 26px #0004;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: transform 260ms var(--cine-ease);
+}
+.discover-genre:hover {
+  transform: translateY(-3px);
+}
+.discover-genre img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-genre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(20deg, #000d, #0007 42%, #0001 80%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff17,
+    inset 0 1px 0 #ffffff2e;
+}
+.discover-genre .hub-poster-fallback {
+  display: none;
+}
+.discover-genre > span:last-child {
+  position: absolute;
+  z-index: 1;
+  inset: auto 1rem 0.8rem;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-align: start;
+  text-shadow: 0 1px 10px #000a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-genre {
+    transition: none;
+  }
+}

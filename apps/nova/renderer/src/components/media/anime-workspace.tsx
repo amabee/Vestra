@@ -7,7 +7,6 @@ import {
   type ContinueEntry,
 } from "@/components/home/use-continue-entries";
 import { InProgressShelf } from "@/components/home/home-shelves";
-import { MoreMenu } from "@/components/ui/more-menu";
 import { AnimePoster } from "./anime-hub-cards";
 import { CineHero, CineTitle } from "./cine-hero";
 import { useScreenReturn } from "./use-screen-return";
@@ -50,11 +49,14 @@ import type {
   PlaylistCommand,
 } from "../../../../shared/playlists";
 import { MediaCommand, animeDetailsHref } from "./anime-command";
+import { AnimeTabs, FeaturedSwitcher } from "./anime-bar";
+import { AnimeGridSkeleton, AnimeTile } from "./anime-tile";
 import "@/styles/cinema.css";
 import "./anime-workspace.css";
 
 export function AnimeWorkspace() {
-  const { workspace, remember, slide, setSlide } = useScreenReturn();
+  const { workspace, remember, rememberClick, slide, setSlide } =
+    useScreenReturn();
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const view = params.get("view") ?? "discover";
@@ -281,66 +283,19 @@ export function AnimeWorkspace() {
         : view === "playlists"
           ? (chosen?.name ?? "Playlists")
           : "Anime";
-  const step = (direction: number) =>
-    setSlide(
-      (featured.indexOf(lead!) + direction + featured.length) % featured.length,
-    );
   return (
     <div
       className="cine-page anime-workspace"
       data-hero={showHero || undefined}
       ref={workspace}
-      onClickCapture={(event) => {
-        if (
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        const link = (event.target as Element).closest<HTMLElement>(
-          "[data-anime-return]",
-        );
-        if (link) remember(link);
-        else if ((event.target as Element).closest('a[href*="/media/"]'))
-          remember(null);
-      }}
+      onClickCapture={rememberClick}
     >
       <div className="anime-bar">
-        <nav className="anime-hub-tabs" aria-label="Anime library">
-          <button
-            type="button"
-            aria-current={view === "discover" ? "page" : undefined}
-            onClick={() => patch({ view: "discover", list: "", q: "" })}
-          >
-            Discover
-          </button>
-          <button
-            type="button"
-            aria-current={view === "browse" ? "page" : undefined}
-            onClick={() => patch({ view: "browse", list: "", q: "" })}
-          >
-            Sources
-          </button>
-          <button
-            type="button"
-            aria-current={view === "later" ? "page" : undefined}
-            onClick={() => patch({ view: "later", list: "", q: "" })}
-          >
-            Watch later
-            {savedAnime.length > 0 && <span>{savedAnime.length}</span>}
-          </button>
-          <button
-            type="button"
-            aria-current={view === "playlists" ? "page" : undefined}
-            onClick={() => patch({ view: "playlists", list: "", q: "" })}
-          >
-            Playlists
-            {!!lists.data?.length && <span>{lists.data.length}</span>}
-          </button>
-          <Link to={`/schedule${sourceQuery}`}>Schedule</Link>
-        </nav>
+        <AnimeTabs
+          current={view}
+          provider={provider}
+          onView={(next) => patch({ view: next, list: "", q: "" })}
+        />
         <div className="anime-bar-tools">
           <form
             className="anime-hub-search"
@@ -456,30 +411,11 @@ export function AnimeWorkspace() {
               </div>
             </div>
             {featured.length > 1 && (
-              <div
-                className="anime-switcher"
-                role="group"
-                aria-label="Featured titles"
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
-                    return;
-                  event.preventDefault();
-                  step(event.key === "ArrowRight" ? 1 : -1);
-                }}
-              >
-                {featured.map((item, index) => (
-                  <button
-                    key={mediaKey(item)}
-                    type="button"
-                    aria-label={`Show ${item.title}`}
-                    title={item.title}
-                    aria-current={item === lead ? "true" : undefined}
-                    onClick={() => setSlide(index)}
-                  >
-                    <AnimePoster item={item} landscape />
-                  </button>
-                ))}
-              </div>
+              <FeaturedSwitcher
+                items={featured}
+                current={lead}
+                onChange={setSlide}
+              />
             )}
           </div>
         </CineHero>
@@ -803,121 +739,6 @@ export function AnimeWorkspace() {
           onClose={() => setSaving(null)}
         />
       )}
-    </div>
-  );
-}
-
-function AnimeTile({
-  item,
-  provider,
-  resume,
-  saved,
-  savingLater,
-  busy,
-  disabled,
-  onPlay,
-  onLater,
-  onSave,
-  returnGroup,
-}: {
-  item: MediaItem;
-  provider: string;
-  resume: boolean;
-  saved: boolean;
-  savingLater: boolean;
-  busy: boolean;
-  disabled: boolean;
-  onPlay: () => void;
-  onLater: () => void;
-  onSave: () => void;
-  returnGroup: string;
-}) {
-  const href = animeDetailsHref(item, provider);
-  const returnKey = `${returnGroup}:${mediaKey(item)}`;
-  return (
-    <article className="cine-poster anime-title-tile">
-      <div className="cine-pic">
-        <Link
-          to={href}
-          data-anime-details
-          data-anime-return={returnKey}
-          aria-label={`View ${item.title}`}
-        >
-          <AnimePoster item={item} />
-        </Link>
-        <MoreMenu label={`More for ${item.title}`} className="cine-card-more">
-          <button
-            type="button"
-            data-close
-            disabled={disabled || busy}
-            aria-label={`${resume ? "Resume" : "Play"} ${item.title}`}
-            onClick={onPlay}
-          >
-            <Play size={16} aria-hidden="true" />
-            {disabled
-              ? "Add a source to play"
-              : resume
-                ? "Resume"
-                : "Play next episode"}
-          </button>
-          <button
-            type="button"
-            data-close
-            aria-label={`${saved ? "Remove" : "Save"} ${item.title} ${saved ? "from" : "to"} Watch later`}
-            disabled={savingLater}
-            onClick={onLater}
-          >
-            {saved ? (
-              <X size={16} aria-hidden="true" />
-            ) : (
-              <Bookmark size={16} aria-hidden="true" />
-            )}
-            {saved ? "Remove from Watch later" : "Watch later"}
-          </button>
-          <button
-            type="button"
-            data-close
-            aria-label={`Add ${item.title} to playlist`}
-            onClick={onSave}
-          >
-            <ListPlus size={16} aria-hidden="true" /> Add to playlist
-          </button>
-        </MoreMenu>
-      </div>
-      <Link
-        to={href}
-        data-anime-return={`${returnKey}:title`}
-        className="cine-card-name"
-        title={item.title}
-      >
-        {item.title}
-      </Link>
-      <p className="cine-card-detail">
-        {busy
-          ? "Finding episodes…"
-          : [
-              item.year ?? "Not dated yet",
-              resume
-                ? "in progress"
-                : saved && returnGroup !== "later"
-                  ? "saved"
-                  : null,
-            ]
-              .filter(Boolean)
-              .join(", ")}
-      </p>
-    </article>
-  );
-}
-function AnimeGridSkeleton() {
-  return (
-    <div className="anime-grid" role="status" aria-label="Loading anime">
-      {Array.from({ length: 12 }, (_, index) => (
-        <div key={index} className="anime-tile-skeleton">
-          <span />
-          <i />
-        </div>
-      ))}
     </div>
   );
 }

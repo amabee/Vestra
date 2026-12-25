@@ -116,7 +116,7 @@ function SearchButton() {
   // These pages own a search palette (and its Ctrl K shortcut) that knows the
   // titles on screen, so the button opens that one instead of a second copy.
   if (
-    ["/anime", "/manga"].includes(location.pathname) ||
+    ["/anime", "/discover", "/manga"].includes(location.pathname) ||
     (["/films", "/series"].includes(location.pathname) &&
       params.get("view") !== "catalogue") ||
     /^\/media\/[^/]+\/(?:movie|tv)\//.test(location.pathname)

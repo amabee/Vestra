@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigationType } from "react-router";
 
 type ReturnPosition = {
@@ -34,6 +34,24 @@ export function useScreenReturn() {
         ),
       ),
     });
+  }
+
+  /** Notes the place when a click opens a title in this window. */
+  function rememberClick(event: MouseEvent<HTMLElement>) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const target = event.target as Element;
+    const link = target.closest<HTMLElement>(
+      "[data-screen-return], [data-anime-return]",
+    );
+    if (link) remember(link);
+    else if (target.closest('a[href*="/media/"]')) remember(null);
   }
 
   useLayoutEffect(() => {
@@ -97,5 +115,5 @@ export function useScreenReturn() {
     return disconnect;
   }, [key, navigation]);
 
-  return { workspace, slide, setSlide, remember };
+  return { workspace, slide, setSlide, remember, rememberClick };
 }

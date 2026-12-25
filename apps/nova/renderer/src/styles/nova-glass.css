@@ -66,23 +66,6 @@
   padding-top: 0;
 }
 
-.nova-media-page > :is(.hub-feature, .hub-feature-skeleton) {
-  min-height: var(--nova-hero-height);
-  margin: -1.2rem calc(-1 * var(--nova-media-gutter)) 0.75rem;
-  border: 0;
-  border-radius: 0;
-  color: #f8f2eb;
-  background: var(--nova-hero-surface);
-}
-
-.nova-media-page > .hub-feature::after {
-  background: var(--nova-hero-shade);
-}
-
-.nova-media-page .hub-feature-copy h2 {
-  font-size: var(--nova-feature-title-size);
-}
-
 .nova-media-page .hub-heading h1 {
   margin-bottom: 0.35rem;
   font: var(--nova-media-heading);
@@ -105,110 +88,19 @@
   margin-bottom: 0.7rem;
 }
 
-:is(.nova-home, .hub-discover) .hub-card-cover {
-  transition: border-color 160ms ease;
-}
-
-:is(.nova-home, .hub-discover) .hub-card-cover:hover {
+.nova-home .hub-nav a[aria-current] {
   border-color: var(--nova-glass-accent);
-}
-
-:is(.nova-home, .hub-discover) .hub-nav a[aria-current] {
-  border-color: var(--nova-glass-accent);
-}
-
-@media (max-width: 700px) {
-  .nova-media-page > .hub-feature::after {
-    background: var(--nova-hero-mobile-shade);
-  }
 }
 
 /* Browse controls share one surface and leave the poster grid lightweight. */
-.hub-explore-toolbar {
-  padding: 0.95rem;
-  border: 1px solid var(--nova-glass-line);
-  border-radius: 0.85rem;
-  background: var(--nova-glass-surface);
-  box-shadow: inset 0 1px 0 #ffffff0c;
-}
-
-.hub-discover :is(input, select) {
-  border-color: var(--nova-glass-line);
-}
-
-.nova-media-page.hub-discover > .hub-feature {
-  align-items: flex-end;
-  padding: 3.5rem var(--nova-media-gutter) 4.5rem;
-}
-
-.hub-discover .hub-feature-copy {
-  max-width: 37rem;
-}
-
-.hub-discover .hub-feature-copy :is(.hub-feature-genres, .hub-feature-overview) {
-  color: #f8f2ebdc;
-}
-
-.hub-discover .hub-feature-backdrop img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center var(--banner-portrait-position, 22%);
-  opacity: var(--banner-opacity, 0.65);
-}
-
-.hub-discover .hub-feature-backdrop img[data-backdrop] {
-  object-position: center var(--banner-position, center);
-}
-
-.hub-discover .hub-feature-backdrop .hub-poster-fallback {
-  display: none;
-}
-
-.hub-discover .hub-feature-controls {
-  right: var(--nova-media-gutter);
-  bottom: 1.1rem;
-  gap: 0.4rem;
-  padding: 0.15rem;
-  border: 1px solid #ffffff38;
-  border-radius: 1.3rem;
-  background: #211c22;
-}
-
-.hub-discover .hub-feature-controls button {
-  border: 0;
-  background: transparent;
-}
-
-.hub-discover .hub-feature-actions > :is(a, button) {
-  color: #fff;
-  background: #ffffff1f;
-  border-color: #ffffff24;
-}
-
-.hub-discover :is(.hub-explore-search, .hub-explore-filters button) {
-  background: var(--nova-glass-surface);
-  border-color: var(--nova-glass-line);
-}
-
-.hub-discover .hub-feature-actions .hub-primary {
-  color: var(--nova-glass-ink);
-  background: var(--nova-glass-action);
-  border-color: var(--nova-glass-action);
-}
 
 .anime-details .anime-episode-list li.anime-episode-current {
   background: var(--nova-glass-highlight);
   border-color: var(--nova-glass-line);
 }
 
-:is(.hub-discover, .anime-details) :is(button, a, input, select):focus-visible {
+.anime-details :is(button, a, input, select):focus-visible {
   outline-color: var(--nova-glass-accent);
-}
-
-:root[data-glass="on"] .hub-explore-toolbar {
-  background: color-mix(in srgb, var(--nova-glass-surface) 92%, transparent);
-  backdrop-filter: blur(8px);
 }
 
 .anime-card-runtime {

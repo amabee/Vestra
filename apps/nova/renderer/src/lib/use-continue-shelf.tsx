@@ -1,4 +1,3 @@
-import { X } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bridge } from "@/lib/bridge";
@@ -64,29 +63,5 @@ export function ContinueShelfNotice({
         </p>
       )}
     </>
-  );
-}
-
-export function RemoveFromContinueButton({
-  title,
-  onClick,
-  disabled,
-}: {
-  title: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-xs mt-2 w-full"
-      aria-label={`Remove ${title} from Continue`}
-      title="Remove from Continue"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <X className="size-3.5" />
-      Remove
-    </button>
   );
 }
