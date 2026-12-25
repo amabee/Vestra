@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { mediaKey, type MediaItem } from "@vestra/types";
-import type { ReactNode } from "react";
+import { Search, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { useWatchlist } from "@/lib/queries";
+import { MediaCommand } from "./anime-command";
+import type { useAnimeHub } from "./anime-hub-context";
 import { AnimePoster } from "./anime-hub-cards";
 import { playlistKey } from "./playlist-picker";
 
@@ -113,5 +116,99 @@ export function FeaturedSwitcher({
         </button>
       ))}
     </div>
+  );
+}
+
+/** The search field, which also holds the Ctrl K palette. */
+export function AnimeSearch({
+  query,
+  onSearch,
+  items,
+  source,
+  onOpenTitle,
+}: {
+  query: string;
+  /** Empty when the search is cleared. */
+  onSearch: (query: string) => void;
+  items: MediaItem[];
+  source: string;
+  onOpenTitle: (element: HTMLElement | null) => void;
+}) {
+  const [input, setInput] = useState(query);
+  useEffect(() => setInput(query), [query]);
+  return (
+    <form
+      className="anime-hub-search"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = input.trim();
+        if (next || query) onSearch(next);
+      }}
+    >
+      <Search size={17} aria-hidden="true" />
+      <input
+        aria-label="Search anime"
+        placeholder="Search anime"
+        value={input}
+        maxLength={200}
+        onChange={(event) => setInput(event.target.value)}
+      />
+      {input && (
+        <button
+          type="button"
+          aria-label="Clear anime search"
+          onClick={() => {
+            setInput("");
+            if (query) onSearch("");
+          }}
+        >
+          <X size={16} />
+        </button>
+      )}
+      <MediaCommand
+        hint
+        items={items}
+        source={source}
+        onOpenTitle={onOpenTitle}
+      />
+    </form>
+  );
+}
+
+export function AnimeSourceSelect({
+  hub,
+}: {
+  hub: ReturnType<typeof useAnimeHub>;
+}) {
+  const { provider, available, sources, hasLocal } = hub;
+  const some = !!sources.data?.length || hasLocal;
+  return (
+    <label className="cine-source">
+      <span>Play from</span>
+      <select
+        aria-label="Streaming extension"
+        value={provider}
+        disabled={sources.isPending || !some}
+        onChange={(event) => hub.patch({ source: event.target.value })}
+      >
+        {!provider && (
+          <option value="">
+            {some ? "Choose a source" : "No sources yet"}
+          </option>
+        )}
+        {provider && !available && (
+          <option value={provider} disabled>
+            Source unavailable
+          </option>
+        )}
+        {sources.data?.map((source) => (
+          <option key={source.id} value={source.id}>
+            {source.name}
+          </option>
+        ))}
+        {hasLocal && <option value="local">Local files</option>}
+      </select>
+    </label>
   );
 }

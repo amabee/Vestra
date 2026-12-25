@@ -48,8 +48,8 @@ import type {
   AnimePlaylist,
   PlaylistCommand,
 } from "../../../../shared/playlists";
-import { MediaCommand, animeDetailsHref } from "./anime-command";
-import { AnimeTabs, FeaturedSwitcher } from "./anime-bar";
+import { animeDetailsHref } from "./anime-command";
+import { AnimeSearch, AnimeTabs, FeaturedSwitcher } from "./anime-bar";
 import { AnimeGridSkeleton, AnimeTile } from "./anime-tile";
 import "@/styles/cinema.css";
 import "./anime-workspace.css";
@@ -60,7 +60,6 @@ export function AnimeWorkspace() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const view = params.get("view") ?? "discover";
-  const [input, setInput] = useState(query);
   const [saving, setSaving] = useState<{
     item: MediaItem;
     provider: string;
@@ -101,7 +100,6 @@ export function AnimeWorkspace() {
   useEffect(() => {
     if (available) rememberAnimeSource(provider);
   }, [provider, available]);
-  useEffect(() => setInput(query), [query]);
   const actions = useAnimeActions();
   useEffect(() => {
     if (actions.isPending && actions.variables?.provider !== provider)
@@ -297,42 +295,15 @@ export function AnimeWorkspace() {
           onView={(next) => patch({ view: next, list: "", q: "" })}
         />
         <div className="anime-bar-tools">
-          <form
-            className="anime-hub-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (input.trim())
-                patch({ q: input.trim(), view: "discover", list: "" });
-            }}
-          >
-            <Search size={17} aria-hidden />
-            <input
-              aria-label="Search anime"
-              placeholder="Search anime"
-              value={input}
-              maxLength={200}
-              onChange={(event) => setInput(event.target.value)}
-            />
-            {input && (
-              <button
-                type="button"
-                aria-label="Clear anime search"
-                onClick={() => {
-                  setInput("");
-                  if (query) patch({ q: "" });
-                }}
-              >
-                <X size={16} />
-              </button>
-            )}
-            <MediaCommand
-              hint
-              items={commandItems}
-              source={provider}
-              onOpenTitle={remember}
-            />
-          </form>
+          <AnimeSearch
+            query={query}
+            onSearch={(q) =>
+              patch(q ? { q, view: "discover", list: "" } : { q })
+            }
+            items={commandItems}
+            source={provider}
+            onOpenTitle={remember}
+          />
           <label className="cine-source">
             <span>Play from</span>
             <select

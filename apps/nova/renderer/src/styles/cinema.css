@@ -967,6 +967,63 @@ a.cine-pill:not(:has(svg)) {
 .cine-filters input {
   flex: 0 1 18rem;
 }
+/* Filters as a row of pills. */
+.cine-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cine-page .cine-pills :is(select, .cine-pill-toggle) {
+  padding: 0 0.85rem;
+  border-radius: 1.2rem;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  font-weight: 560;
+  cursor: pointer;
+}
+.cine-page
+  .cine-pills
+  :is(select, .cine-pill-toggle):hover:not(
+    [data-active],
+    [aria-pressed="true"]
+  ) {
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+}
+/* A filter that is on reads as chosen without opening it. */
+.cine-page .cine-pills :is(select[data-active], [aria-pressed="true"]) {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.cine-pills option {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.cine-pill-toggle {
+  height: 2.4rem;
+  font-size: 0.875rem;
+}
+.cine-pill-toggle span {
+  margin-inline-start: 0.45rem;
+  opacity: 0.75;
+}
+.cine-pills > .cine-link {
+  min-height: 2.4rem;
+  padding: 0 0.6rem;
+}
+/* Facts in a row, parted by space rather than marks. */
+.cine-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.4rem;
+  margin-top: 0.9rem;
+  color: #f4f3efd9;
+  font-size: 0.9375rem;
+  text-shadow: 0 1px 14px #000b;
+}
+.cine-hero .cine-facts + .cine-lead {
+  margin-top: 0.6rem;
+}
 .cine-ranges {
   display: flex;
   flex-wrap: wrap;

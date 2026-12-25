@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NavLink, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { keys, useLibrary, useSettings } from "@/lib/queries";
 import {
@@ -69,76 +69,6 @@ export function useAnimeHub() {
         ? hasLocal
         : !!sources.data?.some((row) => row.id === provider),
   };
-}
-export function AnimeHubHeader({
-  title,
-  lead,
-  hub,
-  children,
-}: {
-  title: string;
-  lead: string;
-  hub: ReturnType<typeof useAnimeHub>;
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      <header className="hub-heading">
-        <div>
-          <h1>{title}</h1>
-          <p>{lead}</p>
-        </div>
-        <label>
-          Play from
-          <select
-            aria-label="Streaming extension"
-            value={hub.provider}
-            disabled={hub.sources.isPending}
-            onChange={(event) => hub.patch({ source: event.target.value })}
-          >
-            {!hub.provider && <option value="">Choose a source</option>}
-            {hub.provider && !hub.available && (
-              <option value={hub.provider}>Source unavailable</option>
-            )}
-            {hub.sources.data?.map((source) => (
-              <option key={source.id} value={source.id}>
-                {source.name}
-              </option>
-            ))}
-            {hub.hasLocal && <option value="local">Local files</option>}
-          </select>
-        </label>
-      </header>
-      <nav className="hub-nav" aria-label="Anime pages">
-        {[
-          ["/discover", "Discover"],
-          ["/schedule", "Schedule"],
-          ["/anime", "Search and lists"],
-        ].map(([path, label]) => (
-          <NavLink
-            key={path}
-            to={
-              path +
-              (hub.provider
-                ? `?source=${encodeURIComponent(hub.provider)}`
-                : "")
-            }
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      {children}
-      {hub.sources.error && (
-        <p role="alert">
-          Sources could not be loaded.{" "}
-          <button onClick={() => void hub.sources.refetch()}>
-            Retry sources
-          </button>
-        </p>
-      )}
-    </>
-  );
 }
 export function useAnimeHubActions(provider: string) {
   const cache = useQueryClient();

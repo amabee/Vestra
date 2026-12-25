@@ -1,26 +1,23 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useMemo, type ReactNode } from "react";
 import {
   keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Search, Telescope, X } from "lucide-react";
+import { Telescope } from "lucide-react";
 import { Link, useNavigationType } from "react-router";
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
 import { keys, useProgress, useSettings, useWatchlist } from "@/lib/queries";
-import { AnimeTabs, FeaturedSwitcher } from "@/components/media/anime-bar";
 import {
-  MediaCommand,
-  animeDetailsHref,
-} from "@/components/media/anime-command";
+  AnimeSearch,
+  AnimeSourceSelect,
+  AnimeTabs,
+  FeaturedSwitcher,
+} from "@/components/media/anime-bar";
+import { AnimeHero } from "@/components/media/anime-hero";
+import { animeDetailsHref } from "@/components/media/anime-command";
 import { AnimeCarousel, AnimePoster } from "@/components/media/anime-hub-cards";
 import {
   useAnimeHub,
@@ -28,7 +25,7 @@ import {
 } from "@/components/media/anime-hub-context";
 import { animeMessage } from "@/components/media/anime-message";
 import { AnimeGridSkeleton, AnimeTile } from "@/components/media/anime-tile";
-import { CineHero, CineTitle } from "@/components/media/cine-hero";
+import { CineTitle } from "@/components/media/cine-hero";
 import { AnimeUnwatchedBadge } from "@/components/media/completion-badges";
 import { ListMenu } from "@/components/media/list-menu";
 import { useScreenReturn } from "@/components/media/use-screen-return";
@@ -151,8 +148,6 @@ export function DiscoverRoute() {
   const watchlist = useWatchlist();
   const progress = useProgress();
   const cache = useQueryClient();
-  const [input, setInput] = useState(hub.params.get("q") ?? "");
-  useEffect(() => setInput(hub.params.get("q") ?? ""), [hub.params]);
 
   const query = {
     genre: hub.params.get("genre") ?? "",
@@ -303,42 +298,14 @@ export function DiscoverRoute() {
       <div className="anime-bar">
         <AnimeTabs current="discover" provider={hub.provider} />
         <div className="anime-bar-tools">
-          <form
-            className="anime-hub-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              hub.patch({ q: input.trim() });
-            }}
-          >
-            <Search size={17} aria-hidden="true" />
-            <input
-              aria-label="Search anime"
-              placeholder="Search anime"
-              value={input}
-              maxLength={200}
-              onChange={(event) => setInput(event.target.value)}
-            />
-            {input && (
-              <button
-                type="button"
-                aria-label="Clear anime search"
-                onClick={() => {
-                  setInput("");
-                  if (query.search) hub.patch({ q: "" });
-                }}
-              >
-                <X size={16} />
-              </button>
-            )}
-            <MediaCommand
-              hint
-              items={titles.map(({ item }) => item)}
-              source={hub.provider}
-              onOpenTitle={remember}
-            />
-          </form>
-          <SourceSelect hub={hub} />
+          <AnimeSearch
+            query={query.search}
+            onSearch={(q) => hub.patch({ q })}
+            items={titles.map(({ item }) => item)}
+            source={hub.provider}
+            onOpenTitle={remember}
+          />
+          <AnimeSourceSelect hub={hub} />
         </div>
       </div>
 
@@ -377,11 +344,7 @@ export function DiscoverRoute() {
       )}
 
       <div className="cine-sections">
-        <div
-          className="discover-filters"
-          role="group"
-          aria-label="Filter anime"
-        >
+        <div className="cine-pills" role="group" aria-label="Filter anime">
           <Filter
             className="genre-selector"
             label="Genre"
@@ -592,39 +555,6 @@ function Filter({
   );
 }
 
-function SourceSelect({ hub }: { hub: ReturnType<typeof useAnimeHub> }) {
-  const { provider, available, sources, hasLocal } = hub;
-  const some = !!sources.data?.length || hasLocal;
-  return (
-    <label className="cine-source">
-      <span>Play from</span>
-      <select
-        aria-label="Streaming extension"
-        value={provider}
-        disabled={sources.isPending || !some}
-        onChange={(event) => hub.patch({ source: event.target.value })}
-      >
-        {!provider && (
-          <option value="">
-            {some ? "Choose a source" : "No sources yet"}
-          </option>
-        )}
-        {provider && !available && (
-          <option value={provider} disabled>
-            Source unavailable
-          </option>
-        )}
-        {sources.data?.map((source) => (
-          <option key={source.id} value={source.id}>
-            {source.name}
-          </option>
-        ))}
-        {hasLocal && <option value="local">Local files</option>}
-      </select>
-    </label>
-  );
-}
-
 function Featured({
   title,
   provider,
@@ -651,24 +581,13 @@ function Featured({
     title.releasing ? airedLine(title) : tileDetail(title),
     score != null && `${score}% on AniList`,
   ].filter(Boolean);
-  const hidden =
-    item.isAdult === true && settings?.privacy.showAdultContent !== true;
   return (
-    <CineHero
-      label="Featured anime"
-      backdrop={hidden ? null : item.images.backdrop}
-      poster={hidden ? null : item.images.poster}
-      blurred={
-        item.isAdult === true && settings?.privacy.blurAdultContent !== false
-      }
-      opacity={settings?.appearance.bannerOpacity}
-      position={settings?.appearance.bannerPosition}
-    >
+    <AnimeHero label="Featured anime" item={item}>
       <div className="cine-hero-foot">
         <div className="anime-lead" aria-live="polite">
           <CineTitle>{item.title}</CineTitle>
           {facts.length > 0 && (
-            <ul className="discover-facts">
+            <ul className="cine-facts">
               {facts.map((fact) => (
                 <li key={String(fact)}>{fact}</li>
               ))}
@@ -690,6 +609,6 @@ function Featured({
         </div>
         {children}
       </div>
-    </CineHero>
+    </AnimeHero>
   );
 }

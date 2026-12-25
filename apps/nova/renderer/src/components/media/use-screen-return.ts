@@ -68,11 +68,8 @@ export function useScreenReturn() {
     setSlide(saved.slide);
     // Scroll first so the virtualized row containing the poster can mount.
     let frame = 0;
-    function restore() {
-      if (!main || !node || !saved) return;
-      main.scrollTop = saved.top;
-      if (Math.abs(main.scrollTop - saved.top) > 1) return;
-      const target = Array.from(
+    const opener = () =>
+      Array.from(
         node.querySelectorAll<HTMLElement>(
           "[data-screen-return], [data-anime-return]",
         ),
@@ -81,6 +78,11 @@ export function useScreenReturn() {
           (element.dataset.screenReturn ?? element.dataset.animeReturn) ===
           saved.focus,
       );
+    function restore() {
+      if (!main || !node || !saved) return;
+      main.scrollTop = saved.top;
+      if (Math.abs(main.scrollTop - saved.top) > 1) return;
+      const target = opener();
       if (saved.focus && !target) return;
       for (const shelf of node.querySelectorAll<HTMLElement>(
         "[data-screen-shelf]",
@@ -98,7 +100,12 @@ export function useScreenReturn() {
     };
     const resize = new ResizeObserver(queueRestore);
     const rows = new MutationObserver(queueRestore);
-    const timeout = window.setTimeout(finish, 1800);
+    const timeout = window.setTimeout(() => {
+      // The page can come back shorter than it was left. Focus still returns.
+      if (saved.focus && main.contains(document.activeElement) === false)
+        opener()?.focus({ preventScroll: true });
+      finish();
+    }, 1800);
     function finish() {
       pending.current = undefined;
       disconnect();

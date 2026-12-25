@@ -124,7 +124,7 @@
   opacity: 0.8;
 }
 .cine-page.anime-workspace[data-hero]
-  :is(.anime-hub-search, .cine-source select) {
+  :is(.anime-hub-search, .anime-bar .cine-source) {
   background: #12151499;
   box-shadow: inset 0 0 0 1px #ffffff24;
   color: var(--cine-on-art);
@@ -132,9 +132,15 @@
 .anime-workspace[data-hero] .anime-hub-search:focus-within {
   box-shadow: inset 0 0 0 2px #fff;
 }
-.anime-workspace[data-hero] .cine-source {
-  color: #f4f3efd9;
-  text-shadow: 0 1px 12px #000c;
+/* The label shares its menu's surface, so it reads over any artwork. */
+.anime-workspace[data-hero] .anime-bar .cine-source {
+  gap: 0;
+  padding-inline-start: 0.85rem;
+  border-radius: 1.2rem;
+}
+.cine-page.anime-workspace[data-hero] .anime-bar .cine-source select {
+  background: none;
+  color: inherit;
 }
 .anime-workspace .cine-source {
   flex-shrink: 0;
@@ -154,14 +160,14 @@
 /* Extra shade behind the row of tabs, and behind the thumbnails. */
 :root .anime-workspace .cine-hero-art::after {
   background:
-    linear-gradient(#000c, #0009 16%, transparent 36%),
+    linear-gradient(#000c, #000a 6.25rem, transparent 14rem),
     linear-gradient(-62deg, #0009, transparent 34%),
     radial-gradient(ellipse max(62%, 46rem) 78% at 12% 72%, #000b, transparent),
     linear-gradient(75deg, #000c, #0006 38%, transparent 62%);
 }
 :root[data-color-mode="light"] .anime-workspace .cine-hero-art::after {
   background:
-    linear-gradient(#000c, #0009 16%, transparent 36%),
+    linear-gradient(#000c, #000a 6.25rem, transparent 14rem),
     linear-gradient(0deg, #000a, transparent 60%),
     linear-gradient(75deg, #000d, #0007 42%, transparent 66%);
 }
@@ -523,6 +529,9 @@
 @media (max-width: 1180px) {
   .anime-bar .cine-source > span {
     display: none;
+  }
+  .anime-workspace[data-hero] .anime-bar .cine-source {
+    padding: 0;
   }
   .anime-switcher button {
     width: 4rem;
