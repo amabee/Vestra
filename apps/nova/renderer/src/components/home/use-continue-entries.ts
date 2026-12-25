@@ -95,6 +95,8 @@ export function useContinueEntries({
   showAdult,
   alphabetical,
   shelf,
+  origin,
+  full,
 }: {
   anime: { item: MediaItem; progress?: WatchProgress }[];
   provider: string;
@@ -107,6 +109,8 @@ export function useContinueEntries({
   showAdult: boolean;
   alphabetical: boolean;
   shelf: ReturnType<typeof useContinueShelf>;
+  origin: "home" | "library";
+  full: boolean;
 }) {
   const navigate = useNavigate();
 
@@ -131,7 +135,7 @@ export function useContinueEntries({
     if (!shelf.hidden(target, entry.updatedAt))
       latest.set(key, { entry, target });
   }
-  const screens = [...latest].slice(0, 24);
+  const screens = [...latest].slice(0, full ? 120 : 24);
   const missing = screens.filter(([key]) => !titles.has(key));
   const recovered = useQueries({
     queries: missing.map(([, { entry }]) => ({
@@ -235,7 +239,7 @@ export function useContinueEntries({
       percent: entry.percent,
       ...watchWording(kind, entry),
       label: `Resume ${item.title}`,
-      returnKey: `home-title:${key}`,
+      returnKey: `${origin}-title:${key}`,
       detailsHref: screenDetailsHref(item),
       item,
       target,
@@ -246,7 +250,7 @@ export function useContinueEntries({
   }
   for (const { source, book, progress: reading } of recent.data.entries.slice(
     0,
-    12,
+    full ? undefined : 12,
   )) {
     const key = JSON.stringify([source, book.id]);
     entries.push({
@@ -259,7 +263,7 @@ export function useContinueEntries({
       sentence: `You stopped on page ${reading.page + 1}`,
       action: "Continue reading",
       label: `Continue reading ${book.title}`,
-      returnKey: `home-manga:${key}`,
+      returnKey: `${origin}-manga:${key}`,
       manga: { book, source, images, lookups },
       target: { kind: "manga", source, book: book.id },
       pending: false,
@@ -272,7 +276,7 @@ export function useContinueEntries({
           read: "1",
           resume: "1",
         });
-        void navigate(`/manga?${params}`, { state: { mangaParent: "home" } });
+        void navigate(`/manga?${params}`, { state: { mangaParent: origin } });
       },
     });
   }
@@ -288,6 +292,7 @@ export function useContinueEntries({
   return {
     entries,
     images,
+    lookups,
     isPending:
       shelf.isPending || loading || recovered.some((query) => query.isLoading),
     failed:

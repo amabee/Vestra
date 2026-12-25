@@ -9,12 +9,8 @@ import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import { AppShell } from "@/components/chrome/app-shell";
 import { BrowseRoute } from "@/routes/browse";
 import { DetailRoute } from "@/routes/detail";
-import {
-  HistoryRoute,
-  LibraryRoute,
-  SearchRoute,
-  WatchlistRoute,
-} from "@/routes/collections";
+import { SearchRoute } from "@/routes/collections";
+import { LibraryRoute } from "@/routes/library";
 import { ExtensionsRoute } from "@/routes/extensions";
 import { HomeRoute } from "@/routes/home";
 import { MangaRoute } from "@/routes/manga";
@@ -98,8 +94,14 @@ const router = createHashRouter([
       },
       { path: "library", element: <LibraryRoute /> },
       { path: "manga", element: <MangaRoute /> },
-      { path: "watchlist", element: <WatchlistRoute /> },
-      { path: "history", element: <HistoryRoute /> },
+      {
+        path: "watchlist",
+        element: <Navigate to="/library?list=planned" replace />,
+      },
+      {
+        path: "history",
+        element: <Navigate to="/library?list=history" replace />,
+      },
       { path: "extensions", element: <ExtensionsRoute /> },
       { path: "sources", element: <Navigate to="/extensions" replace /> },
       {

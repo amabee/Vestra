@@ -383,7 +383,7 @@ export function DiscoveryCard({
     </div>
   );
 }
-function DiscoveryCover({
+export function DiscoveryCover({
   title,
   handle,
   images,

@@ -41,7 +41,8 @@
     background-color 200ms ease,
     color 200ms ease;
 }
-.nova-shell:has(main .cine-hero) .cine-top {
+/* The tint of a page without a hero also runs up behind the bar. */
+.nova-shell:has(main :is(.cine-hero, .cine-tinted)) .cine-top {
   position: absolute;
   inset: 0 0 auto;
 }

@@ -32,15 +32,15 @@ const DESTINATIONS = [
   {
     to: "/library",
     label: "Library",
-    owns: /^\/(library|watchlist|history)\b/,
+    owns: /^\/library\b/,
   },
 ] as const;
 
 const SECONDARY = [
   { to: "/discover", label: "Discover anime" },
   { to: "/schedule", label: "Schedule" },
-  { to: "/watchlist", label: "Watchlist" },
-  { to: "/history", label: "History" },
+  { to: "/library?list=planned", label: "Planned" },
+  { to: "/library?list=history", label: "History" },
   { to: "/extensions", label: "Extensions" },
   { to: "/settings", label: "Settings" },
 ] as const;

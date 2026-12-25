@@ -39,6 +39,10 @@ export function useAnimeHub() {
     const next = new URLSearchParams(latestParams.current);
     for (const [key, value] of Object.entries(values))
       value ? next.set(key, value) : next.delete(key);
+    // Adding it afterwards would rewrite the address the user may already have
+    // left, and Back could no longer find its place.
+    if (provider && !("source" in values) && !next.has("source"))
+      next.set("source", provider);
     latestParams.current = next;
     setParams(next);
   };

@@ -15,6 +15,9 @@ export function useScreenReturn() {
   const navigation = useNavigationType();
   const workspace = useRef<HTMLDivElement>(null);
   const [slide, setSlide] = useState(0);
+  // A page may rewrite its own address right after Back, for example to add the
+  // chosen source. The restore that Back started carries on across that.
+  const pending = useRef<ReturnPosition>(undefined);
 
   function remember(element: HTMLElement | null) {
     const node = workspace.current;
@@ -34,10 +37,16 @@ export function useScreenReturn() {
   }
 
   useLayoutEffect(() => {
-    const saved = positions.get(key);
+    const saved =
+      navigation === "POP"
+        ? positions.get(key)
+        : navigation === "REPLACE"
+          ? pending.current
+          : undefined;
+    pending.current = saved;
     const node = workspace.current;
     const main = node?.closest("main");
-    if (navigation !== "POP" || !saved || !node || !main) return;
+    if (!saved || !node || !main) return;
     setSlide(saved.slide);
     // Scroll first so the virtualized row containing the poster can mount.
     let frame = 0;
@@ -60,7 +69,7 @@ export function useScreenReturn() {
       ))
         shelf.scrollLeft = saved.shelves.get(shelf.dataset.screenShelf!) ?? 0;
       target?.focus({ preventScroll: true });
-      disconnect();
+      finish();
     }
     const queueRestore = () => {
       if (!frame)
@@ -71,7 +80,11 @@ export function useScreenReturn() {
     };
     const resize = new ResizeObserver(queueRestore);
     const rows = new MutationObserver(queueRestore);
-    const timeout = window.setTimeout(disconnect, 1800);
+    const timeout = window.setTimeout(finish, 1800);
+    function finish() {
+      pending.current = undefined;
+      disconnect();
+    }
     function disconnect() {
       resize.disconnect();
       rows.disconnect();
