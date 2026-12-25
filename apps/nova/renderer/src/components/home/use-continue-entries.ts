@@ -58,7 +58,10 @@ function minutesLeft(progress: WatchProgress) {
   );
 }
 
-function watchWording(kind: "anime" | "movie" | "tv", entry: WatchProgress) {
+export function watchWording(
+  kind: "anime" | "movie" | "tv",
+  entry: WatchProgress,
+) {
   const left = minutesLeft(entry);
   const number = entry.episodeNumber;
   const what =

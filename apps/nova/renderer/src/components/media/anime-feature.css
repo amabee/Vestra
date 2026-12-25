@@ -128,13 +128,6 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
-.anime-card-grid.anime-continue-shelf {
-  grid-auto-flow: column;
-  grid-template-columns: none;
-  grid-auto-columns: clamp(9.5rem, 21%, 15rem);
-  overflow-x: auto;
-  padding: 0.25rem 0.2rem 0.8rem;
-}
 .anime-command {
   margin: min(13vh, 8rem) auto auto;
   width: min(32rem, calc(100vw - 2rem));
@@ -207,23 +200,6 @@
   .anime-feature-copy {
     padding: 1.2rem 1.2rem 3.7rem;
   }
-}
-
-.anime-tile-art:has(.anime-tile-progress) {
-  position: relative;
-}
-.anime-tile-progress {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 0.24rem;
-  appearance: none;
-}
-.anime-tile-progress::-webkit-progress-bar {
-  background: #1b181acc;
-}
-.anime-tile-progress::-webkit-progress-value {
-  background: var(--color-primary);
 }
 
 .anime-feature-copy p {

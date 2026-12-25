@@ -85,7 +85,7 @@ export function AnimeSourceBrowse({
   return (
     <section className="anime-hub-section" aria-label="Browse installed source">
       <div
-        className="anime-discovery-categories"
+        className="cine-ranges anime-discovery-categories"
         role="group"
         aria-label="Discovery category"
       >
@@ -100,10 +100,6 @@ export function AnimeSourceBrowse({
           </button>
         ))}
       </div>
-      <div className="anime-hub-section-title">
-        <h2>{labels[category]}</h2>
-        <span>Page {page}</span>
-      </div>
       <p className="anime-discovery-note">
         {categories?.length
           ? "Titles from your selected extension's discovery feed."
@@ -111,11 +107,11 @@ export function AnimeSourceBrowse({
       </p>
       {result.isPending ? (
         <div
-          className="anime-card-grid"
+          className="anime-grid"
           role="status"
           aria-label="Loading source discovery"
         >
-          {Array.from({ length: 6 }, (_, i) => (
+          {Array.from({ length: 12 }, (_, i) => (
             <div key={i} className="anime-tile-skeleton">
               <span />
               <i />

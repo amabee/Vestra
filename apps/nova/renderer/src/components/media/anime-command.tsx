@@ -23,11 +23,14 @@ export function MediaCommand({
   source = "",
   kind = "anime",
   compact = false,
+  hint = false,
   onOpenTitle,
   onSearch,
 }: {
   /** Icon only, for the top bar. */
   compact?: boolean;
+  /** Only the shortcut, for the end of a search field. */
+  hint?: boolean;
   items?: MediaItem[];
   source?: string;
   kind?: "anime" | "movie" | "tv" | "manga" | "catalogue";
@@ -154,12 +157,20 @@ export function MediaCommand({
         data-anime-return="quick-search"
         className={compact ? "cine-top-icon" : "anime-quick-search"}
         aria-haspopup="dialog"
-        aria-label={compact ? "Search" : undefined}
-        title={compact ? `Search (${shortcutKey})` : undefined}
+        aria-label={compact ? "Search" : hint ? "Quick search" : undefined}
+        title={
+          compact
+            ? `Search (${shortcutKey})`
+            : hint
+              ? `Quick search (${shortcutKey})`
+              : undefined
+        }
         onClick={open}
       >
         {compact ? (
           <Search size={20} strokeWidth={1.7} aria-hidden="true" />
+        ) : hint ? (
+          <kbd>{shortcutKey}</kbd>
         ) : (
           <>
             <Search size={16} /> Quick search <kbd>{shortcutKey}</kbd>
