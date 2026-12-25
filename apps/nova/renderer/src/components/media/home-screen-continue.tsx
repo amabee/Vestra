@@ -8,6 +8,11 @@ import { AnimeCarousel, AnimePoster } from "@/components/media/anime-hub-cards";
 import { screenDetailsHref } from "@/components/media/anime-command";
 import { bridge } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
+import {
+  RemoveFromContinueButton,
+  type useContinueShelf,
+} from "@/lib/use-continue-shelf";
+import type { ContinueTarget } from "../../../../shared/continue-shelf";
 
 const shelfDefinitions = [
   {
@@ -29,34 +34,46 @@ export function HomeScreenContinue({
   snapshots,
   loading,
   showAdult,
+  continueShelf,
 }: {
   progress: Record<string, WatchProgress> | undefined;
   snapshots: MediaItem[];
   loading: boolean;
   showAdult: boolean;
+  continueShelf: ReturnType<typeof useContinueShelf>;
 }) {
   const titles = new Map(snapshots.map((item) => [mediaKey(item), item]));
-  const latest = new Map<string, WatchProgress>();
+  const latest = new Map<
+    string,
+    { entry: WatchProgress; target: ContinueTarget }
+  >();
   for (const entry of Object.values(progress ?? {}).sort(
     (a, b) => b.updatedAt - a.updatedAt,
   )) {
     if (entry.ref.kind !== "movie" && entry.ref.kind !== "tv") continue;
     if (entry.completed || entry.positionSeconds <= 0) continue;
     const key = mediaKey(entry.ref);
-    if (!latest.has(key)) latest.set(key, entry);
+    if (latest.has(key)) continue;
+    const { ref } = entry;
+    const target: ContinueTarget =
+      ref.kind === "movie"
+        ? { kind: "movie", ref: { ...ref, kind: "movie" } }
+        : { kind: "tv", ref: { ...ref, kind: "tv" } };
+    if (!continueShelf.hidden(target, entry.updatedAt))
+      latest.set(key, { entry, target });
   }
 
   const shelves = shelfDefinitions.map((shelf) => ({
     ...shelf,
     entries: [...latest]
-      .filter(([, entry]) => entry.ref.kind === shelf.kind)
+      .filter(([, { target }]) => target.kind === shelf.kind)
       .slice(0, 12),
   }));
   const missing = shelves.flatMap(({ entries }) =>
     entries.filter(([key]) => !titles.has(key)),
   );
   const recovered = useQueries({
-    queries: missing.map(([, entry]) => ({
+    queries: missing.map(([, { entry }]) => ({
       queryKey: [
         "details",
         entry.ref.source,
@@ -109,7 +126,7 @@ export function HomeScreenContinue({
   }
 
   return shelves.map(({ kind, title, href, browse, entries }) => {
-    const cards = entries.flatMap(([key, entry]) => {
+    const cards = entries.flatMap(([key, { entry, target }]) => {
       const item = titles.get(key);
       if (!item || (!showAdult && item.isAdult === true)) return [];
       return [
@@ -155,6 +172,11 @@ export function HomeScreenContinue({
                 : "Resume"}
             </button>
           </div>
+          <RemoveFromContinueButton
+            title={item.title}
+            disabled={continueShelf.remove.isPending}
+            onClick={() => continueShelf.remove.mutate(target)}
+          />
           {resume.isError && mediaKey(resume.variables.ref) === key && (
             <p className="text-sm text-error" role="alert">
               {resume.error.message}
@@ -164,19 +186,21 @@ export function HomeScreenContinue({
       ];
     });
     const recovering = missing.some(
-      ([, entry], index) =>
-        entry.ref.kind === kind && recovered[index]?.isFetching,
+      ([, { target }], index) =>
+        target.kind === kind && recovered[index]?.isFetching,
     );
     const failed = missing.some(
-      ([, entry], index) =>
-        entry.ref.kind === kind && recovered[index]?.isError,
+      ([, { target }], index) =>
+        target.kind === kind && recovered[index]?.isError,
     );
     return (
       <AnimeCarousel
         key={kind}
         id={`home-continue-${kind}`}
         title={title}
-        loading={loading || (!cards.length && recovering)}
+        loading={
+          continueShelf.isPending || loading || (!cards.length && recovering)
+        }
         empty={
           !cards.length ? (
             <div className="hub-empty">

@@ -73,5 +73,9 @@ coverage/
 # Hallmark
 .hallmark
 
+# Agents
+.agents
+
 # Local documentation notes. Existing tracked Astro content remains tracked.
 /docs/
+design-exploration/

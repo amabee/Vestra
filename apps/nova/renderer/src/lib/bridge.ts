@@ -174,6 +174,9 @@ interface RawBridge {
     save: (value: unknown) => Promise<unknown>;
     test: () => Promise<unknown>;
     list: () => Promise<unknown>;
+    offlineList: () => Promise<unknown>;
+    offlineVideo: (id: string) => Promise<unknown>;
+    verifyOffline: (hash: string) => Promise<unknown>;
     add: (urls: string[]) => Promise<unknown>;
     pause: (hash: string) => Promise<unknown>;
     resume: (hash: string) => Promise<unknown>;
@@ -743,6 +746,12 @@ export const bridge = {
       (await raw().torrents.test()) as import("@vestra/types").QbittorrentStatus,
     list: async () =>
       (await raw().torrents.list()) as import("@vestra/types").Torrent[],
+    offlineList: async () =>
+      (await raw().torrents.offlineList()) as import("../../../shared/offline-downloads").OfflineDownload[],
+    offlineVideo: async (id: string) =>
+      (await raw().torrents.offlineVideo(id)) as import("../../../shared/offline-downloads").OfflineVideo,
+    verifyOffline: async (hash: string) =>
+      (await raw().torrents.verifyOffline(hash)) as { available: number; unavailable: number },
     add: (urls: string[]) => raw().torrents.add(urls),
     pause: (hash: string) => raw().torrents.pause(hash),
     resume: (hash: string) => raw().torrents.resume(hash),

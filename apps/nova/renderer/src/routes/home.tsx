@@ -312,6 +312,7 @@ export function HomeRoute() {
         {cards(continueWatching, true)}
       </AnimeCarousel>
       <HomeScreenContinue
+        continueShelf={continueShelf}
         progress={progress.data}
         snapshots={[
           ...(watchlist.data ?? []).map((row) => row.snapshot),

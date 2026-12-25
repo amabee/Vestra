@@ -15,6 +15,9 @@ import { MangaTitleResolver } from "./manga-title-resolver";
 import { MangaDetails } from "./manga-details";
 import type { MangaBookmarkRepository } from "./manga-bookmarks";
 import { MangaService } from "./manga-service";
+import { registerOfflineManga } from "./offline-manga";
+import { offlineDownloads } from "./offline-downloads";
+import { OFFLINE_MANGA_SOURCE } from "../shared/offline-downloads";
 let service: MangaService | null = null;
 export function getMangaService(): MangaService {
   return (service ??= new MangaService(
@@ -30,6 +33,7 @@ export function registerMangaIpc(
   const api = getMangaService();
   api.registerCatalogueImages(image);
   api.registerBookmarks(bookmarks);
+  registerOfflineManga(api, getDriver());
   const includeAdult = async () =>
     (await getSettings(getDriver())).privacy.showAdultContent;
   const details = new MangaDetails(
@@ -97,7 +101,10 @@ export function registerMangaIpc(
     );
     return page;
   });
-  handleIpc("manga:sources", () => api.list());
+  handleIpc("manga:sources", async () => {
+    const hasOffline = await offlineDownloads(getDriver()).hasManga().catch(() => false);
+    return api.list().filter((source) => hasOffline || source.id !== OFFLINE_MANGA_SOURCE);
+  });
   handleIpc("manga:bookmarks", async () => {
     const rows = (await api.bookmarks()).filter((row) =>
       aniListMangaVisible(row.source, row.book.id),
@@ -150,6 +157,7 @@ export function registerMangaIpc(
     ),
   );
   handleIpc("manga:info", async (_e, p, id) => {
+    if (p === OFFLINE_MANGA_SOURCE) return null;
     const book = api.knownBook(text.parse(p), text.parse(id));
     const info = await details.source(book.title);
     if (info) {

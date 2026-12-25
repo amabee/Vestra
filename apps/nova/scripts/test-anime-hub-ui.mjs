@@ -64,6 +64,9 @@ try {
  const stream=(progressId,season)=>({kind:'stream',locator:'vestra-stream://'+progressId,priority:80,progressId,episode:1,season,label:'Episode 1'});
  const mangaBook={id:'continue-book',title:'Fixture Manga',cover:'cover'};
  const mangaProgress={chapterId:'two',page:6,updatedAt:'2026-11-04T00:00:00Z'};
+ const dismissalKey=target=>JSON.stringify(target.kind==='manga'
+   ? ['manga',target.source,target.book]
+   : [target.kind,target.ref.source+':'+target.ref.kind+':'+target.ref.sourceId]);
  fixture.addScreenProgress=()=>{
    for(const [kind,episodeId,positionSeconds] of [['movie','main-film',123.75],['tv','s2e1',456.5]]){
      const ref=screen(kind);
@@ -74,7 +77,7 @@ try {
  app:{diagnostics:async()=>({providers:[],counts:{},extensions:[]})},
  anilistAccount:{status:async()=>({connected:false}),onChanged:()=>()=>{}},
  updates:{state:async()=>({phase:'idle'}),onChanged:()=>()=>{}},
- continueShelf:{list:async()=>structuredClone(fixture.dismissed??{}),dismiss:async target=>{if(fixture.dismissFailure)throw Error('Fixture dismissal failed');fixture.dismissed??={};fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(fixture.dismissed);},restore:async target=>{delete fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(fixture.dismissed);}},settings:{get:async()=>{if(fixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(fixtureDefaults);},onChanged:(listener)=>{(fixture.settingsListeners??=new Set()).add(listener);return ()=>fixture.settingsListeners.delete(listener);},patch:async(data)=>{Object.assign(fixtureDefaults.appearance,data.appearance);const updated=structuredClone(fixtureDefaults);for(const listener of fixture.settingsListeners??[])listener(updated);return updated;}},
+ continueShelf:{list:async()=>structuredClone(fixture.dismissed??{}),dismiss:async target=>{if(fixture.dismissFailure)throw Error('Fixture dismissal failed');fixture.dismissed??={};fixture.dismissed[dismissalKey(target)]=Date.now();return structuredClone(fixture.dismissed);},restore:async target=>{delete fixture.dismissed[dismissalKey(target)];return structuredClone(fixture.dismissed);}},settings:{get:async()=>{if(fixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(fixtureDefaults);},onChanged:(listener)=>{(fixture.settingsListeners??=new Set()).add(listener);return ()=>fixture.settingsListeners.delete(listener);},patch:async(data)=>{Object.assign(fixtureDefaults.appearance,data.appearance);const updated=structuredClone(fixtureDefaults);for(const listener of fixture.settingsListeners??[])listener(updated);return updated;}},
  anime:{inventories:async()=>({}),snapshots:async(ids)=>ids.map(id=>item(String(id))),sources:async()=>[{id:'ext-one',name:'First extension'},{id:'ext-two',name:'Second extension'}],open:async(source,item)=>{fixture.opens.push({source,item});return {item,queue:[{kind:'stream',locator:'vestra-stream://fixture',priority:80,progressId:'stable-1',episode:1,label:'Episode 1'}]};},explore:async(query)=>{fixture.exploreCalls.push(query);if(fixture.exploreFail)throw Error('Discovery offline');return {genres:['Action','Comedy'],sections:[{id:'trending',title:'Trending right now',items:fixture.exploreEmpty?[]:titles},{id:'season',title:'Top anime of Fall 2026',items:fixture.exploreEmpty?[]:titles.slice(0,6)},{id:'upcoming',title:'Coming soon',items:fixture.exploreEmpty?[]:titles.slice(4,10).map(t=>({...t,releasing:false,airedEpisodes:0,item:{...t.item,status:'upcoming'}}))},{id:'movies',title:'Top anime movies',items:fixture.exploreEmpty?[]:titles.slice(8,14).map(t=>({...t,format:'MOVIE',totalEpisodes:1,airedEpisodes:1,releasing:false,item:{...t.item,status:'released'}}))}]};},schedule:async(query)=>{fixture.scheduleCalls.push(query);if(fixture.scheduleFail)throw Error('Schedule offline');const events=[{id:'one',airingAt:query.from+3600,episode:2,item:item('watching'),status:'watching',watched:false},{id:'two',airingAt:query.from+90000,episode:1,item:item('planned'),status:'planned',watched:true}];return {events:fixture.scheduleEmpty?[]:events.filter(event=>query.status==='all'||event.status===query.status),tracked:2,unmatched:[],truncated:false};}},
  library:{files:async()=>[]},
  media:{details:async ref=>screen(ref.kind),resolvePlayback:async ref=>ref.kind==='movie'?[stream('main-film')]:[stream('s1e1',1),...(fixture.missingEpisode?[]:[stream('s2e1',2)])]},
@@ -173,6 +176,15 @@ try {
  await until('document.querySelector("#home-continue-tv-heading").closest("section").textContent.includes("saved playback source is unavailable")');
  assert.equal(await run('fixture.player.item'),null);
  console.log('PASS Home movie and TV exact timestamp, season identity and unavailable episode handling');
+ for (const title of ['Fixture Movie','Fixture Show']) {
+   await run(button('Remove '+title+' from Continue')+'.click()');
+   await until('!('+button('Resume '+title)+')');
+   await run('[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="Undo").click()');
+   await until(button('Resume '+title));
+ }
+ assert.equal(await run('fixture.progress.movie.positionSeconds'),123.75);
+ assert.equal(await run('fixture.progress.tv.positionSeconds'),456.5);
+ console.log('PASS Movies and TV can be removed or restored independently without changing playback progress');
  await until(button('Continue reading Fixture Manga'));await run(button('Continue reading Fixture Manga')+'.click()');
  await until('fixture.readerChapter==="two" && document.querySelector("input[aria-label^=Reading]")?.value==="7"');
  await run('[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="← Home").click()');await until(button('Continue reading Fixture Manga'));

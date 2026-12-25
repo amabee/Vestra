@@ -8,6 +8,7 @@ import { qbittorrent } from "@vestra/api";
 import { getSettings } from "@vestra/storage";
 import { z } from "zod";
 import { resolveDataDir, getDriver } from "./services";
+import { downloadId, offlineDownloads, torrentHash } from "./offline-downloads";
 const credentials = z
   .object({
     url: z
@@ -122,6 +123,32 @@ export function registerTorrentIpc() {
     return (
       await qbittorrent.listTorrents({ category: value.category })
     ).filter((row) => row.category === value.category);
+  });
+  handleIpc("torrents:offline-list", () =>
+    offlineDownloads(getDriver()).list(),
+  );
+  handleIpc("torrents:offline-video", (_event, raw) =>
+    offlineDownloads(getDriver()).video(downloadId.parse(raw)),
+  );
+  handleIpc("torrents:verify-offline", async (_event, raw) => {
+    const hash = torrentHash.parse(raw);
+    const { category } = await settings();
+    const rows = await qbittorrent.listTorrents({ category });
+    const transfer = rows.find(
+      (row) => row.hash.toLowerCase() === hash && row.category === category,
+    );
+    if (!transfer)
+      throw Error("This transfer is outside Vestra's download category.");
+    if (
+      transfer.progress !== 1 ||
+      transfer.state === "checking" ||
+      transfer.state === "error"
+    )
+      throw Error("Wait for qBittorrent to finish and verify this transfer.");
+    return offlineDownloads(getDriver()).index(
+      transfer,
+      await qbittorrent.getTorrentFiles(hash),
+    );
   });
   handleIpc("torrents:add", async (_event, raw) => {
     const urls = z
