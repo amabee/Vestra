@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "main": "index.js",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "author": "Vestra contributors",
+  "id": "vestra-mangapill",
+  "name": "MangaPill",
+  "sdkVersion": "1.6.0",
+  "role": "manga-source",
+  "hosts": [
+    "mangapill.com",
+    "cdn.readdetectiveconan.com"
+  ],
+  "homepage": "https://mangapill.com",
+  "description": "Native English manga search, full chapter lists and ordered reader pages from MangaPill.",
+  "icon": "https://raw.githubusercontent.com/amabee/Foundry/main/extensions/mangapill/icon.png"
+}

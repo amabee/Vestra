@@ -1,3 +1,12 @@
+import { z } from "zod";
+import type {
+  AnimePlayerProviders,
+  AnimeProviderChoice,
+} from "../../../shared/anime";
+import {
+  pluginSummarySchema,
+  pluginPanelSchema,
+} from "@vestra/extension-host/plugin";
 import {
   continueDismissalsSchema,
   type ContinueTarget,
@@ -138,6 +147,7 @@ interface RawBridge {
     searchPage: (p: string, q: string, page: number) => Promise<unknown>;
     chapters: (p: string, b: string) => Promise<unknown>;
     pages: (p: string, b: string, c: string) => Promise<unknown>;
+    downloadChapter: (request: unknown) => Promise<unknown>;
     image: (h: string) => Promise<unknown>;
     cover: (p: string, b: string, refresh: boolean) => Promise<unknown>;
     progress: (p: string, b: string) => Promise<unknown>;
@@ -152,6 +162,7 @@ interface RawBridge {
   };
   updates: {
     state: () => Promise<unknown>;
+    installedNotes: () => Promise<unknown>;
     check: () => Promise<unknown>;
     download: () => Promise<unknown>;
     install: () => Promise<unknown>;
@@ -170,12 +181,19 @@ interface RawBridge {
     openExternal: (url: string) => Promise<unknown>;
   };
   torrents: {
+    lstStatus: () => Promise<unknown>;
+    saveLst: (token: string | null) => Promise<unknown>;
+    torrentClawStatus: () => Promise<unknown>;
+    saveTorrentClaw: (key: string | null) => Promise<unknown>;
     configuration: () => Promise<unknown>;
     save: (value: unknown) => Promise<unknown>;
     test: () => Promise<unknown>;
     list: () => Promise<unknown>;
+    downloadEpisode: (value: unknown) => Promise<unknown>;
     offlineList: () => Promise<unknown>;
     offlineVideo: (id: string) => Promise<unknown>;
+    searchPlugins: () => Promise<unknown>;
+    search: (value: unknown) => Promise<unknown>;
     verifyOffline: (hash: string) => Promise<unknown>;
     add: (urls: string[]) => Promise<unknown>;
     pause: (hash: string) => Promise<unknown>;
@@ -250,6 +268,17 @@ interface RawBridge {
     rematch: () => Promise<unknown>;
     onChanged: (listener: () => void) => () => void;
   };
+  plugins: {
+    list: () => Promise<unknown>;
+    panel: (
+      id: string,
+      panel: string,
+      animeId?: number,
+      mangaId?: number,
+    ) => Promise<unknown>;
+    preview: (id: string, panel: string, item: string) => Promise<unknown>;
+    action: (id: string, panel: string, action: string) => Promise<unknown>;
+  };
   extensions: {
     checkUpdates: () => Promise<unknown>;
     prepareUpdate: (id: string) => Promise<unknown>;
@@ -309,6 +338,8 @@ interface RawBridge {
     setInteractive: (interactive: boolean) => Promise<unknown>;
     setQuality: (locator: string) => Promise<unknown>;
     onQuality: (listener: (locator: string) => void) => () => void;
+    setAnimeProvider: (choice: AnimeProviderChoice) => Promise<unknown>;
+    onAnimeProvider: (listener: (choice: unknown) => void) => () => void;
     onNowPlaying: (listener: (value: unknown) => void) => () => void;
     onCommand: (listener: (command: string) => void) => () => void;
   };
@@ -480,6 +511,7 @@ export interface NowPlaying {
   streamSource: string | null;
   /** The stream playing now: the source itself, or the chosen quality. */
   activeStream: string | null;
+  animeProviders?: AnimePlayerProviders;
 }
 
 export type PlayerCommand =
@@ -684,6 +716,14 @@ export const bridge = {
         c,
       )) as import("../../../shared/manga").MangaPage[],
     image: async (h: string) => (await raw().manga.image(h)) as string,
+    downloadChapter: async (request: {
+      provider: string;
+      book: string;
+      chapter: string;
+      title: string;
+    }) => {
+      await raw().manga.downloadChapter(request);
+    },
     cover: (p: string, b: string, refresh = false) =>
       raw().manga.cover(p, b, refresh) as Promise<
         import("../../../shared/manga").MangaBook
@@ -712,6 +752,7 @@ export const bridge = {
 
   updates: {
     state: async () => (await raw().updates.state()) as AppUpdateState,
+    installedNotes: async () => String(await raw().updates.installedNotes()),
     check: async () => (await raw().updates.check()) as AppUpdateState,
     download: async () => (await raw().updates.download()) as AppUpdateState,
     install: async () => (await raw().updates.install()) as AppUpdateState,
@@ -738,6 +779,21 @@ export const bridge = {
   },
 
   torrents: {
+    lstStatus: async () =>
+      (await raw().torrents.lstStatus()) as {
+        configured: boolean;
+        encryptionAvailable: boolean;
+        loadError: boolean;
+      },
+    saveLst: (token: string | null) => raw().torrents.saveLst(token),
+    torrentClawStatus: async () =>
+      (await raw().torrents.torrentClawStatus()) as {
+        configured: boolean;
+        encryptionAvailable: boolean;
+        loadError: boolean;
+      },
+    saveTorrentClaw: (key: string | null) =>
+      raw().torrents.saveTorrentClaw(key),
     configuration: async () =>
       (await raw().torrents.configuration()) as TorrentConfiguration,
     save: (value: { url: string; username: string; password: string } | null) =>
@@ -746,12 +802,30 @@ export const bridge = {
       (await raw().torrents.test()) as import("@vestra/types").QbittorrentStatus,
     list: async () =>
       (await raw().torrents.list()) as import("@vestra/types").Torrent[],
+    downloadEpisode: (value: {
+      locator: string;
+      title: string;
+      identity: string;
+    }) => raw().torrents.downloadEpisode(value),
     offlineList: async () =>
       (await raw().torrents.offlineList()) as import("../../../shared/offline-downloads").OfflineDownload[],
     offlineVideo: async (id: string) =>
-      (await raw().torrents.offlineVideo(id)) as import("../../../shared/offline-downloads").OfflineVideo,
+      (await raw().torrents.offlineVideo(
+        id,
+      )) as import("../../../shared/offline-downloads").OfflineVideo,
+    searchPlugins: async () =>
+      (await raw().torrents.searchPlugins()) as { id: string; name: string }[],
+    search: async (value: { query: string; plugin: string }) =>
+      (await raw().torrents.search(value)) as {
+        name: string;
+        link: string;
+        seeds: number | null;
+      }[],
     verifyOffline: async (hash: string) =>
-      (await raw().torrents.verifyOffline(hash)) as { available: number; unavailable: number },
+      (await raw().torrents.verifyOffline(hash)) as {
+        available: number;
+        unavailable: number;
+      },
     add: (urls: string[]) => raw().torrents.add(urls),
     pause: (hash: string) => raw().torrents.pause(hash),
     resume: (hash: string) => raw().torrents.resume(hash),
@@ -1000,6 +1074,31 @@ export const bridge = {
       raw().library.onChanged(listener),
   },
 
+  plugins: {
+    preview: async (id: string, panel: string, item: string) =>
+      z
+        .string()
+        .max(2800000)
+        .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
+        .nullable()
+        .parse(await raw().plugins.preview(id, panel, item)),
+    list: async () =>
+      z
+        .array(pluginSummarySchema)
+        .max(100)
+        .parse(await raw().plugins.list()),
+    panel: async (
+      id: string,
+      panel: string,
+      animeId?: number,
+      mangaId?: number,
+    ) =>
+      pluginPanelSchema.parse(
+        await raw().plugins.panel(id, panel, animeId, mangaId),
+      ),
+    action: async (id: string, panel: string, action: string) =>
+      pluginPanelSchema.parse(await raw().plugins.action(id, panel, action)),
+  },
   extensions: {
     checkUpdates: async (): Promise<ExtensionUpdateSummary[]> =>
       (await raw().extensions.checkUpdates()) as ExtensionUpdateSummary[],
@@ -1204,6 +1303,17 @@ export const bridge = {
 
     onQuality: (listener: (locator: string) => void): (() => void) =>
       raw().player.onQuality(listener),
+
+    setAnimeProvider: async (choice: AnimeProviderChoice): Promise<void> => {
+      await raw().player.setAnimeProvider(choice);
+    },
+
+    onAnimeProvider: (
+      listener: (choice: AnimeProviderChoice) => void,
+    ): (() => void) =>
+      raw().player.onAnimeProvider((choice) =>
+        listener(choice as AnimeProviderChoice),
+      ),
   },
 };
 

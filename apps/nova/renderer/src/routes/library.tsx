@@ -11,6 +11,7 @@ import { DiscoveryCover } from "@/components/manga/manga-discovery";
 import {
   AnimePoster,
   animeDetailLink,
+  chooseSourceLink,
 } from "@/components/media/anime-hub-cards";
 import {
   useAnimeHub,
@@ -189,8 +190,8 @@ export function LibraryRoute() {
       run: entry.resume,
     },
     choose:
-      entry.kind === "anime" && !hub.available
-        ? `${entry.detailsHref}${entry.detailsHref?.includes("?") ? "&" : "?"}chooseSource=1`
+      !entry.playable && entry.detailsHref
+        ? chooseSourceLink(entry.detailsHref)
         : undefined,
     error: entry.error,
     status: listed.has(entry.key)
@@ -216,7 +217,7 @@ export function LibraryRoute() {
         returnKey: `library:${key}`,
         status: animeStatus.get(key) ?? saved.status,
         action:
-          item.kind === "anime" && hub.available
+          item.kind === "anime" && mine.canPlay(item)
             ? {
                 label: "Play",
                 name: `Play ${item.title}`,
@@ -522,6 +523,12 @@ export function LibraryRoute() {
           </p>
         )}
         {list === "history" && historyRows.length > 0 && <ClearHistory />}
+        {list === "device" && (
+          <p className="library-clear">
+            <span className="cine-quiet">Found in your library folders.</span>
+            <Link to="/settings?section=library">Manage folders</Link>
+          </p>
+        )}
         {failure ? (
           <Empty title="Your library could not be read" body={failure.message}>
             <button
@@ -711,10 +718,8 @@ function useDevice() {
         void navigate(hrefOf(entry));
         return;
       }
-      const sources = await bridge.media.resolvePlayback(entry.item);
-      const local = sources.find(
-        (source) => !source.locator.startsWith("http"),
-      );
+      const sources = await bridge.media.resolvePlayback(entry.item, "builtin");
+      const local = sources.find((source) => source.kind === "file");
       if (!local) throw new Error("No local source resolved for this entry.");
       openPlayer(entry.item, [local]);
     },

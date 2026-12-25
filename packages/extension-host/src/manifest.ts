@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { mediaKindSchema } from "@vestra/types";
+import { pluginContributionSchema } from "./plugin";
 import { discoveryManifestSchema } from "./discovery";
 
 /**
@@ -47,6 +48,8 @@ export const extensionRoleSchema = z.enum([
   "metadata",
   "stream-source",
   "manga-source",
+  "torrent-source",
+  "plugin",
 ]);
 
 export type ExtensionRole = z.infer<typeof extensionRoleSchema>;
@@ -94,6 +97,7 @@ export const extensionManifestSchema = z
     /** SDK 1.5: host supplies public metadata; credentials never enter the guest. */
     catalogueSource: z.literal("tmdb").optional(),
     discovery: discoveryManifestSchema.optional(),
+    plugin: pluginContributionSchema.optional(),
     author: z.string().max(120).optional(),
     homepage: z.string().url().optional(),
     description: z.string().max(2000).optional(),
@@ -113,6 +117,80 @@ export const extensionManifestSchema = z
       .optional(),
   })
   .superRefine((manifest, ctx) => {
+    if (
+      manifest.role === "torrent-source" &&
+      (!/^1\.(?:1[1-9]|[2-9]\d|[1-9]\d{2,})\./.test(manifest.sdkVersion) ||
+        manifest.kinds.length ||
+        manifest.permissions.some((permission) => permission !== "network"))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["role"],
+        message:
+          "Torrent sources require SDK 1.11+, no catalogue kinds, and at most network permission.",
+      });
+    }
+    if (manifest.role === "plugin") {
+      if (
+        manifest.plugin?.panels.some(
+          (p) =>
+            p.context &&
+            (!/^1\.(?:1[0-9]|[2-9][0-9]|[1-9][0-9]{2,})\./.test(
+              manifest.sdkVersion,
+            ) ||
+              p.actions.length ||
+              p.previews),
+        )
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["plugin"],
+          message:
+            "AniList context requires SDK 1.10 or newer and a panel without actions or previews.",
+        });
+      }
+      if (
+        manifest.plugin?.panels.some((p) => p.context === "anilist-manga") &&
+        !/^1\.(?:1[2-9]|[2-9]\d|[1-9]\d{2,})\./.test(manifest.sdkVersion)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Manga context requires SDK 1.12 or newer.",
+        });
+      if (
+        manifest.plugin?.panels.some((p) => p.previews) &&
+        !/^1\.(?:9|[1-9]\d+)\./.test(manifest.sdkVersion)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Plugin previews require SDK 1.9 or newer.",
+        });
+      if (!/^1\.(?:[89]|[1-9]\d+)\./.test(manifest.sdkVersion))
+        ctx.addIssue({
+          code: "custom",
+          path: ["sdkVersion"],
+          message: "Native plugins require SDK 1.8 or newer.",
+        });
+      if (
+        !manifest.plugin ||
+        manifest.kinds.length ||
+        manifest.discovery ||
+        manifest.catalogueSource
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["plugin"],
+          message:
+            "Plugins must declare panels and cannot act as media sources.",
+        });
+    } else if (manifest.plugin)
+      ctx.addIssue({
+        code: "custom",
+        path: ["plugin"],
+        message: "Only plugins may contribute panels, actions and events.",
+      });
     if (
       manifest.catalogueSource &&
       (!/^1\.(?:[5-9]|[1-9]\d+)\./.test(manifest.sdkVersion) ||

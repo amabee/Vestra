@@ -1,7 +1,7 @@
 {
   "id": "vestra-mangaball",
   "name": "MangaBall",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "sdkVersion": "1.6.0",
   "main": "index.js",
   "role": "manga-source",
@@ -10,12 +10,12 @@
     "network"
   ],
   "hosts": [
-    "mangaball.com",
+    "mangaball.net",
     "bulbasaur.poke-black-and-white.net",
     "cdn.mangaupdates.com"
   ],
   "author": "Vestra contributors",
-  "homepage": "https://mangaball.com",
+  "homepage": "https://mangaball.net",
   "description": "Native multilingual MangaBall using the current public API, complete translations and actual search pagination.",
   "icon": "https://raw.githubusercontent.com/amabee/Foundry/main/extensions/mangaball/icon.png"
 }

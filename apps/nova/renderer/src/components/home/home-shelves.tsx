@@ -34,14 +34,12 @@ export function MangaCover({ book, source, images, lookups }: MangaArtwork) {
 export function InProgressShelf({
   entries,
   title,
-  available,
   onRemove,
   removing,
 }: {
   entries: ContinueEntry[];
   title: string;
   /** False when no anime source can play right now. */
-  available: boolean;
   onRemove: (entry: ContinueEntry) => void;
   removing: boolean;
 }) {
@@ -51,7 +49,6 @@ export function InProgressShelf({
         <InProgressCard
           key={entry.key}
           entry={entry}
-          available={available}
           onRemove={onRemove}
           removing={removing}
         />
@@ -62,16 +59,14 @@ export function InProgressShelf({
 
 function InProgressCard({
   entry,
-  available,
   onRemove,
   removing,
 }: {
   entry: ContinueEntry;
-  available: boolean;
   onRemove: (entry: ContinueEntry) => void;
   removing: boolean;
 }) {
-  const needsSource = entry.kind === "anime" && !available;
+  const needsSource = !entry.playable;
   const art = entry.manga ? (
     <MangaCover {...entry.manga} />
   ) : (

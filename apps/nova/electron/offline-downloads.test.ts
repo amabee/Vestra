@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -25,7 +25,9 @@ const episode = "Fixture.S02E01.mp4";
 const chapter = "Chapter 2.cbz";
 
 async function fixture() {
-  const folder = await mkdtemp(join(tmpdir(), "vestra-offline-"));
+  const folder = await realpath(
+    await mkdtemp(join(tmpdir(), "vestra-offline-")),
+  );
   directories.push(folder);
   await writeFile(join(folder, episode), "video fixture");
   await writeFile(join(folder, chapter), comic);
@@ -66,6 +68,21 @@ afterEach(async () => {
     directories
       .splice(0)
       .map((folder) => rm(folder, { recursive: true, force: true })),
+  );
+});
+
+it("lists and plays a direct episode without a qBittorrent transfer", async () => {
+  const { folder } = await fixture();
+  const driver = new MemoryDriver();
+  const library = offlineDownloads(driver);
+  const direct = "b".repeat(64);
+  await library.addVideo(direct, "Fixture", folder, join(folder, episode), 13);
+  await library.addVideo(direct, "Fixture", folder, join(folder, episode), 13);
+  const [download] = await new OfflineDownloads(driver).list();
+  expect(download?.files).toHaveLength(1);
+  expect(download?.files[0]?.available).toBe(true);
+  expect((await library.video("download-" + direct)).source.fileId).toBe(
+    "download-" + direct,
   );
 });
 

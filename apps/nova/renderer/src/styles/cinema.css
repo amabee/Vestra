@@ -713,6 +713,47 @@ a.cine-card-name:hover {
 
 /* Menus ------------------------------------------------------------------- */
 
+.cine-cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 1.25rem 1.5rem;
+}
+.cine-cast li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.cine-cast :is(img, .cine-cast-empty) {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--cine-tile);
+}
+.cine-cast-empty {
+  display: grid;
+  place-items: center;
+  color: var(--cine-quiet);
+}
+.cine-cast div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cine-cast :is(strong, div > span) {
+  display: block;
+}
+.cine-cast strong {
+  font-weight: 600;
+}
+.cine-cast div > span {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+[data-adult-blurred="true"] .cine-cast img {
+  filter: blur(12px);
+}
 .cine-menu {
   position: fixed;
   inset: auto;

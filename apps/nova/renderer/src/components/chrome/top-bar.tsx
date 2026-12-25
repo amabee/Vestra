@@ -41,6 +41,7 @@ const SECONDARY = [
   { to: "/schedule", label: "Schedule" },
   { to: "/library?list=planned", label: "Planned" },
   { to: "/library?list=history", label: "History" },
+  { to: "/plugins", label: "Plugins" },
   { to: "/extensions", label: "Extensions" },
   { to: "/settings", label: "Settings" },
 ] as const;

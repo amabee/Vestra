@@ -4,6 +4,17 @@ import { prepareUnpacked } from "./extension-unpacked";
 
 export const BUNDLED_REGISTRY = "vestra:bundled";
 const SOURCES = [
+  "anime-news",
+  "anime-recommendations",
+  "anime-reviews",
+  "anime-themes",
+  "anime-trailers",
+  "animeworld",
+  "anilist-forums",
+  "anilist-timetable",
+  "mangapill",
+  "voice-cast",
+  "watch-order",
   "moviebox",
   "kisskh",
   "internet-archive",
@@ -110,12 +121,14 @@ export async function listBundled(root: string) {
           icon: m.icon,
           website: m.homepage,
           type:
-            m.role === "manga-source"
-              ? "manga-provider"
-              : m.kinds.includes("anime") &&
-                  !m.kinds.some((kind) => kind === "movie" || kind === "tv")
-                ? "onlinestream-provider"
-                : "custom-source",
+            m.role === "plugin"
+              ? "plugin"
+              : m.role === "manga-source"
+                ? "manga-provider"
+                : m.kinds.includes("anime") &&
+                    !m.kinds.some((kind) => kind === "movie" || kind === "tv")
+                  ? "onlinestream-provider"
+                  : "custom-source",
           language: "javascript",
           kinds: m.role === "manga-source" ? ["manga"] : m.kinds,
           manifestURI: BUNDLED_REGISTRY + "/" + m.id + "/manifest.json",
@@ -140,6 +153,7 @@ export async function listBundled(root: string) {
 }
 
 export function bundledManifestPath(root: string, id: string): string | null {
+  if (id === "vestra-streamflix") return null;
   const name = SOURCES.find((name) => "vestra-" + name === id);
   return name ? join(root, name, "manifest.json") : null;
 }

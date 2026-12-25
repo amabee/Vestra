@@ -31,29 +31,32 @@ export function registerOfflineManga(
   const library = offlineDownloads(driver);
   const read = async () =>
     positions.parse((await driver.read(storageKey)) ?? {});
+  let writes = Promise.resolve();
   const progress: ReadingProgressRepository = {
     async read(id) {
       return (await read())[id]?.progress ?? null;
     },
     async save(id, chapterId, page, _pageCount, title) {
-      const rows = await read();
-      rows[id] = {
-        title,
-        progress: { chapterId, page, updatedAt: new Date().toISOString() },
-      };
-      await driver.write(storageKey, positions.parse(rows));
+      const work = writes.then(async () => {
+        const rows = await read();
+        rows[id] = {
+          title,
+          progress: { chapterId, page, updatedAt: new Date().toISOString() },
+        };
+        await driver.write(storageKey, positions.parse(rows));
+      });
+      writes = work.catch(() => undefined);
+      await work;
     },
     async recent() {
       const entries = Object.entries(await read()).sort(([, a], [, b]) =>
         b.progress.updatedAt.localeCompare(a.progress.updatedAt),
       );
       return {
-        entries: entries
-          .slice(0, 12)
-          .map(([id, row]) => ({
-            book: { id, title: row.title },
-            progress: row.progress,
-          })),
+        entries: entries.slice(0, 12).map(([id, row]) => ({
+          book: { id, title: row.title },
+          progress: row.progress,
+        })),
         truncated: entries.length > 12,
         unreadable: 0,
       };
@@ -93,11 +96,16 @@ export function registerOfflineManga(
         if (!book) throw Error("This manga is no longer in Offline downloads.");
         return book.files
           .filter((file) => file.kind === "manga")
-          .sort((a, b) => order.compare(a.name, b.name))
+          .sort((a, b) =>
+            a.chapter && b.chapter
+              ? a.chapter.index - b.chapter.index ||
+                order.compare(a.chapter.number, b.chapter.number)
+              : order.compare(a.name, b.name),
+          )
           .map((file, index) => ({
             id: file.id,
             title: posix.basename(file.name).replace(/\.(cbz|zip)$/i, ""),
-            chapter: String(index + 1),
+            chapter: file.chapter?.number ?? String(index + 1),
             index,
           }));
       }

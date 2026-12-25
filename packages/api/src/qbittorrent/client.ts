@@ -17,8 +17,7 @@ import { buildUrl, type RequestBody } from "../http";
  * .torrent URL, pause/resume/delete, and read completed file paths so finished
  * downloads can be handed to the local library.
  *
- * Vestra ships no trackers, indexers or content search. It only controls a
- * client you configure and point it at.
+ * Search uses enabled search plugins on the configured client.
  *
  * Server-only: credentials must never reach the browser.
  */
@@ -370,7 +369,10 @@ export async function getTorrentFiles(hash: string): Promise<TorrentFile[]> {
  * Only http(s) and magnet schemes are accepted — anything else is rejected so a
  * crafted value can't reach the local filesystem via `file:`.
  */
-export async function addTorrent(input: AddTorrentInput): Promise<void> {
+export async function addTorrent(
+  input: AddTorrentInput,
+  files: readonly Uint8Array[] = [],
+): Promise<void> {
   for (const url of input.urls) {
     const isAllowed =
       url.startsWith("magnet:") ||
@@ -385,7 +387,13 @@ export async function addTorrent(input: AddTorrentInput): Promise<void> {
   }
 
   const form = new FormData();
-  form.append("urls", input.urls.join("\n"));
+  if (input.urls.length) form.append("urls", input.urls.join("\n"));
+  for (const bytes of files)
+    form.append(
+      "torrents",
+      new Blob([new Uint8Array(bytes)]),
+      "download.torrent",
+    );
   if (input.savePath) form.append("savepath", input.savePath);
   if (input.category) form.append("category", input.category);
   if (input.tags?.length) form.append("tags", input.tags.join(","));
@@ -458,4 +466,85 @@ export async function deleteTorrents(
       deleteFiles: String(deleteFiles),
     }),
   });
+}
+export async function listSearchPlugins() {
+  const response = await qbRequest("api/v2/search/plugins");
+  const rows = (await response.json()) as {
+    name: string;
+    fullName: string;
+    enabled: boolean;
+  }[];
+  return rows
+    .filter(
+      (row) =>
+        typeof row.name === "string" &&
+        typeof row.fullName === "string" &&
+        row.enabled === true,
+    )
+    .slice(0, 100)
+    .map(({ name, fullName }) => ({ id: name, name: fullName }));
+}
+
+export async function searchTorrents(pattern: string, plugin: string) {
+  const plugins = await listSearchPlugins();
+  if (!plugins.some(({ id }) => id === plugin))
+    throw new ProviderError(
+      "qbittorrent",
+      "Choose an enabled qBittorrent search plugin.",
+    );
+  const start = await qbRequest("api/v2/search/start", {
+    method: "POST",
+    body: new URLSearchParams({ pattern, plugins: plugin, category: "all" }),
+  });
+  const { id } = (await start.json()) as { id: number };
+  if (!Number.isSafeInteger(id) || id < 0)
+    throw new ProviderError(
+      "qbittorrent",
+      "The search did not return a valid job.",
+    );
+  const deadline = Date.now() + 15_000;
+  try {
+    do {
+      const response = await qbRequest("api/v2/search/results", {
+        query: { id: String(id), limit: "50", offset: "0" },
+      });
+      const { status, results } = (await response.json()) as {
+        status: string;
+        results: { fileName: string; fileUrl: string; nbSeeders: number }[];
+      };
+      if (status === "Stopped")
+        return results.slice(0, 50).flatMap((row) => {
+          if (
+            typeof row.fileName !== "string" ||
+            typeof row.fileUrl !== "string" ||
+            row.fileUrl.length > 8192 ||
+            !/^magnet:\?xt=urn:btih:(?:[a-f0-9]{40}|[a-z2-7]{32})(?:&|$)/i.test(
+              row.fileUrl,
+            )
+          )
+            return [];
+          return [
+            {
+              name: row.fileName.slice(0, 300),
+              link: row.fileUrl,
+              seeds: Number.isSafeInteger(row.nbSeeders)
+                ? Math.max(0, row.nbSeeders)
+                : null,
+            },
+          ];
+        });
+      if (status !== "Running")
+        throw new ProviderError("qbittorrent", "The torrent search failed.");
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    } while (Date.now() < deadline);
+    throw new ProviderError(
+      "qbittorrent",
+      "Torrent search timed out. Try again.",
+    );
+  } finally {
+    await qbRequest("api/v2/search/delete", {
+      method: "POST",
+      body: new URLSearchParams({ id: String(id) }),
+    }).catch(() => undefined);
+  }
 }

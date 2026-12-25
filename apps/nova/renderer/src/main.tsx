@@ -11,6 +11,7 @@ import { BrowseRoute } from "@/routes/browse";
 import { DetailRoute } from "@/routes/detail";
 import { SearchRoute } from "@/routes/collections";
 import { LibraryRoute } from "@/routes/library";
+import { PluginsRoute } from "@/routes/plugins";
 import { ExtensionsRoute } from "@/routes/extensions";
 import { HomeRoute } from "@/routes/home";
 import { MangaRoute } from "@/routes/manga";
@@ -102,6 +103,7 @@ const router = createHashRouter([
         path: "history",
         element: <Navigate to="/library?list=history" replace />,
       },
+      { path: "plugins", element: <PluginsRoute /> },
       { path: "extensions", element: <ExtensionsRoute /> },
       { path: "sources", element: <Navigate to="/extensions" replace /> },
       {
@@ -142,6 +144,7 @@ function StartupReady({ warnings }: { warnings: number }) {
           "screen-feed",
           "anime-sources",
           "manga-sources",
+          "torrent-search-plugins",
           "providers",
         ])
           void queryClient.invalidateQueries({ queryKey: [key] });

@@ -6,10 +6,15 @@ import type { MediaItem } from "@vestra/types";
 
 import { bridge } from "@/lib/bridge";
 import { keys, useSettings } from "@/lib/queries";
+import { rememberedShowProvider } from "@/lib/show-provider";
 import "./anime-feature.css";
 
 export function animeDetailsHref(item: MediaItem, source: string) {
-  return `/media/${item.source}/anime/${encodeURIComponent(item.sourceId)}?${new URLSearchParams({ source })}`;
+  const provider = rememberedShowProvider(item) ?? source;
+  const path = `/media/${encodeURIComponent(item.source)}/anime/${encodeURIComponent(item.sourceId)}`;
+  return provider
+    ? `${path}?${new URLSearchParams({ source: provider })}`
+    : path;
 }
 
 export function screenDetailsHref(item: MediaItem) {

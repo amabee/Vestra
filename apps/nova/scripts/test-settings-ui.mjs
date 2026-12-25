@@ -34,13 +34,16 @@ try {
     ],
   });
   // Build the app stylesheet through Vite rather than treating Tailwind directives as ordinary CSS.
-  const { readdir } = await import("node:fs/promises");
-  const theme = (await readdir(join(nova, "dist-renderer/assets"))).find(
-    (name) => name.startsWith("theme-") && name.endsWith(".css"),
-  );
+  const { readFile } = await import("node:fs/promises");
+  const renderer = join(nova, "dist-renderer");
+  const entry = await readFile(join(renderer, "index.html"), "utf8");
+  const styleLinks = [...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)]
+    .map(([, href]) => '<link rel="stylesheet" href="' + pathToFileURL(join(renderer, href)).href + '">')
+    .join("");
+  if (!styleLinks) throw Error("No built renderer stylesheets found.");
   await writeFile(
     join(scratch, "index.html"),
-    `<!doctype html><html data-theme="vestra"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", theme)).href}"><link rel="stylesheet" href="${pathToFileURL(join(nova, "renderer/src/routes/settings.css")).href}"></head><body style="height:auto;overflow:auto"><div id="root"></div><script>
+    `<!doctype html><html data-theme="vestra"><head>${styleLinks}<link rel="stylesheet" href="${pathToFileURL(join(nova, "renderer/src/routes/settings.css")).href}"></head><body style="height:auto;overflow:auto"><div id="root"></div><script>
  window.fixture={accountListeners:new Set(),signIns:0,settings:null,listeners:new Set(),patches:[],reject:false,account:{login:{configured:true,phase:"idle",message:null},connected:false,user:null,encryptionAvailable:true,needsReconnect:false,loadError:false,backingUp:false,lastBackupAt:null,lastBackupError:null,nextBackupAttemptAt:null,backupCount:0}};
  window.fixtureBridge={anilistAccount:{status:async()=>structuredClone(fixture.account),onChanged:listener=>{fixture.accountListeners.add(listener);return()=>fixture.accountListeners.delete(listener)},signIn:async()=>{fixture.signIns++;fixture.account={...fixture.account,login:{configured:true,phase:'waiting',message:null}};return fixture.account},cancelSignIn:async()=>{fixture.account={...fixture.account,login:{configured:true,phase:'idle',message:null}};return fixture.account},disconnect:async()=>{fixture.account={...fixture.account,connected:false,user:null,backupCount:0,login:{configured:true,phase:'idle',message:null}};return fixture.account},backup:async()=>{fixture.account={...fixture.account,lastBackupAt:Date.now(),backupCount:1};return fixture.account},exportLatest:async()=>true},extensions:{installed:async()=>[{id:'fixture',version:'1.0.0',registryUrl:'registry-fixture'}],browse:async()=>({entries:[{id:'fixture',version:'9.0.0',registryUrl:'other-registry'},{id:'fixture',version:'1.1.0',registryUrl:'registry-fixture'}],errors:[]})},anime:{sources:async()=>[{id:"fixture-source",name:"Fixture source"}]},settings:{folderStatus:async()=>[],get:async()=>structuredClone(fixture.settings),onChanged:fn=>{fixture.listeners.add(fn);return()=>fixture.listeners.delete(fn);},patch:async patch=>{if(fixture.reject)throw Error('disk failure');fixture.patches.push(patch);for(const [key,value] of Object.entries(patch))fixture.settings[key]={...fixture.settings[key],...value};for(const fn of fixture.listeners)fn(structuredClone(fixture.settings));return structuredClone(fixture.settings);}},app:{diagnostics:async()=>({providers:[],counts:{localFiles:2},dataDir:'fixture',extensions:[]}),sourceHealth:async()=>[{id:'ext-fixture',name:'Fixture source',enabled:true,loaded:true,kind:'native',observation:{state:'failed',at:new Date().toISOString(),durationMs:10,code:'timeout'}}],playbackDiagnostics:async()=>[],copyPlaybackDiagnostics:async()=>{}},torrents:{configuration:async()=>({configured:false,saved:false,encryptionAvailable:true,url:'http://localhost:8080',username:'',source:'none'}),test:async()=>({connected:true,version:'v5',error:null}),save:async()=>{},list:async()=>[{hash:'a'.repeat(40),name:'Fixture download',state:'downloading',progress:.5,sizeBytes:100,downloadedBytes:50,downloadSpeed:10,uploadSpeed:0}],pause:async hash=>{fixture.paused=hash},resume:async()=>{},add:async urls=>{fixture.added=urls}},updates:{state:async()=>({phase:'disabled',currentVersion:'0.1.2',message:'Installed builds only'}),onChanged:()=>()=>{}},library:{folders:async()=>[]}};
  </script><script src="ui.js"></script></body></html>`,
@@ -98,6 +101,7 @@ try {
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Check extension updates').click()");await wait("document.body.textContent.includes('Update 1.1.0 available')");assert.equal(await run("document.body.textContent.includes('Update 9.0.0')"),false);
  await section('Updates');await wait("document.querySelector('#app-updates')");
  await section('Interface & Appearance');await wait("document.querySelector('[aria-label=\"Interface preview\"]')");
+ assert.equal(await run("!!document.querySelector('[aria-label=\"Navigation layout\"]')"),false,'The top menu is the only navigation');
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset interface').click()");await wait("document.documentElement.dataset.colorMode==='dark'");
  if(process.env.VESTRA_SETTINGS_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');fs.mkdirSync(path.dirname(process.env.VESTRA_SETTINGS_SCREENSHOT),{recursive:true});for(const width of [1280,700]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,350));fs.writeFileSync(process.env.VESTRA_SETTINGS_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
 

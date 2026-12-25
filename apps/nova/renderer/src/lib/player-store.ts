@@ -28,6 +28,7 @@ interface PlayerState {
    */
   startAt: number | null;
   renditionOverrides: Record<string, string>;
+  carriedDuration: number | null;
   /**
    * Which playback this is, counting up.
    *
@@ -43,6 +44,7 @@ interface PlayerState {
     index?: number,
     startAt?: number | null,
     renditionOverrides?: Record<string, string>,
+    carriedDuration?: number | null,
   ) => void;
   /** Jump to a position in the queue, ignoring anything out of range. */
   playAt: (index: number) => void;
@@ -57,22 +59,36 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   index: 0,
   startAt: null,
   renditionOverrides: {},
+  carriedDuration: null,
   sessionId: 0,
 
-  open: (item, queue, index = 0, startAt = null, renditionOverrides = {}) =>
+  open: (
+    item,
+    queue,
+    index = 0,
+    startAt = null,
+    renditionOverrides = {},
+    carriedDuration = null,
+  ) =>
     set((state) => ({
       item,
       queue,
       index: clamp(index, queue.length),
       startAt,
       renditionOverrides,
+      carriedDuration,
       sessionId: state.sessionId + 1,
     })),
 
   playAt: (index) => {
     const { queue } = get();
     if (index < 0 || index >= queue.length) return;
-    set((state) => ({ index, startAt: null, sessionId: state.sessionId + 1 }));
+    set((state) => ({
+      index,
+      startAt: null,
+      carriedDuration: null,
+      sessionId: state.sessionId + 1,
+    }));
   },
 
   next: () => {
@@ -81,6 +97,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       set((state) => ({
         index: index + 1,
         startAt: null,
+        carriedDuration: null,
         sessionId: state.sessionId + 1,
       }));
     }
@@ -92,6 +109,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       set((state) => ({
         index: index - 1,
         startAt: null,
+        carriedDuration: null,
         sessionId: state.sessionId + 1,
       }));
     }
@@ -104,6 +122,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       index: 0,
       startAt: null,
       renditionOverrides: {},
+      carriedDuration: null,
     }),
 }));
 

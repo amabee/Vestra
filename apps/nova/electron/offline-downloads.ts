@@ -22,6 +22,12 @@ const fileSchema = z.object({
   path: z.string(),
   kind: z.enum(["video", "manga"]),
   sizeBytes: z.number().int().positive(),
+  chapter: z
+    .object({
+      number: z.string(),
+      index: z.number().finite(),
+    })
+    .optional(),
 });
 const downloadSchema = z.object({
   hash: torrentHash,
@@ -191,20 +197,73 @@ export class OfflineDownloads {
           : "This transfer has no supported video or CBZ/ZIP manga files.",
       );
 
+    await this.save({ hash, title: torrent.name || hash, root, files });
+    return { available: files.length, unavailable };
+  }
+
+  async addVideo(
+    hash: string,
+    title: string,
+    root: string,
+    path: string,
+    sizeBytes: number,
+  ) {
+    const file: SavedFile = {
+      id: "download-" + hash,
+      name: basename(path),
+      path,
+      sizeBytes,
+      kind: "video",
+    };
+    if (!(await checkFile(root, file)))
+      throw Error("The downloaded video could not be verified.");
+    await this.save({ hash, title, root, files: [file] });
+  }
+
+  async addManga(
+    hash: string,
+    title: string,
+    root: string,
+    path: string,
+    id: string,
+    chapter: { name: string; number: string; index: number },
+  ) {
+    const file: SavedFile = {
+      id,
+      name: chapter.name,
+      path,
+      kind: "manga",
+      sizeBytes: (await stat(path)).size,
+      chapter: { number: chapter.number, index: chapter.index },
+    };
+    if (!(await checkFile(root, file)))
+      throw Error("The downloaded chapter could not be verified.");
+    await this.save({ hash, title, root, files: [file] }, true);
+  }
+
+  private async save(entry: SavedDownload, append = false) {
     const work = this.writes.then(async () => {
       const previous = await this.read();
-      const entry = { hash, title: torrent.name || hash, root, files };
+      const existing = append
+        ? previous.find(
+            (row) => row.hash === entry.hash && row.root === entry.root,
+          )
+        : undefined;
+      const ids = new Set(entry.files.map((file) => file.id));
+      const files = [
+        ...entry.files,
+        ...(existing?.files.filter((file) => !ids.has(file.id)) ?? []),
+      ];
       await this.driver.write(
         storageKey,
         indexSchema.parse([
-          entry,
-          ...previous.filter((row) => row.hash !== hash),
+          { ...entry, files },
+          ...previous.filter((row) => row.hash !== entry.hash),
         ]),
       );
     });
     this.writes = work.catch(() => undefined);
     await work;
-    return { available: files.length, unavailable };
   }
 
   async video(id: string): Promise<OfflineVideo> {

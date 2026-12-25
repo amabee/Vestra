@@ -27,6 +27,7 @@ export const api = {
   },
   updates: {
     state: () => invoke("updates:state"),
+    installedNotes: () => invoke("updates:installed-notes"),
     check: () => invoke("updates:check"),
     download: () => invoke("updates:download"),
     install: () => invoke("updates:install"),
@@ -99,6 +100,8 @@ export const api = {
       invoke("manga:search-page", p, q, page),
     chapters: (p: string, b: string) => invoke("manga:chapters", p, b),
     pages: (p: string, b: string, c: string) => invoke("manga:pages", p, b, c),
+    downloadChapter: (request: unknown) =>
+      invoke("manga:download-chapter", request),
     image: (h: string) => invoke("manga:image", h),
     cover: (p: string, b: string, refresh: boolean) =>
       invoke("manga:cover", p, b, refresh),
@@ -132,12 +135,20 @@ export const api = {
   },
 
   torrents: {
+    lstStatus: () => invoke("torrents:lst-status"),
+    saveLst: (token: string | null) => invoke("torrents:lst-save", token),
+    torrentClawStatus: () => invoke("torrents:torrentclaw-status"),
+    saveTorrentClaw: (key: string | null) =>
+      invoke("torrents:torrentclaw-save", key),
     configuration: () => invoke("torrents:configuration"),
     save: (value: unknown) => invoke("torrents:save", value),
     test: () => invoke("torrents:test"),
     list: () => invoke("torrents:list"),
+    downloadEpisode: (value: unknown) => invoke("downloads:episode", value),
     offlineList: () => invoke("torrents:offline-list"),
     offlineVideo: (id: string) => invoke("torrents:offline-video", id),
+    searchPlugins: () => invoke("torrents:search-plugins"),
+    search: (value: unknown) => invoke("torrents:search", value),
     verifyOffline: (hash: string) => invoke("torrents:verify-offline", hash),
     add: (urls: string[]) => invoke("torrents:add", urls),
     pause: (hash: string) => invoke("torrents:pause", hash),
@@ -270,6 +281,13 @@ export const api = {
       invoke("player:set-interactive", interactive),
     setQuality: (locator: string): Promise<unknown> =>
       invoke("player:set-quality", { locator }),
+    setAnimeProvider: (choice: unknown): Promise<unknown> =>
+      invoke("player:set-anime-provider", choice),
+    onAnimeProvider: (listener: (choice: unknown) => void): (() => void) => {
+      const wrapped = (_event: unknown, choice: unknown) => listener(choice);
+      ipcRenderer.on("player:anime-provider", wrapped);
+      return () => ipcRenderer.off("player:anime-provider", wrapped);
+    },
     onNowPlaying: (listener: (value: unknown) => void): (() => void) => {
       const wrapped = (_event: unknown, value: unknown) => listener(value);
       ipcRenderer.on("player:now-playing", wrapped);
@@ -337,6 +355,15 @@ export const api = {
     },
   },
 
+  plugins: {
+    list: () => invoke("plugins:list"),
+    panel: (id: string, panel: string, animeId?: number, mangaId?: number) =>
+      invoke("plugins:panel", id, panel, animeId, mangaId),
+    preview: (id: string, panel: string, item: string) =>
+      invoke("plugins:preview", id, panel, item),
+    action: (id: string, panel: string, action: string) =>
+      invoke("plugins:action", id, panel, action),
+  },
   extensions: {
     checkUpdates: (): Promise<unknown> => invoke("extensions:updates"),
     prepareUpdate: (id: string): Promise<unknown> =>

@@ -168,6 +168,9 @@ try {
  assert.equal(await run('document.querySelector("#list-watching-heading").textContent'),'Currently watching');
  assert.equal(await run('document.querySelector("#list-planned-heading").parentElement.parentElement.textContent.includes("Planned Anime")'),true);
  await run('Array.from(document.querySelectorAll("button")).find(button=>button.getAttribute("aria-label")==="Resume Watching Anime").click()');await until('fixture.opens.length===1');assert.equal(await run('fixture.opens[0].source'),'ext-one');await until('fixture.player.queue.length===1');assert.equal(await run('fixture.player.startAt'),30);
+ await run('fixture.player.close()');await menu('Watching Anime');await select('Streaming extension','ext-two');await until('fixture.location.search==="?source=ext-two"');
+ await run('document.querySelector(".cine-menu:popover-open").hidePopover();'+resumable+'.click()');await until('fixture.player.queue.length===1');
+ assert.equal(await run('fixture.opens.some(row=>row.source==="ext-two")'),false,'A title keeps the source it was last played from');
  await run('document.querySelector("#list-watching-heading").closest("section").querySelectorAll("button.cine-card-more")[0].click()');await until('[...document.querySelectorAll("select")].some(el=>el.getAttribute("aria-label")==="List status for Watching Anime")');
  await select('List status for Watching Anime','completed');await until('fixture.watchlist[0].status==="completed" && !document.querySelector("#list-watching-heading")?.closest("section").textContent.includes("Watching Anime")');
  await run('fixture.progress["anilist:anime:55#legacy"]={ref:fixture.item("55"),episodeId:"legacy",percent:.4,positionSeconds:40,durationSeconds:100,completed:false,updatedAt:40};fixture.cache.invalidateQueries({queryKey:["progress"]})');await until('document.getElementById("root").textContent.includes("Anime 55")');
@@ -198,6 +201,7 @@ try {
  console.log('PASS Home manga opens the saved chapter and page and Back restores the cover');
  await run('fixture.navigate("/discover?source=ext-two")');await until('document.querySelectorAll("#explore-trending-heading").length===1');
  assert.equal(await run('document.querySelectorAll(".hub-airing").length>0'),true);assert.equal(await run('document.querySelector(".hub-feature").textContent.includes("3 / 12 aired")'),true);
+ await click('After darkMystery');await until('fixture.exploreCalls.at(-1).genre==="Mystery"');
  await select('Genre','Action');await until('fixture.exploreCalls.at(-1).genre===\"Action\"');await select('Release year','2026');await until('fixture.exploreCalls.at(-1).year===2026');await select('Release status','FINISHED');await until('fixture.exploreCalls.at(-1).status===\"FINISHED\"');await select('Season','SUMMER');await until('fixture.exploreCalls.at(-1).season===\"SUMMER\"');await select('Format','MOVIE');
  await until('fixture.exploreCalls.at(-1).format==="MOVIE"');assert.equal(await run('fixture.exploreCalls.at(-1).genre'),'Action');assert.equal(await run('fixture.exploreCalls.at(-1).year'),2026);assert.equal(await run('fixture.location.search.includes("status=FINISHED")'),true);
  await run('Array.from(document.querySelectorAll("button")).find(button=>button.getAttribute("aria-label")==="Next Trending right now").click()');await until('document.querySelector("#explore-trending-heading").parentElement.parentElement.querySelector(".hub-carousel").scrollLeft>0');

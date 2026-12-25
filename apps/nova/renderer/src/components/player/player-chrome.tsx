@@ -29,6 +29,7 @@ import {
 } from "./icons";
 import { PlayerSettingsIcon } from "./icons-settings";
 import { VideoLoader } from "./video-loader";
+import { AnimeProviderMenu } from "./anime-provider-menu";
 import { SettingsMenu } from "./settings-menu";
 import { SongMarker } from "./song-marker";
 import { usePlayerShortcuts } from "./use-player-shortcuts";
@@ -74,6 +75,21 @@ export function PlayerChrome() {
   const [nowPlaying, setNowPlaying] = useState<NowPlaying | null>(null);
   const [visible, setVisible] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [providerMenuSession, setProviderMenuSession] = useState<number | null>(
+    null,
+  );
+  const providers = nowPlaying?.animeProviders;
+  const providersOpen =
+    providerMenuSession !== null &&
+    providerMenuSession === nowPlaying?.sessionId;
+  const hasProviders =
+    providers?.options.some(({ id }) => id !== providers.active) ?? false;
+
+  function openProviders() {
+    if (!nowPlaying) return;
+    setMenuOpen(false);
+    setProviderMenuSession(nowPlaying.sessionId);
+  }
   const [fullscreen, setFullscreen] = useState(false);
   const [scrubbing, setScrubbing] = useState(false);
 
@@ -121,13 +137,13 @@ export function PlayerChrome() {
 
   // While a menu is open, or playback is paused, the controls stay put.
   useEffect(() => {
-    if (menuOpen || mpv.paused || scrubbing) {
+    if (menuOpen || providersOpen || mpv.paused || scrubbing) {
       if (hideTimer.current) clearTimeout(hideTimer.current);
       setVisible(true);
       return;
     }
     wake();
-  }, [menuOpen, mpv.paused, scrubbing, wake]);
+  }, [menuOpen, providersOpen, mpv.paused, scrubbing, wake]);
 
   useEffect(() => {
     const onMove = () => wake();
@@ -283,6 +299,10 @@ export function PlayerChrome() {
         .catch(() => undefined);
     },
     escape: () => {
+      if (providersOpen) {
+        setProviderMenuSession(null);
+        return;
+      }
       if (menuOpen) {
         setMenuOpen(false);
         return;
@@ -293,7 +313,7 @@ export function PlayerChrome() {
     },
   });
 
-  const shown = visible || menuOpen;
+  const shown = visible || menuOpen || providersOpen;
 
   /**
    * Dragging the window by the player's header.
@@ -391,7 +411,9 @@ export function PlayerChrome() {
             </button>
             <button
               className="mt-6 mr-3 rounded-lg border border-white/25 px-4 py-2"
-              onClick={() => send("change-source")}
+              onClick={
+                hasProviders ? openProviders : () => send("change-source")
+              }
             >
               Choose another source
             </button>
@@ -406,6 +428,21 @@ export function PlayerChrome() {
       )}
       {/* Skip sits outside the fading chrome: it is offered for a fixed window
           of the episode and should not vanish with the controls. */}
+      {providers && nowPlaying && providersOpen && (
+        <div
+          className={`absolute right-4 z-30 ${playbackError ? "top-14" : "bottom-20"}`}
+        >
+          <AnimeProviderMenu
+            providers={providers}
+            onChoose={(id) =>
+              void bridge.player
+                .setAnimeProvider({ id, sessionId: nowPlaying.sessionId })
+                .catch(() => undefined)
+            }
+            onClose={() => setProviderMenuSession(null)}
+          />
+        </div>
+      )}
       {activeSkip && !nowPlaying?.autoSkip ? (
         <button
           type="button"
@@ -461,7 +498,7 @@ export function PlayerChrome() {
           </IconButton>
         </header>
 
-        <footer className="absolute inset-x-0 bottom-0 space-y-1 px-4 pb-3">
+        <footer className="absolute inset-x-2 bottom-2 space-y-1 rounded-xl border border-white/15 bg-[#10252d]/90 px-3 py-2 sm:inset-x-5 sm:bottom-4 sm:px-4">
           <Scrubber
             position={mpv.position}
             duration={mpv.duration}
@@ -552,6 +589,18 @@ export function PlayerChrome() {
 
             <div className="flex-1" />
 
+            {hasProviders && (
+              <button
+                type="button"
+                aria-expanded={providersOpen}
+                className="rounded px-2 py-2 text-sm text-white hover:bg-white/15"
+                onClick={() =>
+                  providersOpen ? setProviderMenuSession(null) : openProviders()
+                }
+              >
+                Source
+              </button>
+            )}
             <IconButton
               label={
                 subtitles.length === 0
@@ -576,7 +625,10 @@ export function PlayerChrome() {
             <div className="relative">
               <IconButton
                 label="Settings"
-                onClick={() => setMenuOpen((open) => !open)}
+                onClick={() => {
+                  setProviderMenuSession(null);
+                  setMenuOpen((open) => !open);
+                }}
                 active={menuOpen}
               >
                 <PlayerSettingsIcon className="size-4" />

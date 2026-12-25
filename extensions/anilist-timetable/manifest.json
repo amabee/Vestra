@@ -1,0 +1,49 @@
+{
+  "version": "1.0.0",
+  "main": "index.js",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "author": "Vestra contributors",
+  "id": "vestra-anilist-timetable",
+  "name": "AniList Timetable",
+  "sdkVersion": "1.8.0",
+  "role": "plugin",
+  "hosts": [
+    "graphql.anilist.co"
+  ],
+  "homepage": "https://anilist.co/airing",
+  "description": "Browse AniList public airings by UTC day, with paging and publisher links. Read-only; no login required.",
+  "plugin": {
+    "panels": [
+      {
+        "id": "schedule",
+        "title": "Airing schedule (UTC)",
+        "actions": [
+          {
+            "id": "previous-day",
+            "label": "Previous day"
+          },
+          {
+            "id": "next-day",
+            "label": "Next day"
+          },
+          {
+            "id": "today",
+            "label": "Today (UTC)"
+          },
+          {
+            "id": "previous-page",
+            "label": "Previous page"
+          },
+          {
+            "id": "next-page",
+            "label": "Next page"
+          }
+        ]
+      }
+    ],
+    "events": []
+  }
+}

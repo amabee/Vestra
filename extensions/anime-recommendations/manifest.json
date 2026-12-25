@@ -1,0 +1,27 @@
+{
+  "id": "vestra-anime-recommendations",
+  "name": "Anime Recommendations",
+  "version": "1.0.0",
+  "sdkVersion": "1.10.0",
+  "main": "index.js",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "hosts": [
+    "graphql.anilist.co"
+  ],
+  "author": "Vestra contributors",
+  "homepage": "https://anilist.co",
+  "description": "Find anime recommended by the AniList community from an anime details page in supported Nova builds.",
+  "plugin": {
+    "panels": [
+      {
+        "id": "similar",
+        "title": "Similar anime",
+        "context": "anilist-anime"
+      }
+    ]
+  }
+}

@@ -73,8 +73,8 @@ function reader(host, origin) {
 }
 
 // extensions/mangaball/src/source.js
-var ORIGIN = "https://mangaball.com";
-var HOSTS = ["mangaball.com", "bulbasaur.poke-black-and-white.net", "cdn.mangaupdates.com"];
+var ORIGIN = "https://mangaball.net";
+var HOSTS = ["mangaball.net", "bulbasaur.poke-black-and-white.net", "cdn.mangaupdates.com"];
 function identity(value) {
   if (typeof value !== "string" || !/^[a-z0-9_-]{1,200}$/i.test(value)) throw Error("Invalid MangaBall identity.");
   return value;

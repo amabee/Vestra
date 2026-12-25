@@ -60,6 +60,7 @@ export const ANIME_DETAILS_QUERY = `
       characters(sort: ROLE, perPage: 20) {
         edges {
           role
+          voiceActors(language: JAPANESE) { name { full } }
           node { id name { full } image { medium } }
         }
       }
@@ -68,6 +69,9 @@ export const ANIME_DETAILS_QUERY = `
           relationType
           node { ${MEDIA_FIELDS} type }
         }
+      }
+      recommendations(perPage: 12, sort: RATING_DESC) {
+        nodes { rating mediaRecommendation { ${MEDIA_FIELDS} type } }
       }
       streamingEpisodes { title thumbnail url site }
     }

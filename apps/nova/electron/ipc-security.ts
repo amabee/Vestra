@@ -47,6 +47,7 @@ export const PLAYER_CHANNELS = new Set([
   "player:toggle-maximize",
   "player:set-interactive",
   "player:set-quality",
+  "player:set-anime-provider",
   "playback:qualities",
   "media:report-skip",
   "subtitle-fonts:search",

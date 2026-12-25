@@ -7,6 +7,7 @@ import {
   OfflineDownloads,
   offlineDownloadsKey,
 } from "@/components/media/offline-downloads";
+import { TorrentSearch } from "@/components/media/torrent-search";
 import { bridge } from "@/lib/bridge";
 import { useSettings } from "@/lib/queries";
 const bytes = (value: number) =>
@@ -54,7 +55,7 @@ export function DownloadsRoute() {
     <Page>
       <PageHeader
         title="Downloads"
-        lead="Your transfers, managed through qBittorrent."
+        lead="Downloaded episodes, manga, and torrent transfers."
         actions={
           <Link
             className="btn btn-ghost btn-sm"
@@ -72,6 +73,7 @@ export function DownloadsRoute() {
         />
       ) : (
         <>
+          <TorrentSearch />
           <div className="my-6 flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-base-content/50">
               Category: {settings?.downloads.category}

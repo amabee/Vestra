@@ -33,6 +33,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
+import { rememberedShowProvider } from "@/lib/show-provider";
 import {
   keys,
   useSettings,
@@ -241,6 +242,8 @@ export function AnimeWorkspace() {
   const continueEntries: ContinueEntry[] = continueItems.flatMap((item) => {
     const entry = latestProgress(item);
     if (!entry) return [];
+    // It resumes from the source it was last watched on.
+    const from = rememberedShowProvider(item) ?? provider;
     return {
       key: mediaKey(item),
       kind: "anime",
@@ -252,10 +255,15 @@ export function AnimeWorkspace() {
       detailsHref: animeDetailsHref(item, provider),
       item,
       target: { kind: "anime", ref: { ...item, kind: "anime" } },
+      playable:
+        sources.isPending ||
+        (from === "local"
+          ? hasLocal
+          : !!sources.data?.some((source) => source.id === from)),
       pending:
         actions.isPending &&
         mediaKey(actions.variables.item) === mediaKey(item),
-      resume: () => actions.mutate({ item, provider }),
+      resume: () => actions.mutate({ item, provider: from }),
     };
   });
   const isSaved = (item: MediaItem) =>
@@ -547,7 +555,6 @@ export function AnimeWorkspace() {
                 <InProgressShelf
                   title="Pick up where you left off"
                   entries={continueEntries}
-                  available={!!available}
                   onRemove={(entry) =>
                     continueShelf.remove.mutate(entry.target)
                   }

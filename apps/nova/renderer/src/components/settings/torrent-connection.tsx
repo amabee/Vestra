@@ -171,3 +171,139 @@ export function TorrentConnection() {
     </section>
   );
 }
+
+export function LstConnection() {
+  return (
+    <TrackerConnection
+      name="LST"
+      statusQuery={bridge.torrents.lstStatus}
+      saveKey={bridge.torrents.saveLst}
+    />
+  );
+}
+
+export function TorrentClawConnection() {
+  return (
+    <TrackerConnection
+      name="TorrentClaw"
+      statusQuery={bridge.torrents.torrentClawStatus}
+      saveKey={bridge.torrents.saveTorrentClaw}
+      keyGuide="https://torrentclaw.com/help/developers/api-key"
+    />
+  );
+}
+
+function TrackerConnection({
+  name,
+  statusQuery,
+  saveKey,
+  keyGuide,
+}: {
+  name: string;
+  statusQuery: typeof bridge.torrents.lstStatus;
+  saveKey: typeof bridge.torrents.saveLst;
+  keyGuide?: string;
+}) {
+  const client = useQueryClient();
+  const [token, setToken] = useState("");
+  const status = useQuery({
+    queryKey: ["tracker-connection", name],
+    queryFn: statusQuery,
+    retry: false,
+  });
+  const save = useMutation({
+    mutationFn: ({ remove }: { remove: boolean }) =>
+      saveKey(remove ? null : token),
+    onSuccess: async () => {
+      setToken("");
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["tracker-connection", name] }),
+        client.invalidateQueries({ queryKey: ["torrent-search-plugins"] }),
+      ]);
+    },
+  });
+  return (
+    <section className="settings-section">
+      <h2 className="font-serif text-2xl">{name} connection</h2>
+      <p className="mt-2 text-sm text-base-content/55">
+        Enter your own {name} API key to search from Downloads. Nova stores the
+        key encrypted on this device.
+      </p>
+      {keyGuide && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-link btn-sm px-0"
+            onClick={() => void bridge.shell.openExternal(keyGuide)}
+          >
+            Get a free API key
+          </button>
+          <Link to="/extensions" className="btn btn-link btn-sm">
+            Find TorrentClaw in Extensions
+          </Link>
+        </div>
+      )}
+      <form
+        className="mt-4 grid max-w-xl gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({ remove: false });
+        }}
+      >
+        <label className="grid gap-2 text-sm">
+          {name} API key
+          <input
+            className="input w-full"
+            type="password"
+            autoComplete="new-password"
+            value={token}
+            onChange={(event) => setToken(event.currentTarget.value)}
+            maxLength={256}
+            disabled={save.isPending || !status.data?.encryptionAvailable}
+            required
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={
+              save.isPending ||
+              !token.trim() ||
+              !status.data?.encryptionAvailable
+            }
+          >
+            {status.data?.configured ? "Replace key" : "Connect to " + name}
+          </button>
+          {(status.data?.configured || status.data?.loadError) && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ remove: true })}
+            >
+              Remove saved key
+            </button>
+          )}
+        </div>
+      </form>
+      {status.data?.configured && (
+        <p role="status" className="mt-3 text-sm text-success">
+          {name} connected.
+        </p>
+      )}
+      {status.data && !status.data.encryptionAvailable && (
+        <p role="alert" className="mt-3 text-sm text-warning">
+          Secure storage is unavailable.
+        </p>
+      )}
+      {(save.isError || status.isError || status.data?.loadError) && (
+        <p role="alert" className="mt-3 text-sm text-error">
+          {save.error?.message.replace(
+            /^Error invoking remote method '[^']+': Error: /,
+            "",
+          ) ?? "Could not read the saved connection."}
+        </p>
+      )}
+    </section>
+  );
+}

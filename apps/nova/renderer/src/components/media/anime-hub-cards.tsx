@@ -16,10 +16,14 @@ import {
 import { mediaKey, type MediaItem, type WatchlistStatus } from "@vestra/types";
 import type { AnimeCatalogueTitle } from "../../../../shared/anime-hub";
 import { animeListLabels } from "./anime-hub-model";
+import { animeDetailsHref } from "./anime-command";
 
 export function animeDetailLink(item: MediaItem, provider: string) {
-  return `/media/${encodeURIComponent(item.source)}/anime/${encodeURIComponent(item.sourceId)}${provider ? `?source=${encodeURIComponent(provider)}` : ""}`;
+  return animeDetailsHref(item, provider);
 }
+/** Opens a title with its source picker ready. */
+export const chooseSourceLink = (href: string) =>
+  `${href}${href.includes("?") ? "&" : "?"}chooseSource=1`;
 export function AnimePoster({
   item,
   eager = false,
@@ -32,11 +36,11 @@ export function AnimePoster({
   const { data: settings } = useSettings();
   const adult = item.isAdult === true;
   const [failed, setFailed] = useState<string[]>([]);
-  const image = [landscape ? item.images.backdrop : null, item.images.poster].find(
-    (url) => url && !failed.includes(url),
-  );
-  return image &&
-    (!adult || settings?.privacy.showAdultContent === true) ? (
+  const image = [
+    landscape ? item.images.backdrop : null,
+    item.images.poster,
+  ].find((url) => url && !failed.includes(url));
+  return image && (!adult || settings?.privacy.showAdultContent === true) ? (
     <img
       style={
         adult && settings?.privacy.blurAdultContent !== false
@@ -76,6 +80,7 @@ export function AnimeHubCard({
   status,
   percent,
   landscape = false,
+  glassCaption = false,
   onPlay,
   onSave,
   onPlaylist,
@@ -92,6 +97,7 @@ export function AnimeHubCard({
   status?: WatchlistStatus;
   percent?: number;
   landscape?: boolean;
+  glassCaption?: boolean;
   onPlay?: () => void;
   onSave?: () => void;
   onPlaylist?: () => void;
@@ -110,6 +116,7 @@ export function AnimeHubCard({
     <article
       className="hub-card"
       data-landscape={landscape || undefined}
+      data-glass-caption={glassCaption || undefined}
       data-media-key={mediaKey(item)}
     >
       <Link
@@ -136,24 +143,26 @@ export function AnimeHubCard({
           />
         )}
       </Link>
-      <Link className="hub-card-name" to={animeDetailLink(item, provider)}>
-        {item.title}
-      </Link>
-      <div className="hub-card-facts">
-        <span>{item.year ?? "Year unannounced"}</span>
-        <AnimeUnwatchedBadge
-          provider={provider}
-          item={item}
-          aired={
-            title.airedEpisodes ??
-            (item.status === "released" ? title.totalEpisodes : null)
-          }
-        />
-        {title.format ||
-        title.totalEpisodes != null ||
-        title.airedEpisodes != null ? (
-          <EpisodeCount title={title} />
-        ) : null}
+      <div className="hub-card-caption">
+        <Link className="hub-card-name" to={animeDetailLink(item, provider)}>
+          {item.title}
+        </Link>
+        <div className="hub-card-facts">
+          <span>{item.year ?? "Year unannounced"}</span>
+          <AnimeUnwatchedBadge
+            provider={provider}
+            item={item}
+            aired={
+              title.airedEpisodes ??
+              (item.status === "released" ? title.totalEpisodes : null)
+            }
+          />
+          {title.format ||
+          title.totalEpisodes != null ||
+          title.airedEpisodes != null ? (
+            <EpisodeCount title={title} />
+          ) : null}
+        </div>
       </div>
       {onStatus && (
         <select

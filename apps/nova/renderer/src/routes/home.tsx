@@ -12,6 +12,7 @@ import {
 import {
   AnimeCarousel,
   animeDetailLink,
+  chooseSourceLink,
 } from "@/components/media/anime-hub-cards";
 import { CineHero, CineTitle } from "@/components/media/cine-hero";
 import {
@@ -53,6 +54,7 @@ export function HomeRoute() {
     model,
     playing,
     play,
+    canPlay,
     progressPending,
     inProgress,
     progress,
@@ -139,7 +141,7 @@ export function HomeRoute() {
           status={row.status}
           busy={playing(row.item)}
           working={controls.status.isPending}
-          onPlay={hub.available ? () => play(row.item) : undefined}
+          onPlay={canPlay(row.item) ? () => play(row.item) : undefined}
           onStatus={(status) => setStatus(row.item, status)}
           onPlaylist={() => controls.setSaving(row.item)}
         />
@@ -167,7 +169,6 @@ export function HomeRoute() {
       </select>
     </label>
   );
-  const noSources = !hub.sources.isPending && !hub.available;
 
   return (
     <div
@@ -210,12 +211,12 @@ export function HomeRoute() {
           <CineTitle>{lead.title}</CineTitle>
           <p className="cine-lead">{lead.sentence}</p>
           <div className="cine-actions">
-            {lead.kind === "anime" && noSources ? (
+            {!lead.playable ? (
               <Link
                 className="cine-pill"
                 to={
                   hub.sources.data?.length
-                    ? `${animeDetailLink(lead.item!, hub.provider)}${source ? "&" : "?"}chooseSource=1`
+                    ? chooseSourceLink(lead.detailsHref!)
                     : "/extensions"
                 }
               >
@@ -379,7 +380,6 @@ export function HomeRoute() {
           <InProgressShelf
             title={lead ? "Also in progress" : "In progress"}
             entries={rest}
-            available={hub.available || hub.sources.isPending}
             onRemove={removeEntry}
             removing={continueShelf.remove.isPending}
           />

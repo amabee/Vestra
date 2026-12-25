@@ -8,6 +8,8 @@ import {
   preferredAnimeSource,
   rememberAnimeSource,
 } from "./anime-source-preference";
+import { PluginToolDialog } from "../plugins/PluginToolDialog";
+import { animeDetailsHref } from "./anime-command";
 import { PlaylistPicker } from "./playlist-picker";
 import { AniListListControl } from "./anilist-list-control";
 import { sourceRecoveryResume } from "@/lib/playback-recovery";
@@ -28,20 +30,29 @@ import {
   BookmarkCheck,
   Check,
   CheckCheck,
+  Download,
   ExternalLink,
   Film,
   LayoutGrid,
   List,
   ListPlus,
+  MessageSquareText,
+  Music2,
   Play,
   Plus,
   RotateCcw,
   Search,
+  Sparkles,
   Trash2,
+  Users,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
+import {
+  rememberedShowProvider,
+  rememberShowProvider,
+} from "@/lib/show-provider";
 import {
   keys,
   useSettings,
@@ -77,6 +88,16 @@ const airingStatus: Record<string, string> = {
   upcoming: "Not aired yet",
 };
 
+/** Names and icons for the tools that ship with Vestra. */
+const knownTools: Record<string, { label: string; icon: typeof Film }> = {
+  "vestra-watch-order": { label: "Watch order", icon: Film },
+  "vestra-anime-themes": { label: "Openings & endings", icon: Music2 },
+  "vestra-anime-recommendations": { label: "Similar anime", icon: Sparkles },
+  "vestra-anime-trailers": { label: "Trailer", icon: Film },
+  "vestra-voice-cast": { label: "Voice cast", icon: Users },
+  "vestra-anime-reviews": { label: "Reviews", icon: MessageSquareText },
+};
+
 export function AnimeDetails() {
   const { source, kind, id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -91,6 +112,42 @@ export function AnimeDetails() {
   const { data: settings } = useSettings();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
   const identity = ref ? mediaKey(ref) : "";
+  const downloadEpisode = useMutation({
+    mutationFn: (
+      input: Parameters<typeof bridge.torrents.downloadEpisode>[0],
+    ) => bridge.torrents.downloadEpisode(input),
+    retry: false,
+    onSuccess: () =>
+      void cache.invalidateQueries({ queryKey: ["offline-downloads"] }),
+  });
+  const aniListId =
+    ref?.source === "anilist" &&
+    /^[1-9]\d{0,9}$/.test(ref.sourceId) &&
+    Number(ref.sourceId) <= 2147483647
+      ? Number(ref.sourceId)
+      : null;
+  const plugins = useQuery({
+    queryKey: ["plugins"],
+    queryFn: () => bridge.plugins.list(),
+    enabled: aniListId !== null,
+  });
+  const tools = (plugins.data ?? []).flatMap((plugin) =>
+    plugin.panels
+      .filter((panel) => panel.context === "anilist-anime")
+      .map((panel) => ({
+        id: plugin.id,
+        panelId: panel.id,
+        label: knownTools[plugin.id]?.label ?? panel.title,
+        icon: knownTools[plugin.id]?.icon ?? Sparkles,
+      })),
+  );
+  const toolsMenu = useRef<HTMLSpanElement>(null);
+  const [openTool, setOpenTool] = useState<{
+    id: string;
+    panelId: string;
+    label: string;
+    animeId: number;
+  } | null>(null);
   const extensions = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -112,7 +169,8 @@ export function AnimeDetails() {
   const hasLocal = localList.length > 0;
   const hasLinks = linkList.length > 0;
   const selected =
-    params.get("source") ??
+    (params.get("source") || undefined) ??
+    (ref ? rememberedShowProvider(ref) : undefined) ??
     (settings?.playback.defaultEpisodeSource &&
     (extensions.data?.some(
       (s) => s.id === settings.playback.defaultEpisodeSource,
@@ -179,10 +237,13 @@ export function AnimeDetails() {
   const query = params.get("episode") ?? "";
   const filter = params.get("filter") ?? "all";
   const descending = params.get("order") === "newest";
-  const season = params.get("season") ?? "all";
   const seasonNumbers = [
     ...new Set(queue.map((entry) => entry.season ?? 1)),
   ].sort((a, b) => a - b);
+  const requestedSeason = Number(params.get("season") ?? NaN);
+  const season = seasonNumbers.includes(requestedSeason)
+    ? String(requestedSeason)
+    : "all";
   const patch = (key: string, value: string) => {
     setParams(
       (current) => {
@@ -258,6 +319,7 @@ export function AnimeDetails() {
     const entry = queue[index];
     const item = localMode ? (data ?? ref) : episodes.data?.item;
     if (!item || !entry) return;
+    if (ref && selected) rememberShowProvider(ref, selected);
     player.open(
       item as MediaItem,
       queue,
@@ -447,6 +509,35 @@ export function AnimeDetails() {
       },
     };
   };
+  /** The download action for one episode, or null when it cannot be saved. */
+  const downloadAction = (entry: PlaybackSource, index: number) => {
+    if (
+      entry.kind !== "stream" ||
+      !entry.locator.startsWith("vestra-stream://")
+    )
+      return null;
+    const { number } = describe(entry, index);
+    const downloading =
+      downloadEpisode.isPending &&
+      downloadEpisode.variables?.locator === entry.locator;
+    return {
+      "aria-label": `${downloading ? "Downloading" : "Download"} episode ${number}`,
+      disabled: downloadEpisode.isPending,
+      onClick: () =>
+        downloadEpisode.mutate({
+          locator: entry.locator,
+          title: `${(data?.title ?? "Anime").slice(0, 70)} - S${entry.season ?? 1}E${number}`,
+          identity: `${identity}:${keyFor(entry)}`.slice(0, 800),
+        }),
+    };
+  };
+  const canShow = (item: MediaItem) =>
+    !item.isAdult || settings?.privacy.showAdultContent === true;
+  const related = (data?.related ?? []).filter(canShow);
+  const recommended = (data?.recommendations ?? [])
+    .filter(canShow)
+    .slice(0, 12);
+  const cast = settings?.privacy.hideAnimeSpoilers ? [] : (data?.cast ?? []);
   const warmStream = (entry: PlaybackSource) => {
     if (entry.locator.startsWith("vestra-stream://"))
       void bridge.media.streamQualities(entry.locator).catch(() => undefined);
@@ -641,6 +732,28 @@ export function AnimeDetails() {
                   />
                 </div>
               </MoreMenu>
+            )}
+            {aniListId !== null && tools.length > 0 && (
+              <span ref={toolsMenu} className="contents">
+                <MoreMenu
+                  label="Anime tools"
+                  icon={<Sparkles size={20} aria-hidden="true" />}
+                >
+                  {tools.map(({ id, panelId, label, icon: Icon }) => (
+                    <button
+                      key={`${id}:${panelId}`}
+                      type="button"
+                      data-close
+                      onClick={() =>
+                        setOpenTool({ id, panelId, label, animeId: aniListId })
+                      }
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </MoreMenu>
+              </span>
             )}
             <MoreMenu label="More options">
               <button
@@ -950,6 +1063,36 @@ export function AnimeDetails() {
                   </button>
                 </div>
               )}
+              {downloadEpisode.isPending && (
+                <p role="status" className="cine-notice">
+                  Saving {downloadEpisode.variables.title}…
+                </p>
+              )}
+              {downloadEpisode.isSuccess && (
+                <p role="status" className="cine-notice">
+                  Episode saved.{" "}
+                  <Link className="cine-link" to="/downloads">
+                    Open Downloads
+                  </Link>
+                </p>
+              )}
+              {downloadEpisode.isError && (
+                <p role="alert" className="cine-notice">
+                  {downloadEpisode.error.message.replace(
+                    /^Error invoking remote method '[^']+': Error: /,
+                    "",
+                  )}{" "}
+                  <button
+                    type="button"
+                    className="cine-link"
+                    onClick={() =>
+                      downloadEpisode.mutate(downloadEpisode.variables)
+                    }
+                  >
+                    Retry download
+                  </button>
+                </p>
+              )}
               {visible.length === 0 ? (
                 <div className="anime-message">
                   <h3>No episodes match these filters</h3>
@@ -996,6 +1139,7 @@ export function AnimeDetails() {
                     {ranges[activeRange]!.map(({ entry, index }) => {
                       const row = describe(entry, index);
                       const actions = episodeActions(entry, index);
+                      const download = downloadAction(entry, index);
                       const minutes = row.saves
                         ? Math.max(
                             1,
@@ -1095,6 +1239,12 @@ export function AnimeDetails() {
                                 ? "Remove bookmark"
                                 : "Bookmark"}
                             </button>
+                            {download && (
+                              <button type="button" data-close {...download}>
+                                <Download size={16} aria-hidden="true" />
+                                Download
+                              </button>
+                            )}
                           </MoreMenu>
                         </li>
                       );
@@ -1130,6 +1280,7 @@ export function AnimeDetails() {
                       name,
                     } = describe(entry, index);
                     const actions = episodeActions(entry, index);
+                    const download = downloadAction(entry, index);
                     const still =
                       metadata?.still && !failedCovers.includes(metadata.still)
                         ? metadata.still
@@ -1144,7 +1295,6 @@ export function AnimeDetails() {
                         className={current ? "anime-episode-current" : ""}
                         aria-current={current ? "true" : undefined}
                       >
-                        <span className="anime-episode-number">{number}</span>
                         <button
                           type="button"
                           className="anime-episode-thumb"
@@ -1171,6 +1321,11 @@ export function AnimeDetails() {
                             size={20}
                             className="anime-thumb-play fill-current"
                           />
+                          {runtime && (
+                            <span className="anime-card-runtime">
+                              {runtime}
+                            </span>
+                          )}
                           {partial && (
                             <span
                               className="anime-episode-progress"
@@ -1182,6 +1337,7 @@ export function AnimeDetails() {
                           <h3>{name ?? `Episode ${number}`}</h3>
                           <span>
                             {[
+                              name && `Episode ${number}`,
                               current
                                 ? "Playing now"
                                 : watched
@@ -1203,8 +1359,16 @@ export function AnimeDetails() {
                               </p>
                             )}
                         </div>
-                        <span className="anime-episode-runtime">{runtime}</span>
                         <div className="anime-row-actions">
+                          {download && (
+                            <button
+                              type="button"
+                              title="Download for offline playback"
+                              {...download}
+                            >
+                              <Download size={17} aria-hidden="true" />
+                            </button>
+                          )}
                           <button type="button" {...actions.bookmark}>
                             {isBookmarked ? (
                               <BookmarkCheck size={17} />
@@ -1255,46 +1419,51 @@ export function AnimeDetails() {
           )}
         </section>
 
-        {!!data?.related.length && (
-          <section
-            className="cine-section"
-            id="anime-related"
-            aria-labelledby="anime-related-title"
-          >
+        <TitleShelf
+          id="anime-related"
+          title="Related anime"
+          items={related}
+          source={selected}
+          blurAdult={settings?.privacy.blurAdultContent !== false}
+        />
+        <TitleShelf
+          id="anime-recommended"
+          title="You may also like"
+          items={recommended}
+          source={selected}
+          blurAdult={settings?.privacy.blurAdultContent !== false}
+        />
+
+        {cast.length > 0 && (
+          <section className="cine-section" aria-labelledby="anime-cast-title">
             <div className="cine-section-head">
-              <h2 id="anime-related-title">Related anime</h2>
+              <h2 id="anime-cast-title">Characters</h2>
+              <span className="cine-quiet">With their Japanese voices</span>
             </div>
-            <ul className="hub-carousel">
-              {data.related.map((item) => {
-                const to = `/media/${item.source}/${item.kind}/${encodeURIComponent(item.sourceId)}?${new URLSearchParams({ source: selected })}`;
-                return (
-                  <li key={mediaKey(item)} className="cine-poster">
-                    <Link className="cine-pic" to={to} aria-label={item.title}>
-                      {item.images.poster ? (
-                        <img
-                          src={item.images.poster}
-                          alt=""
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                          decoding="async"
-                        />
-                      ) : (
-                        <span className="hub-poster-fallback">
-                          <Film size={22} aria-hidden="true" />
-                        </span>
-                      )}
-                    </Link>
-                    <Link className="cine-card-name" to={to}>
-                      {item.title}
-                    </Link>
-                    <p className="cine-card-detail">
-                      {[item.year, item.isSeries ? "Series" : "Film"]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
-                  </li>
-                );
-              })}
+            <ul className="cine-cast">
+              {cast.map((character) => (
+                <li key={character.id}>
+                  {character.image ? (
+                    <img
+                      src={character.image}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <span className="cine-cast-empty">
+                      <Users size={22} aria-hidden="true" />
+                    </span>
+                  )}
+                  <div>
+                    <strong>{character.name}</strong>
+                    {!!character.japaneseVoiceActors?.length && (
+                      <span>{character.japaneseVoiceActors.join(", ")}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
             </ul>
           </section>
         )}
@@ -1314,6 +1483,7 @@ export function AnimeDetails() {
                   airingStatus[data.status] ?? data.status.replaceAll("-", " "),
                 ],
                 ["Year", data.year],
+                ["Episodes", data.external?.episodes || queue.length],
                 ["Genres", data.genres.map((genre) => genre.name).join(", ")],
                 [
                   "Episode length",
@@ -1335,18 +1505,84 @@ export function AnimeDetails() {
           </section>
         )}
       </div>
+      {openTool && openTool.animeId === aniListId && (
+        <PluginToolDialog
+          {...openTool}
+          onClose={() => {
+            setOpenTool(null);
+            toolsMenu.current?.querySelector("button")?.focus();
+          }}
+        />
+      )}
     </article>
+  );
+}
+
+function TitleShelf({
+  id,
+  title,
+  items,
+  source,
+  blurAdult,
+}: {
+  id: string;
+  title: string;
+  items: MediaItem[];
+  source: string;
+  blurAdult: boolean;
+}) {
+  if (!items.length) return null;
+  return (
+    <section className="cine-section" id={id} aria-labelledby={`${id}-title`}>
+      <div className="cine-section-head">
+        <h2 id={`${id}-title`}>{title}</h2>
+      </div>
+      <ul className="hub-carousel">
+        {items.map((item) => {
+          const to = animeDetailsHref(item, source);
+          return (
+            <li key={mediaKey(item)} className="cine-poster">
+              <Link className="cine-pic" to={to} aria-label={item.title}>
+                {item.images.poster ? (
+                  <img
+                    src={item.images.poster}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    style={
+                      item.isAdult && blurAdult
+                        ? { filter: "blur(18px)" }
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <span className="hub-poster-fallback">
+                    <Film size={22} aria-hidden="true" />
+                  </span>
+                )}
+              </Link>
+              <Link className="cine-card-name" to={to}>
+                {item.title}
+              </Link>
+              <p className="cine-card-detail">
+                {[item.year, item.isSeries ? "Series" : "Film"]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
 function LinkList({ links }: { links: PlaybackSource[] }) {
   return (
     <ol className="anime-episode-list">
-      {links.map((link, index) => (
+      {links.map((link) => (
         <li key={link.locator}>
-          <span className="anime-episode-number">
-            {String(index + 1).padStart(2, "0")}
-          </span>
           <div className="anime-episode-thumb" aria-hidden="true">
             <ExternalLink size={13} />
           </div>
@@ -1354,7 +1590,6 @@ function LinkList({ links }: { links: PlaybackSource[] }) {
             <h3>{link.label ?? link.kind}</h3>
             <span>{link.kind}</span>
           </div>
-          <span className="anime-episode-runtime" />
           <div className="anime-row-actions">
             <button
               type="button"

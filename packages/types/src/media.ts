@@ -140,6 +140,7 @@ export type Genre = z.infer<typeof genreSchema>;
 export const castMemberSchema = z.object({
   id: z.string(),
   name: z.string(),
+  japaneseVoiceActors: z.array(z.string()).optional(),
   role: z.string().nullable().default(null),
   image: z.string().url().nullable().default(null),
 });
@@ -257,6 +258,7 @@ export const mediaDetailsSchema = mediaItemSchema.extend({
   cast: z.array(castMemberSchema).default([]),
   seasons: z.array(seasonSchema).default([]),
   related: z.array(mediaItemSchema).default([]),
+  recommendations: z.array(mediaItemSchema).optional(),
   studios: z.array(z.string()).default([]),
   countries: z.array(z.string()).default([]),
   languages: z.array(z.string()).default([]),
@@ -310,6 +312,8 @@ export const playbackSourceSchema = z.object({
   fileId: z.string().nullish(),
   /** Stable streaming-episode identity, independent of expiring playback handles. */
   progressId: z.string().max(200).optional(),
+  /** Provider that supplied this streaming entry. */
+  streamingProvider: z.string().optional(),
   /** Original filename, so a particular release is still identifiable. */
   fileName: z.string().nullish(),
 });

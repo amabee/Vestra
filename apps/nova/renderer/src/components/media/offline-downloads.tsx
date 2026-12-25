@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import mascot from "../../resources/icon/mascot.png";
 import { BookOpen, Play } from "lucide-react";
 import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
@@ -16,6 +17,8 @@ export function OfflineDownloads() {
     queryFn: bridge.torrents.offlineList,
     retry: false,
     staleTime: 0,
+    refetchInterval: 3000,
+    refetchIntervalInBackground: false,
   });
   const video = useMutation({
     mutationFn: bridge.torrents.offlineVideo,
@@ -50,10 +53,6 @@ export function OfflineDownloads() {
           Check local files
         </button>
       </div>
-      <p className="mt-1 text-sm text-base-content/65">
-        Play downloaded episodes or read CBZ and ZIP manga without qBittorrent
-        or an internet connection.
-      </p>
       {downloads.isPending && (
         <p className="mt-3 text-sm" role="status">
           Checking local files…
@@ -65,10 +64,10 @@ export function OfflineDownloads() {
         </p>
       )}
       {downloads.data?.length === 0 && (
-        <p className="mt-3 text-sm">
-          Choose <strong>Check for offline use</strong> on a completed transfer
-          to add it here.
-        </p>
+        <div className="grid min-h-64 place-content-center justify-items-center gap-3 text-center">
+          <img src={mascot} alt="" className="size-24 object-contain" />
+          <p className="font-medium">Nothing to Show here</p>
+        </div>
       )}
       {video.isError && (
         <p className="mt-3 text-sm text-error" role="alert">

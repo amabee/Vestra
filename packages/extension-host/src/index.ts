@@ -23,3 +23,5 @@ export * from "./stream-registry";
 export * from "./adapt";
 export * from "./store";
 export * from "./runtime/engine";
+
+export * from "./plugin";

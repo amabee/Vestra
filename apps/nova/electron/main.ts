@@ -1,3 +1,4 @@
+import { nativePlugins } from "./native-plugins";
 import { getSettings } from "@vestra/storage";
 import { pathToFileURL } from "node:url";
 import { handleIpc, secureWindow } from "./ipc-security";
@@ -25,11 +26,12 @@ import {
   loadInstalledExtensions,
   stopExtensionWorker,
 } from "./extensions";
-import { registerDataIpc } from "./ipc";
+import { bundledRoot, registerDataIpc } from "./ipc";
 import {
   attachExtensionProvider,
   attachStreamSourceProvider,
   attachMangaSourceProvider,
+  attachPluginProvider,
 } from "./extension-providers";
 import { backfillMediaInfo, pruneThumbnails } from "./media-info";
 import { registerMpvIpc, shutdownMpv } from "./mpv/ipc";
@@ -50,6 +52,7 @@ import {
 } from "./csharp-providers";
 import { registerSourceIpc } from "./source-ipc";
 import { registerMangaIpc } from "./manga-ipc";
+import { registerEpisodeDownload } from "./episode-download";
 import { registerAnimeIpc } from "./anime-ipc";
 import { registerScreenIpc } from "./screen-ipc";
 
@@ -391,6 +394,7 @@ if (!gotLock) {
       registerMediaProtocolHandler();
       registerMangaIpc(fetchCSharpImage, getMangaBookmarks());
       registerAnimeIpc();
+      registerEpisodeDownload();
       registerScreenIpc();
       registerSourceIpc();
 
@@ -443,6 +447,7 @@ if (!gotLock) {
 
         announced = now;
         mainWindow?.webContents.send("library:changed");
+        void nativePlugins.emit("library:changed");
       })
         .then((filled) => {
           if (filled > 0) console.info(`[nova] filled in ${filled} file(s)`);
@@ -455,7 +460,7 @@ if (!gotLock) {
       // Extensions are not required for the app to work, so a failure here is
       // reported and moved past rather than blocking startup.
       startup.gate.step("extensions", "loading");
-      void loadInstalledExtensions(resolveDataDir())
+      void loadInstalledExtensions(resolveDataDir(), bundledRoot())
         .then((report) => {
           for (const skipped of report.skipped) {
             console.warn(
@@ -474,7 +479,9 @@ if (!gotLock) {
             attachExtensionProvider(record, report.methods[record.id] ?? []);
             attachStreamSourceProvider(record, report.methods[record.id] ?? []);
             attachMangaSourceProvider(record, report.methods[record.id] ?? []);
+            attachPluginProvider(record, report.methods[record.id] ?? []);
           }
+          void nativePlugins.emit("app:ready");
           startup?.gate.step(
             "extensions",
             report.skipped.length ? "warning" : "ready",

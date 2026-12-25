@@ -9,6 +9,7 @@ import type {
 import { animeHomeModel } from "@/components/media/anime-hub-model";
 import { playlistKey } from "@/components/media/playlist-picker";
 import { bridge } from "@/lib/bridge";
+import { rememberedShowProvider } from "@/lib/show-provider";
 import {
   useHistory,
   useProgress,
@@ -103,14 +104,25 @@ export function useMyMedia({
   const playing = (item: MediaItem) =>
     controls.actions.isPending &&
     mediaKey(controls.actions.variables.item) === mediaKey(item);
+  // A title keeps playing from the source it was last watched on.
+  const providerFor = (item: MediaItem) =>
+    rememberedShowProvider(item) ?? hub.provider;
+  const canPlay = (item: MediaItem) => {
+    if (hub.sources.isPending) return true;
+    const provider = providerFor(item);
+    return provider === "local"
+      ? hub.hasLocal
+      : !!hub.sources.data?.some((source) => source.id === provider);
+  };
   const play = (item: MediaItem) =>
-    controls.actions.mutate({ item, provider: hub.provider });
+    controls.actions.mutate({ item, provider: providerFor(item) });
   const progressPending =
     loading || (!failure && missingIds.length > 0 && recovery.isPending);
   const inProgress = useContinueEntries({
     anime: continueWatching,
     provider: hub.provider,
     playAnime: play,
+    canPlayAnime: canPlay,
     animePending: playing,
     animeError: (item) =>
       controls.actions.error &&
@@ -143,6 +155,8 @@ export function useMyMedia({
     model,
     playing,
     play,
+    providerFor,
+    canPlay,
     progressPending,
     inProgress,
   };

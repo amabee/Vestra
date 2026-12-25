@@ -1,5 +1,6 @@
+import { completeUnpacked, prepareUnpacked } from "./extension-unpacked";
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { StorageDriver } from "@vestra/storage";
 import { FOUNDRY_REGISTRY_URL } from "@vestra/types";
 import type { GuardedTransport } from "@vestra/extension-host/net";
@@ -30,6 +31,18 @@ export function serializeExtensionChange<T>(run: () => Promise<T>): Promise<T> {
   return next;
 }
 const signature = (record: InstalledExtension) => JSON.stringify(record);
+function isNewerStableVersion(next: string, current: string) {
+  if (
+    ![next, current].every((value) => /^\d{1,9}\.\d{1,9}\.\d{1,9}$/.test(value))
+  )
+    return false;
+  const parts = next.split(".").map(Number);
+  const installed = current.split(".").map(Number);
+  for (const [index, part] of parts.entries()) {
+    if (part !== installed[index]) return part > installed[index]!;
+  }
+  return false;
+}
 type Stage = {
   review: ExtensionUpdateReview;
   old: InstalledExtension;
@@ -48,6 +61,24 @@ export class ExtensionUpdater {
     private bundledManifest: (id: string) => string | null = () => null,
     private now = Date.now,
   ) {}
+  private async bundledUpdate(old: InstalledExtension) {
+    const shipped = this.bundledManifest(old.id);
+    if (
+      !shipped ||
+      old.registryUrl !== "local:unpacked" ||
+      resolve(old.manifestURI) !== resolve(shipped)
+    )
+      return null;
+    const plan = await prepareUnpacked(dirname(shipped)).catch(() => null);
+    if (
+      !plan ||
+      plan.manifest.id !== old.id ||
+      plan.manifest.role !== old.manifest.role ||
+      !isNewerStableVersion(plan.manifest.version, old.version)
+    )
+      return null;
+    return plan;
+  }
   private async candidate(old: InstalledExtension): Promise<InstallCandidate> {
     const shipped = this.bundledManifest(old.id);
     const bundled =
@@ -113,13 +144,15 @@ export class ExtensionUpdater {
   ): Promise<ExtensionUpdateReview> {
     const old = await getInstalled(this.driver, id);
     if (!old) throw Error("This extension is no longer installed.");
-    const plan = await prepareInstall(
-      await this.candidate(old),
-      this.transport,
-    );
+    const bundled = await this.bundledUpdate(old);
+    const plan =
+      bundled ??
+      (await prepareInstall(await this.candidate(old), this.transport));
     if (plan.manifest.role !== old.manifest.role)
       throw Error("An update cannot change the extension's runtime role.");
-    const downloaded = await completeInstall(plan, [], this.transport);
+    const downloaded = bundled
+      ? await completeUnpacked(plan, [])
+      : await completeInstall(plan, [], this.transport);
     const changed =
       downloaded.record.integrity !== old.integrity ||
       JSON.stringify(plan.manifest) !== JSON.stringify(old.manifest);

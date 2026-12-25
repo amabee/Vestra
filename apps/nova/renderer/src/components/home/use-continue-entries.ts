@@ -45,6 +45,8 @@ export interface ContinueEntry {
   item?: MediaItem;
   manga?: MangaArtwork;
   target: ContinueTarget;
+  /** False when the source it plays from is missing. */
+  playable: boolean;
   pending: boolean;
   error?: string;
   resume: () => void;
@@ -87,6 +89,7 @@ export function useContinueEntries({
   anime,
   provider,
   playAnime,
+  canPlayAnime,
   animePending,
   animeError,
   progress,
@@ -101,6 +104,7 @@ export function useContinueEntries({
   anime: { item: MediaItem; progress?: WatchProgress }[];
   provider: string;
   playAnime: (item: MediaItem) => void;
+  canPlayAnime: (item: MediaItem) => boolean;
   animePending: (item: MediaItem) => boolean;
   animeError: (item: MediaItem) => string | undefined;
   progress: Record<string, WatchProgress> | undefined;
@@ -220,6 +224,7 @@ export function useContinueEntries({
       detailsHref: animeDetailLink(row.item, provider),
       item: row.item,
       target: { kind: "anime", ref: { ...row.item, kind: "anime" } },
+      playable: canPlayAnime(row.item),
       pending: animePending(row.item),
       error: animeError(row.item),
       resume: () => playAnime(row.item),
@@ -243,6 +248,7 @@ export function useContinueEntries({
       detailsHref: screenDetailsHref(item),
       item,
       target,
+      playable: true,
       pending: mine && resumeScreen.isPending,
       error: mine ? resumeScreen.error?.message : undefined,
       resume: () => playScreen(item, entry),
@@ -266,6 +272,7 @@ export function useContinueEntries({
       returnKey: `${origin}-manga:${key}`,
       manga: { book, source, images, lookups },
       target: { kind: "manga", source, book: book.id },
+      playable: true,
       pending: false,
       resume: () => {
         const params = new URLSearchParams({

@@ -32,7 +32,7 @@ try {
             contents:
               args.path === "services"
                 ? `const store=new Map();const driver={read:async key=>store.get(key)??null,write:async(key,value)=>{store.set(key,value);}};export const getDriver=()=>driver;export const resolveDataDir=()=>${JSON.stringify(scratch)};`
-                : `import {createCipheriv,createDecipheriv} from 'node:crypto';const key=Buffer.alloc(32,8),iv=Buffer.alloc(16,3);export const shell={openExternal:async()=>{}};export const ipcMain={handle:(name,handler)=>globalThis.handlers.set(name,handler)};export const safeStorage={isEncryptionAvailable:()=>globalThis.encryption!==false,getSelectedStorageBackend:()=> 'secret_service',encryptString:value=>{const cipher=createCipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]);},decryptString:value=>{const cipher=createDecipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]).toString();}};`,
+                : `import {createCipheriv,createDecipheriv} from 'node:crypto';const key=Buffer.alloc(32,8),iv=Buffer.alloc(16,3);export const utilityProcess={};export const shell={openExternal:async()=>{}};export const ipcMain={handle:(name,handler)=>globalThis.handlers.set(name,handler)};export const safeStorage={isEncryptionAvailable:()=>globalThis.encryption!==false,getSelectedStorageBackend:()=> 'secret_service',encryptString:value=>{const cipher=createCipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]);},decryptString:value=>{const cipher=createDecipheriv('aes-256-cbc',key,iv);return Buffer.concat([cipher.update(value),cipher.final()]).toString();}};`,
           }));
         },
       },
@@ -123,6 +123,33 @@ try {
     if (parsed.pathname.endsWith("/app/version")) return new Response("v5.0.0");
     if (parsed.pathname.endsWith("/torrents/info"))
       return Response.json([raw("mine"), raw("other")]);
+    if (parsed.pathname.endsWith("/search/plugins"))
+      return Response.json([
+        { name: "fixture", fullName: "Fixture search", enabled: true },
+        { name: "disabled", fullName: "Disabled", enabled: false },
+      ]);
+    if (parsed.pathname.endsWith("/search/start")) {
+      assert.equal(options.body.get("plugins"), "fixture");
+      return Response.json({ id: 12 });
+    }
+    if (parsed.pathname.endsWith("/search/results")) {
+      assert.equal(parsed.searchParams.get("id"), "12");
+      return Response.json({
+        status: "Stopped",
+        results: [
+          {
+            fileName: "Fixture",
+            fileUrl: "magnet:?xt=urn:btih:" + own,
+            nbSeeders: 3,
+          },
+          {
+            fileName: "Unsafe",
+            fileUrl: "file:///local.torrent",
+            nbSeeders: 99,
+          },
+        ],
+      });
+    }
     if (parsed.pathname.endsWith("/torrents/add"))
       return new Response(globalThis.addFails ? "Fails." : "Ok.");
     if (parsed.pathname.endsWith("/torrents/stop") && globalThis.stopFailure)
@@ -177,6 +204,20 @@ try {
     const listed = await invoke("torrents:list");
     assert.equal(listed.length, 1);
     assert.equal(listed[0].category, "mine");
+    assert.deepEqual(await invoke("torrents:search-plugins"), [
+      { id: "vestra-archive", name: "Internet Archive · Classic films" },
+      { id: "fixture", name: "Fixture search" },
+    ]);
+    await assert.rejects(
+      invoke("torrents:search", { query: "Fixture", plugin: "disabled" }),
+      /enabled/,
+    );
+    assert.deepEqual(
+      await invoke("torrents:search", { query: "Fixture", plugin: "fixture" }),
+      [{ name: "Fixture", link: "magnet:?xt=urn:btih:" + own, seeds: 3 }],
+    );
+    assert.ok(requests.some((row) => row.path.endsWith("/search/delete")));
+
     await assert.rejects(invoke("torrents:pause", other), /outside/);
     assert.ok(!requests.some((row) => row.path.endsWith("/torrents/stop")));
     await invoke("torrents:pause", own);

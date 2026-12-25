@@ -26,7 +26,11 @@ import {
   SourceHealthPanel,
   PlaybackDiagnosticsPanel,
 } from "@/components/settings/source-health";
-import { TorrentConnection } from "@/components/settings/torrent-connection";
+import {
+  LstConnection,
+  TorrentClawConnection,
+  TorrentConnection,
+} from "@/components/settings/torrent-connection";
 import { AppUpdatesPanel } from "@/components/updates/app-updates";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderPlus, Loader2, RefreshCw, Trash2, Wand2 } from "lucide-react";
@@ -389,6 +393,8 @@ export function SettingsRoute() {
                       </Setting>
                     </section>
                     <TorrentConnection />
+                    <LstConnection />
+                    <TorrentClawConnection />
                   </>
                 )}
                 {showing("library") && (

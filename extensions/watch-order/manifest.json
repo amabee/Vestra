@@ -1,0 +1,28 @@
+{
+  "id": "vestra-watch-order",
+  "name": "Watch Order",
+  "version": "1.0.0",
+  "sdkVersion": "1.10.0",
+  "main": "index.js",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "hosts": [
+    "graphql.anilist.co"
+  ],
+  "author": "Vestra contributors",
+  "homepage": "https://anilist.co",
+  "description": "Open Watch order on a Nova anime page to see seasons, films and specials linked by AniList.",
+  "plugin": {
+    "panels": [
+      {
+        "id": "order",
+        "title": "Watch order",
+        "context": "anilist-anime"
+      }
+    ],
+    "events": []
+  }
+}

@@ -1,11 +1,131 @@
 {
   "schema": 1,
   "repository": "amabee/Foundry",
-  "revision": "2edd6399fb43a4a1f4acba573cdd6338736871c6",
+  "revision": "e8356fca9545d0f5bec4f9398ef0eef8413fcc80",
   "files": [
     {
       "path": "extensions/README.md",
       "sha256": "51cce45bc588f1887f93ea6a53a3ff6912deb3bfd51617cac227aab75613aa72"
+    },
+    {
+      "path": "extensions/anilist-forums/README.md",
+      "sha256": "53b61a630498c8e85f1111f44b4a550d11c370c285e394f6ba785be7f34e041e"
+    },
+    {
+      "path": "extensions/anilist-forums/icon.svg",
+      "sha256": "3f849c70b21675a4e63cd044b7d06d92d0019d4fddaff1ce9835e994c51b44a9"
+    },
+    {
+      "path": "extensions/anilist-forums/index.js",
+      "sha256": "151221eb1a104317ac0fb97e3e3d35f02863214d0fad56e9115ce73cf41af6cd"
+    },
+    {
+      "path": "extensions/anilist-forums/manifest.json",
+      "sha256": "1e83dd8a94706849b281f3aace8493318981884b3a38567a58c436d8a4a8d44b"
+    },
+    {
+      "path": "extensions/anilist-forums/src/source.js",
+      "sha256": "1e719b791c374d4fd4f19e3ccf08ba0f804c656de1adf79c6e022c371c2ce2bd"
+    },
+    {
+      "path": "extensions/anilist-timetable/README.md",
+      "sha256": "7b09537be622b0c2990b0d8670fedbdef16d5d4ca0e259dcd20f371faa05b941"
+    },
+    {
+      "path": "extensions/anilist-timetable/icon.svg",
+      "sha256": "f0f9fd670c75f1334243cc0cfb26ea0e1bbda9e2bb6e0fc8394f84860fd3c7f5"
+    },
+    {
+      "path": "extensions/anilist-timetable/index.js",
+      "sha256": "d614fde93885bf14a6392291e107923e8f425d81c38bb599156528c4ab4096b9"
+    },
+    {
+      "path": "extensions/anilist-timetable/manifest.json",
+      "sha256": "5fe024aa9c053bee406ae1e6f07638385d9015c98292108ff81aa26af91bec9c"
+    },
+    {
+      "path": "extensions/anilist-timetable/src/source.js",
+      "sha256": "0323889da4a501e87e833973d1132d7710548617985c400a807b02a464e7e444"
+    },
+    {
+      "path": "extensions/anime-news/README.md",
+      "sha256": "f3158d653ff84cfb45458dd68a6dfd6c814e37192b3ee792275d6b8a3177f797"
+    },
+    {
+      "path": "extensions/anime-news/index.js",
+      "sha256": "960ba3429e9433b95bacf367de888b07a23b2eff9e67d8421f632004362f8cf4"
+    },
+    {
+      "path": "extensions/anime-news/manifest.json",
+      "sha256": "b43439204900ea503a43884f97839c50755109fabac2ae17946177376c9c322c"
+    },
+    {
+      "path": "extensions/anime-news/src/source.js",
+      "sha256": "26506016272abed0a67fb560b89f3f458ea45c52f3d7b81018c0d6532806e2fb"
+    },
+    {
+      "path": "extensions/anime-recommendations/README.md",
+      "sha256": "3005bcb316a778ce43330c624627c97add3e96fa5b04612a9355a986f4ffac53"
+    },
+    {
+      "path": "extensions/anime-recommendations/index.js",
+      "sha256": "38db22d4316afc9df8c3ea27b194f39f4cb0c658392ca01ea22c15ff3739a043"
+    },
+    {
+      "path": "extensions/anime-recommendations/manifest.json",
+      "sha256": "d592e034d038ad1de66f7120f26f59be2ea734d27f19fb1652473f8eb8fd9d0f"
+    },
+    {
+      "path": "extensions/anime-recommendations/src/source.js",
+      "sha256": "fb2dc048107b675d3638bcf7d96038ca133340a0621fe1798ad6e4417c7d00b1"
+    },
+    {
+      "path": "extensions/anime-reviews/README.md",
+      "sha256": "770d44aa3234280bf90a9f11f675e69c226fd5013db12b3685e21eba37a32e12"
+    },
+    {
+      "path": "extensions/anime-reviews/index.js",
+      "sha256": "3addeb03e64400c6566ac2e71b2bcd31eeec46bd4ccb993c6ce54236d7c10133"
+    },
+    {
+      "path": "extensions/anime-reviews/manifest.json",
+      "sha256": "c0d082101296957bb04aa93ba3ed77ce281924a429c40ea6000605feb1190bab"
+    },
+    {
+      "path": "extensions/anime-reviews/src/source.js",
+      "sha256": "683b83debccc41b1a8bfbffbf855b899c7f56f20dd2c96494660ecb3a4761262"
+    },
+    {
+      "path": "extensions/anime-themes/README.md",
+      "sha256": "ddf55777fe9862ae57ad1e237913ecd4457dc73878e11b6266a53361a82118eb"
+    },
+    {
+      "path": "extensions/anime-themes/index.js",
+      "sha256": "f04c8cff14c30bcdcc367f43e356d498901d3fa16f140727bbed2fae936e7375"
+    },
+    {
+      "path": "extensions/anime-themes/manifest.json",
+      "sha256": "f997bde0abe4004e20c82f5a7fb4719dbf48eb5963ddacdab727fce405afdb4e"
+    },
+    {
+      "path": "extensions/anime-themes/src/source.js",
+      "sha256": "b9b99b1b8caf6ac27afabca6f205bbee0a311039d568bc195622eef29ec3f23f"
+    },
+    {
+      "path": "extensions/anime-trailers/README.md",
+      "sha256": "77393a0de68013063c4b73059da25d126ce6ef2669ce0a501270749971d32908"
+    },
+    {
+      "path": "extensions/anime-trailers/index.js",
+      "sha256": "59a012573cd22d6e2ae5ef28cbdc453d0230bfed3adb2623fbc8559d89f28e2b"
+    },
+    {
+      "path": "extensions/anime-trailers/manifest.json",
+      "sha256": "695a52dcffc3abe94559f33c49c6f0e4b495b010cd65afc79ae92f6ba8f330b9"
+    },
+    {
+      "path": "extensions/anime-trailers/src/source.js",
+      "sha256": "c30aaaca16c299e245bb80fe1ab3d5c3a8146d9d5fb9aaacfdbbf8c12c06acc1"
     },
     {
       "path": "extensions/animeav1/README.md",
@@ -188,6 +308,22 @@
       "sha256": "da69d0f76c79bc99dc215006d3d9a72ce7258b22b7b259b7fe59f5c9701ab619"
     },
     {
+      "path": "extensions/animeworld/README.md",
+      "sha256": "1a0f2af86403caca88f9dcdf4404b116750ddb5cd506ea98e030854f4a858ac0"
+    },
+    {
+      "path": "extensions/animeworld/index.js",
+      "sha256": "a9307ce7c639ffdc160874f248961c6b45383d85abcf21e429f3d31fbc61be81"
+    },
+    {
+      "path": "extensions/animeworld/manifest.json",
+      "sha256": "60141d0890c1dbeaafe98788bd66abd352fe6be1e36eae73bb73ce6fc32b1bbe"
+    },
+    {
+      "path": "extensions/animeworld/src/source.js",
+      "sha256": "bc749e8191b34bd676651c56d8cccc424bc02a87e7d34c78d0c46538693e95d3"
+    },
+    {
       "path": "extensions/anitube/README.md",
       "sha256": "8a4c9e18d763232a11121f1bcd29b6fe1ba93bec6b5c3ab9f2c1bf587fa4169a"
     },
@@ -266,6 +402,18 @@
     {
       "path": "extensions/atsumaru/src/source.js",
       "sha256": "88d7b233d3f0df0f5becd8bc0cf555d672da23107db9f7acdf25668f91da4052"
+    },
+    {
+      "path": "extensions/blender-open-movies/README.md",
+      "sha256": "358a3057223865f6f90ce2a07ba72e5798b4e99ed8088e792e4720476b732fad"
+    },
+    {
+      "path": "extensions/blender-open-movies/index.js",
+      "sha256": "40a8eaa830535584dad32f6ebe222ab208958065de1a894d2de251370ea4d77d"
+    },
+    {
+      "path": "extensions/blender-open-movies/manifest.json",
+      "sha256": "974eaa5584a1e7076c2c066ee5e1579bbbdde0c6ac63721d2ded59e87a95692c"
     },
     {
       "path": "extensions/desiflix/README.md",
@@ -501,15 +649,15 @@
     },
     {
       "path": "extensions/mangaball/index.js",
-      "sha256": "dd9cef2c0f032c58a7b46d17cd3342bdd57d89986c8792f2923fe190611114a1"
+      "sha256": "c18a3c83bb0176785daeb90528ca755adf8a221b1c800edcb5124164fe96e11d"
     },
     {
       "path": "extensions/mangaball/manifest.json",
-      "sha256": "bc055dafc3e9d972b8acf07640716a0d8ab70bd83441f5de691aff1b753f74c7"
+      "sha256": "75564431780715f82614f4c1baaaa4429e5753d6c5636e3e80c216fbbd3aec74"
     },
     {
       "path": "extensions/mangaball/src/source.js",
-      "sha256": "d3863e2100858a5fc060588dd0645b988a0d516e4f4eb236621f49e17f130c1e"
+      "sha256": "5cd9891fefd5b1b5162ace6806e599b62785a2e8aaf938c55e8b20a13ac9fd40"
     },
     {
       "path": "extensions/mangabuddy/README.md",
@@ -676,6 +824,26 @@
       "sha256": "6d059ac656b74e6a749e6cf6ed67453939d3c522f0eb336d0dbb5e604e8f39eb"
     },
     {
+      "path": "extensions/mangapill/README.md",
+      "sha256": "7a4596a7aef9d3789a95c869b92b7fe017261193b563727d8532d8a25d52a7c4"
+    },
+    {
+      "path": "extensions/mangapill/icon.png",
+      "sha256": "8c459f21b4018c58550ee0cd0546a9c918f712be9e375ba055ae368f09af9f0e"
+    },
+    {
+      "path": "extensions/mangapill/index.js",
+      "sha256": "927cc604d1760618ba794c79e63e5bdefd3c98838702c2291915a9e92ee67f86"
+    },
+    {
+      "path": "extensions/mangapill/manifest.json",
+      "sha256": "5c1dad154eb63f52fa4fa217018e3bf3585e5aac40fc341e9c957b64df7aa653"
+    },
+    {
+      "path": "extensions/mangapill/src/source.js",
+      "sha256": "8525badd4fdc4b40cd509dc99004be6c9d759a99e0fdca70483d70fb72d905a2"
+    },
+    {
       "path": "extensions/mangastash/README.md",
       "sha256": "35a5e71780f8188c654f0f88b576ca1f1d69b671d860ae588214023171dd845b"
     },
@@ -721,11 +889,11 @@
     },
     {
       "path": "extensions/moviebox/index.js",
-      "sha256": "d1b0378e7b663174aa58599af95a9fa5fba273fd7f6425759a92d6699bdd7123"
+      "sha256": "9ff7f2fd6d69e51a3fc738cd2778c7c1782780c07c5ff49876c314b5871543e3"
     },
     {
       "path": "extensions/moviebox/manifest.json",
-      "sha256": "29de105ad6151c243e82e7b89f10ca4de5ae79473f4959259330c588306128cd"
+      "sha256": "a2b5cb98d056c6d8e1a0e2bcdd63c26867586483d1b1239445cf33f013b838be"
     },
     {
       "path": "extensions/mynimeku/README.md",
@@ -766,6 +934,26 @@
     {
       "path": "extensions/mynimekumanga/src/source.js",
       "sha256": "308122c3f7e802a8dbdc5e194a4b8e8fedd08d29305c75e5683d9df0498f9819"
+    },
+    {
+      "path": "extensions/nasa-plus/README.md",
+      "sha256": "57b067839c8c6e450ceacb9c809f11925d42e62a6aba3cc5c7a36e7c286a5d9a"
+    },
+    {
+      "path": "extensions/nasa-plus/index.js",
+      "sha256": "141dfecb0b016ac0cd5cbcfc4ce3075918ff18b79e50b9adc02293c90248aa89"
+    },
+    {
+      "path": "extensions/nasa-plus/manifest.json",
+      "sha256": "c3fec203e9c839d8571cd6d5720885c2a071cd8a74c339d734a2d6201b829330"
+    },
+    {
+      "path": "extensions/nasa-plus/src/catalogue.json",
+      "sha256": "d0e452c6e2b866426828c02d27deec6cc081cfd8d854aeb07bb24ade8640db20"
+    },
+    {
+      "path": "extensions/nasa-plus/src/source.js",
+      "sha256": "ae621d90916ed979e2eea25464951e4c7e42dd018bc75f4f1d5ed39e8135e530"
     },
     {
       "path": "extensions/nontonanime/README.md",
@@ -809,7 +997,7 @@
     },
     {
       "path": "extensions/registry.json",
-      "sha256": "9e65f240a4897338c91d4b09919dff6a340532e4f80e81337ca1e46b35e1fedf"
+      "sha256": "cd373326ab5d736d77b7bd6482f624c29443b5ad11f8efee90939e70156057f7"
     },
     {
       "path": "extensions/shiro/README.md",
@@ -906,6 +1094,38 @@
     {
       "path": "extensions/vixsrc/manifest.json",
       "sha256": "87f328573e74145b64a9c56662260cd4759c5fa9714aac266ff4da3ecadfe13c"
+    },
+    {
+      "path": "extensions/voice-cast/README.md",
+      "sha256": "bc2fc19218cf09400cf38d27072996dc97eb3ad173c5e66d2b86b0ff15c1955b"
+    },
+    {
+      "path": "extensions/voice-cast/index.js",
+      "sha256": "d22875aa1271c0fbdb375f49b5397af87f32ed479e7c2a9604704a2ea1e3e05e"
+    },
+    {
+      "path": "extensions/voice-cast/manifest.json",
+      "sha256": "e01e2d69f7416f1b4c238b2dc0575a5e61d9a07d6ba11315239e017df92d7cb6"
+    },
+    {
+      "path": "extensions/voice-cast/src/source.js",
+      "sha256": "d6e2d4c719e6273109acbb813fc9898c2f36689b1a0d6819ae21c984bc203a12"
+    },
+    {
+      "path": "extensions/watch-order/README.md",
+      "sha256": "cd3d893f1661fc266419a8d485685dc1da62f16e3c94f85b88baca4e7f72ba5c"
+    },
+    {
+      "path": "extensions/watch-order/index.js",
+      "sha256": "a5c34b64f40b73868825e1ca4af9bd3303dd8ed49a4d44e99d25d1b276f06610"
+    },
+    {
+      "path": "extensions/watch-order/manifest.json",
+      "sha256": "86ed210c5dffec904868f7d98c93707e1dbdb2545a55b25fbe7854a66cae3be7"
+    },
+    {
+      "path": "extensions/watch-order/src/source.js",
+      "sha256": "16171143d50ddfea2e6d8233a8b088e4111112b18770eb3300869de13642be1b"
     },
     {
       "path": "extensions/weebcentral/README.md",

@@ -1,0 +1,77 @@
+{
+  "id": "vestra-anilist-forums",
+  "name": "AniList Forums",
+  "version": "1.0.0",
+  "sdkVersion": "1.8.0",
+  "main": "index.js",
+  "role": "plugin",
+  "kinds": [],
+  "permissions": [
+    "network"
+  ],
+  "hosts": [
+    "graphql.anilist.co"
+  ],
+  "author": "Vestra contributors",
+  "homepage": "https://anilist.co/forum",
+  "description": "Browse public AniList forum threads, recent activity and release discussions in Vestra. Read-only, no login required. Requires Nova v0.2.14+ (SDK 1.8).",
+  "plugin": {
+    "panels": [
+      {
+        "id": "active",
+        "title": "Recently active",
+        "actions": [
+          {
+            "id": "previous",
+            "label": "Previous page"
+          },
+          {
+            "id": "next",
+            "label": "Next page"
+          },
+          {
+            "id": "first",
+            "label": "Back to first page"
+          }
+        ]
+      },
+      {
+        "id": "recent",
+        "title": "New threads",
+        "actions": [
+          {
+            "id": "previous",
+            "label": "Previous page"
+          },
+          {
+            "id": "next",
+            "label": "Next page"
+          },
+          {
+            "id": "first",
+            "label": "Back to first page"
+          }
+        ]
+      },
+      {
+        "id": "releases",
+        "title": "Release discussions",
+        "actions": [
+          {
+            "id": "previous",
+            "label": "Previous page"
+          },
+          {
+            "id": "next",
+            "label": "Next page"
+          },
+          {
+            "id": "first",
+            "label": "Back to first page"
+          }
+        ]
+      }
+    ],
+    "events": []
+  }
+}

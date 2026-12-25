@@ -141,7 +141,9 @@ export function registerMediaProtocolHandler(): void {
     // The library index is the allowlist. A path is never taken from the URL,
     // so there is nothing to traverse out of.
     const file = downloadId.safeParse(fileId).success
-      ? await offlineDownloads(getDriver()).file(fileId, "video").catch(() => null)
+      ? await offlineDownloads(getDriver())
+          .file(fileId, "video")
+          .catch(() => null)
       : (await getLocalFiles(getDriver())).find((entry) => entry.id === fileId);
     if (!file) return new Response("Not found", { status: 404 });
 

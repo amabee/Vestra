@@ -149,6 +149,7 @@ export function sourceEpisodeQueue(
     .slice(0, MAX_EXTENSION_EPISODES)
     .map((episode) => ({
       kind: "stream",
+      streamingProvider: source.id,
       locator: registerSourceEpisode(
         source,
         episode.id,

@@ -1,3 +1,4 @@
+import { nativePlugins } from "./native-plugins";
 import {
   canActAsProvider,
   canActAsStreamSource,
@@ -170,4 +171,14 @@ export function attachStreamSourceProvider(
 export function detachStreamSourceProvider(extensionId: string): void {
   getStreamSourceRegistry().unregister(`ext-${extensionId}`);
   getAdapterRegistry().unregister(`ext-stream-${extensionId}`);
+}
+
+export function attachPluginProvider(
+  record: InstalledExtension,
+  methods: string[],
+) {
+  nativePlugins.attach(record, methods);
+}
+export function detachPluginProvider(id: string) {
+  nativePlugins.detach(id);
 }

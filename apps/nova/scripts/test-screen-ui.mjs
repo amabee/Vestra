@@ -96,7 +96,7 @@ try {
     const item=(kind='tv')=>({source:'ext-screen',sourceId:kind==='movie'?'film':'show',kind,title:kind==='movie'?'Example Film':'Example Series',images:{poster:${JSON.stringify(poster)},backdrop:null},rating:{score:null},year:2025,genres:[],isSeries:kind==='tv',overview:kind==='tv'?'A short synopsis from the source.':null,seasons:[],studios:[],cast:[],related:[],streaming:[],countries:[],languages:[]});
     const queue=[{kind:'stream',locator:'vestra-stream://first',progressId:'stable-s1e1',episode:1,season:1,label:'Pilot',priority:80},{kind:'stream',locator:'vestra-stream://second',progressId:'stable-s2e1',episode:1,season:2,label:'Return',priority:80}];
     window.fixture={item,livePosters:${JSON.stringify(livePosters)},hdPoster:${JSON.stringify(hdPoster)},requests:[],failMore:true,sources:[{id:'ext-screen',name:'Screen fixture',categories:['popular','latest']},{id:'ext-other',name:'Other fixture',categories:[]}],progress:{'ext-screen:tv:show#stable-s2e1':{percent:.3,positionSeconds:30,durationSeconds:100,completed:false,updatedAt:2}},bookmarks:{},saves:[],bookmarkWrites:[],watchlist:[]};
-    window.fixtureBridge={settings:{get:async()=>structuredClone(fixtureDefaults),patch:async patch=>{fixtureDefaults.appearance={...fixtureDefaults.appearance,...patch.appearance};return structuredClone(fixtureDefaults)}},screen:{sources:async()=>fixture.sources,browse:async(request)=>{fixture.requests.push(request);if(fixture.slow&&request.source==='ext-other'){await new Promise(resolve=>fixture.releaseSlow=resolve);}if(fixture.bulk)return {items:Array.from({length:request.limit??24},(_,index)=>({...item(request.kind),source:request.source,sourceId:'bulk-'+request.page+'-'+index,images:{poster:(fixture.livePosters[(request.page-1)*14+index]??(request.page<=2?fixture.hdPoster+'#'+request.page+'-'+index:item(request.kind).images.poster))},title:'Stress title '+request.page+' '+index})),hasMore:request.page<100};if(fixture.fail||fixture.failSource===request.source)throw Error(fixture.requiresTmdb?'tmdb is not configured. Add your TMDb token or API key in Settings.':'Source offline');if(request.page===2&&fixture.failMore)throw Error('Next page offline');return {items:fixture.empty?[]:request.page===2?(request.category==='latest'?[item(request.kind)]:[item(request.kind),{...item(request.kind),sourceId:'extra',title:'Another title'}]):[request.source==='ext-other'?{...item(request.kind),source:'ext-other',sourceId:'other-title',title:'Other catalogue title'}:item(request.kind),...(request.kind==='tv'&&!request.query?[{...item(request.kind),sourceId:'another-show',title:'Second Series',images:{...item(request.kind).images,backdrop:"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'><rect width='800' height='450' fill='navy'/></svg>")}}]:[])],hasMore:!request.query&&request.page<(fixture.long?3:2)};}},media:{details:async ref=>item(ref.kind),resolvePlayback:async(ref,provider)=>{fixture.lastPlaybackProvider=provider;if(fixture.playbackFails)throw Error("This source couldn't match the title");return queue;},trending:async()=>[]},library:{files:async()=>[],onChanged:()=>()=>{}},watchlist:{list:async()=>structuredClone(fixture.watchlist),add:async(item,status)=>{fixture.watchlist.push({ref:item,snapshot:item,status});return fixture.watchlist;}},progress:{all:async()=>structuredClone(fixture.progress),save:async(input)=>{fixture.saves.push(input);fixture.progress[input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId]={...input,percent:input.positionSeconds/input.durationSeconds,completed:input.positionSeconds>=input.durationSeconds};return fixture.progress[input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId];}},bookmarks:{all:async()=>structuredClone(fixture.bookmarks),toggle:async(input)=>{fixture.bookmarkWrites.push(input);const key=input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId;fixture.bookmarks[key]={ref:input.ref,episodeId:input.episodeId};return fixture.bookmarks;}},history:{list:async()=>[]}};
+    window.fixtureBridge={continueShelf:{list:async()=>fixture.dismissed??{},dismiss:async target=>{fixture.dismissed={[JSON.stringify([target.kind,target.ref.source+":"+target.kind+":"+target.ref.sourceId])]:Date.now()};return fixture.dismissed;},restore:async()=>{fixture.dismissed={};return fixture.dismissed;}},settings:{get:async()=>structuredClone(fixtureDefaults),patch:async patch=>{fixtureDefaults.appearance={...fixtureDefaults.appearance,...patch.appearance};return structuredClone(fixtureDefaults)}},screen:{sources:async()=>fixture.sources,browse:async(request)=>{fixture.requests.push(request);if(fixture.slow&&request.source==='ext-other'){await new Promise(resolve=>fixture.releaseSlow=resolve);}if(fixture.bulk)return {items:Array.from({length:request.limit??24},(_,index)=>({...item(request.kind),source:request.source,sourceId:'bulk-'+request.page+'-'+index,images:{poster:(fixture.livePosters[(request.page-1)*14+index]??(request.page<=2?fixture.hdPoster+'#'+request.page+'-'+index:item(request.kind).images.poster))},title:'Stress title '+request.page+' '+index})),hasMore:request.page<100};if(fixture.fail||fixture.failSource===request.source)throw Error(fixture.requiresTmdb?'tmdb is not configured. Add your TMDb token or API key in Settings.':'Source offline');if(request.page===2&&fixture.failMore)throw Error('Next page offline');return {items:fixture.empty?[]:request.page===2?(request.category==='latest'?[item(request.kind)]:[item(request.kind),{...item(request.kind),sourceId:'extra',title:'Another title'}]):[request.source==='ext-other'?{...item(request.kind),source:'ext-other',sourceId:'other-title',title:'Other catalogue title'}:item(request.kind),...(request.kind==='tv'&&!request.query?[{...item(request.kind),sourceId:'another-show',title:'Second Series',images:{...item(request.kind).images,backdrop:"data:image/svg+xml,"+encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'><rect width='800' height='450' fill='navy'/></svg>")}}]:[])],hasMore:!request.query&&request.page<(fixture.long?3:2)};}},media:{details:async ref=>item(ref.kind),resolvePlayback:async(ref,provider)=>{if(provider!=="builtin")fixture.lastPlaybackProvider=provider;if(fixture.playbackFails)throw Error("This source couldn't match the title");return queue.map(row=>({...row,streamingProvider:provider??"ext-screen"}));},trending:async()=>[]},library:{files:async()=>[],onChanged:()=>()=>{}},watchlist:{list:async()=>structuredClone(fixture.watchlist),add:async(item,status)=>{fixture.watchlist.push({ref:item,snapshot:item,status});return fixture.watchlist;}},progress:{all:async()=>structuredClone(fixture.progress),save:async(input)=>{fixture.saves.push(input);fixture.progress[input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId]={...input,percent:input.positionSeconds/input.durationSeconds,completed:input.positionSeconds>=input.durationSeconds};return fixture.progress[input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId];}},bookmarks:{all:async()=>structuredClone(fixture.bookmarks),toggle:async(input)=>{fixture.bookmarkWrites.push(input);const key=input.ref.source+':'+input.ref.kind+':'+input.ref.sourceId+'#'+input.episodeId;fixture.bookmarks[key]={ref:input.ref,episodeId:input.episodeId};return fixture.bookmarks;}},history:{list:async()=>fixture.history??[]}};
     const NativeImage=window.Image;fixture.imageCreates=0;window.Image=function(...args){fixture.imageCreates++;return new NativeImage(...args);};window.Image.prototype=NativeImage.prototype;
     </script><script src="./fixture.js"></script></body></html>`,
   );
@@ -144,6 +144,10 @@ try {
     console.log('PASS TV featured carousel, Ctrl+K and a real pointer click on a palette result');
     console.log('PASS movie/TV source browsing, search, infinite loading, deduplication, next-page retry and responsive poster grids');
     await run('document.querySelector(".screen-card").click()');await until('document.querySelectorAll("article").length===2');await until('Array.from(document.querySelectorAll("button")).some(el=>el.getAttribute("aria-label")==="Resume Return")');
+    assert.equal(await run('!!document.querySelector(".cinematic-screen-details .anime-hero .anime-navigation") && !document.querySelector(".cinematic-screen-details .anime-poster-column")'),true);
+    assert.equal(await run('document.querySelector(".cinematic-screen-details aside [role=tab][aria-selected=true]")?.textContent'),'About');
+    await run('[...document.querySelectorAll(".anime-about-controls button")].find(button=>button.textContent==="Details").click()');
+    await until('document.querySelector(".anime-information [role=tabpanel]:not([hidden])")?.textContent.includes("Format") && !!document.querySelector("#screen-episodes article")');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Resume Return").click()');await until('fixture.player.item');assert.equal(await run('fixture.player.index'),1);assert.equal(await run('fixture.player.startAt'),30);
     await run('(()=>{const el=Array.from(document.querySelectorAll("select")).find(el=>el.getAttribute("aria-label")==="Episode season");el.value="2";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
     await run('fixture.progress["ext-screen:tv:show#stable-s1e1"]={percent:.4,positionSeconds:40,durationSeconds:100,completed:false,updatedAt:3};fixture.cache.invalidateQueries({queryKey:["progress"]})');
@@ -162,8 +166,17 @@ try {
     assert.equal(await run('fixture.player.startAt'),30);
     console.log('PASS selected Season 2 resumes its saved episode, Back restores the TV poster, and reopening remembers Season 2');
     assert.equal(await run('Boolean(document.querySelector(".screen-details .anime-hero .anime-primary"))'),true);
-    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Other fixture").click()');await until('fixture.lastPlaybackProvider==="ext-other"');
-    await run('Array.from(document.querySelectorAll(".screen-provider-options button")).find(el=>el.textContent==="Screen fixture").click()');await until('document.querySelector(".screen-provider-options [aria-pressed=true]").textContent==="Screen fixture"');
+    assert.equal(await run('!!document.querySelector("#screen-provider-picker")'), false);
+    await run('localStorage.setItem("vestra:show-provider:ext-screen:tv:show","ext-other");fixture.navigate("/media/ext-screen/tv/another-show")');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Screen fixture"');
+    await run('fixture.navigate("/media/ext-screen/tv/show")');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Other fixture" && document.querySelector(".screen-details .anime-primary:not(:disabled)")');
+    await run('fixture.navigate("/media/ext-screen/tv/show?chooseSource=1&resumeEpisode=99&resumeSeason=2&resumeAt=75")');
+    await until('document.querySelector(".screen-active-provider[role=status]")');
+    await click('Open player');
+    assert.equal(await run('fixture.player.queue.length'),0);
+    await run('fixture.player.close();fixture.navigate("/media/ext-screen/tv/show?source=ext-screen")');
+    await until('document.querySelector(".anime-playback-provider strong")?.textContent==="Screen fixture"');
 
     await until('document.querySelector("input.screen-episode-search")');
     await run('(()=>{const el=document.querySelector("select[aria-label*=season]");el.value="2";el.dispatchEvent(new Event("change",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
@@ -171,7 +184,7 @@ try {
     await run('(()=>{const input=document.querySelector("input.screen-episode-search");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"");input.dispatchEvent(new Event("input",{bubbles:true}));})()');await until('document.querySelectorAll("article").length===1');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Bookmark Return").click()');await until('fixture.bookmarkWrites.length===1');assert.equal(await run('fixture.bookmarkWrites[0].episodeId'),'stable-s2e1');
     await run('Array.from(document.querySelectorAll("button")).find(el=>el.getAttribute("aria-label")==="Mark Return watched").click()');await until('fixture.saves.length===1');assert.equal(await run('fixture.saves[0].episodeId'),'stable-s2e1');
-    await click('Plan to watch');await until('fixture.watchlist.length===1');await until('document.body.textContent.includes("Saved to your list")');assert.equal(await run('fixture.watchlist[0].ref.kind'),'tv');
+    await click('Add to library');await until('fixture.watchlist.length===1');await until('document.body.textContent.includes("Saved to your list")');assert.equal(await run('fixture.watchlist[0].ref.kind'),'tv');
     assert.equal(await run('document.documentElement.scrollWidth<=window.innerWidth'),true,'Details overflow mobile: '+JSON.stringify(await run('({width:innerWidth,scroll:document.documentElement.scrollWidth,x:scrollX,body:document.body.scrollWidth})'))+JSON.stringify(await run('Array.from(document.querySelectorAll("#root *")).filter(el=>el.getBoundingClientRect().right>window.innerWidth+1).map(el=>({tag:el.tagName,cls:el.className,text:el.textContent.slice(0,60)})).slice(0,8)')));
     if(process.env.VESTRA_SCREEN_SCREENSHOTS)require('node:fs').writeFileSync(require('node:path').join(process.env.VESTRA_SCREEN_SCREENSHOTS,'details-375.png'),(await win.webContents.capturePage()).toPNG());
     console.log('PASS season selection, independent episode resume, bookmarks, watched state and list saving');
@@ -253,11 +266,44 @@ try {
     assert.equal(await run('document.querySelector(".screen-shelf-posters").scrollLeft'),shelfPosition.left);
     assert.equal(await run('document.querySelector("main").scrollTop'),shelfPosition.top);
     console.log('PASS browser Back restores the horizontal shelf and exact saved movie');
+    for (const [kind, path] of [["movie", "/films"], ["tv", "/series"]]) {
+      await run(\`(()=>{const item={...fixture.item(\${JSON.stringify(kind)}),sourceId:"continue-fixture"};
+        fixture.history=[{snapshot:item}];fixture.progress={test:{ref:item,updatedAt:1,percent:.5,completed:false}};
+        fixture.cache.invalidateQueries({queryKey:["history"]});fixture.cache.invalidateQueries({queryKey:["progress"]});
+        fixture.navigate(\${JSON.stringify(path)});})()\`);
+      const remove = 'document.querySelector("[data-screen-shelf=continue] button")';
+      await until(remove);
+      await run(remove+'.click()');
+      await until('!document.querySelector("[data-screen-shelf=continue]") && document.body.textContent.includes("Removed from Continue")');
+      await click('Undo');
+      await until(remove);
+      assert.equal(await run('fixture.progress.test.percent'), .5);
+      await run('localStorage.setItem("vestra:show-provider:ext-screen:"+fixture.progress.test.ref.kind+":continue-fixture","ext-other");document.querySelector("[data-screen-shelf=continue] a").click()');
+      await until('fixture.lastPlaybackProvider==="ext-other"');
+      if (kind === "tv") {
+        assert.equal(await run('fixture.location.search'), '?continue=1');
+        await run('fixture.progress["ext-screen:tv:continue-fixture#stable-s2e1"]={percent:.75,positionSeconds:75,durationSeconds:100,completed:false,updatedAt:4};fixture.cache.invalidateQueries({queryKey:["progress"]})');
+        await until('document.querySelector(".screen-details .anime-primary")?.textContent.includes("Resume Return")');
+        await run('document.querySelector(".screen-details .anime-primary").click()');
+        assert.equal(await run('fixture.player.startAt'),75);
+        assert.equal(await run('fixture.player.queue[fixture.player.index].streamingProvider'),'ext-other');
+      }
+    }
+    console.log('PASS film and TV Continue controls remove and restore cards without changing progress');
+
     win.setContentSize(375,900);await new Promise(r=>setTimeout(r,150));assert.equal(await run('document.querySelector("main").scrollWidth<=document.querySelector("main").clientWidth'),true);
     await run('fixture.bulk=false;fixture.sources=[{id:"ext-vestra-moviebox",name:"MovieBox",categories:["popular"]}];fixture.cache.invalidateQueries({queryKey:["screen-sources"]});fixture.navigate("/series");const originalBrowse=fixtureBridge.screen.browse;fixtureBridge.screen.browse=async request=>request.source!=="ext-vestra-moviebox"?originalBrowse(request):{items:request.query?[{...fixture.item("tv"),source:request.source,sourceId:"different-show",overview:"Incorrect synopsis"},{...fixture.item("tv"),source:request.source,sourceId:"same-show",overview:"Synopsis from exact MovieBox match"}]:[{...fixture.item("tv"),source:request.source,sourceId:"same-show",overview:null}],hasMore:false};void 0');
     await until('document.querySelector(".screen-feature .anime-feature-copy p")?.textContent==="Synopsis from exact MovieBox match"');
     assert.equal(await run('document.querySelectorAll(".screen-quick-search a").length'),0);
     console.log('PASS MovieBox feature fills in a missing synopsis from an exact source match');
+    await run('fixture.progress["ext-screen:movie:film#stable-s1e1"]={percent:.5,positionSeconds:50.5,durationSeconds:100,completed:false,updatedAt:4};fixture.cache.invalidateQueries({queryKey:["progress"]});localStorage.setItem("vestra:show-provider:ext-screen:movie:film","ext-screen");fixture.navigate("/media/ext-screen/movie/film")');
+    await until('document.querySelector(".cinematic-screen-details .anime-primary")?.textContent.trim()==="Resume film" && document.querySelector(".cinematic-screen-details aside [role=tab]")');
+    assert.equal(await run('!!document.querySelector("#screen-provider-picker") || !!document.querySelector("select[aria-label*=season]")'),false);
+    await click('Resume film');
+    assert.equal(await run('fixture.player.startAt'),50.5);
+    assert.equal(await run('fixture.player.queue.length'),1);
+    assert.equal(await run('fixture.player.queue[0].streamingProvider'),'ext-screen');
+    console.log('PASS Film Details uses the cinematic layout and resumes a single film at the saved timestamp');
     win.destroy();app.exit(0);
     }catch(error){console.error(error);win.destroy();app.exit(1);}});`,
   );

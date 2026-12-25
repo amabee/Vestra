@@ -15,11 +15,11 @@ try {
         import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';
         import {MemoryRouter,Routes,Route,useLocation,useNavigate} from 'react-router';
         import {BrowseRoute} from './renderer/src/routes/browse';
-        import {DetailRoute} from './renderer/src/routes/detail'; import {ExtensionsRoute} from './renderer/src/routes/extensions';
+        import {DetailRoute} from './renderer/src/routes/detail'; import {PluginsRoute} from './renderer/src/routes/plugins'; import {ExtensionsRoute} from './renderer/src/routes/extensions';
         import {usePlayer} from './renderer/src/lib/player-store';
         import "./renderer/src/styles/nova-glass.css";
     function Probe(){window.fixture.cache=useQueryClient();window.fixture.navigate=useNavigate();window.fixture.location=useLocation();window.fixture.player=usePlayer();return null;}
-        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
+        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/plugins' element={<PluginsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -50,11 +50,11 @@ try {
     join(scratch, "index.html"),
     `<!doctype html><html lang="en" data-theme="vestra" data-color-mode="dark" data-glass="on"><head><link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", css)).href}"><link rel="stylesheet" href="${pathToFileURL(join(scratch, "fixture.css")).href}"></head><body><div id="root"></div><script>
     window.fixture={calls:[],fail:false, noMatch:false, saved:{}, marks:{},later:[],lists:[],nextList:1};
-    const item={source:'anilist',kind:'anime',sourceId:'123',title:'Catalogue Anime',originalTitle:'Original Anime',images:{poster:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"},rating:{score:null},isSeries:true,genres:[],seasons:[],studios:[],cast:[],countries:[],languages:[],related:[],status:'released'};
+    const item={source:'anilist',kind:'anime',sourceId:'123',title:'Catalogue Anime',originalTitle:'Original Anime',images:{poster:"https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg"},rating:{score:null},isSeries:true,genres:[],seasons:[],studios:[],cast:[{id:'1',name:'Frieren',role:'Main',image:null,japaneseVoiceActors:['Atsumi Tanezaki']}],countries:[],languages:[],related:[],recommendations:[{source:'anilist',kind:'anime',sourceId:'321',title:'Recommended Anime',images:{},rating:{}}],status:'released'};
     fixture.item=item;
     const queue=[1,2].map(n=>({kind:'stream',locator:'vestra-stream://fixture-'+n,mimeType:null,label:'Episode '+n,priority:80,episode:n}));
     window.fixture.managed=[{id:'existing-provider',name:'Existing Anime Extension',type:'onlinestream-provider',hosts:['source.example'],preferences:{},enabled:true,status:'ready',servers:[],versions:[],sourceHash:'a'.repeat(64)}];
-    window.fixtureBridge={continueShelf:{list:async()=>structuredClone(fixture.dismissed??{}),dismiss:async target=>{if(fixture.dismissFailure)throw Error('Fixture dismissal failed');fixture.dismissed??={};fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(fixture.dismissed);},restore:async target=>{delete fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(fixture.dismissed);}},app:{sourceHealth:async()=>[],playbackDiagnostics:async()=>[]},settings:{get:async()=>structuredClone(fixtureDefaults)},
+    window.fixtureBridge={torrents:{downloadEpisode:async input=>{fixture.download=input;if(fixture.failDownload)throw Error("Fixture episode download failed");}},plugins:{list:async()=>fixture.reviewsEnabled?[{id:'vestra-anime-reviews',name:'Anime Reviews',panels:[{id:'recent',title:'Recent reviews'},{id:'title',title:'Reviews for this anime',context:'anilist-anime'}]}]:fixture.voiceCastEnabled?[{id:'vestra-voice-cast',name:'Voice Cast',panels:[{id:'cast',title:'Voice cast',context:'anilist-anime'}]}]:fixture.trailerEnabled?[{id:'vestra-anime-trailers',name:'Anime Trailers',panels:[{id:'trailer',title:'Trailer',context:'anilist-anime'}]}]:fixture.recsEnabled?[{id:'vestra-anime-recommendations',name:'Anime Recommendations',panels:[{id:'similar',title:'Similar anime',context:'anilist-anime'}]}]:fixture.themesEnabled?[{id:'vestra-anime-themes',name:'AnimeThemes Player',panels:[{id:'themes',title:'Openings & endings',context:'anilist-anime'}]}]:fixture.watchOrderEnabled?[{id:'vestra-watch-order',name:'Watch Order',panels:[{id:'order',title:'Watch order',context:'anilist-anime'}]}]:[],panel:async(id,panel,animeId)=>{fixture.orderRequest={id,panel,animeId};if(id==='vestra-anime-themes')return {title:'Themes',items:[{id:'op',title:'Opening',url:'https://v.animethemes.moe/Example-OP1.webm'}],actions:[]};return {title:'Order for '+animeId,items:[],actions:[],emptyMessage:'Fixture'};}},continueShelf:{list:async()=>structuredClone(fixture.dismissed??{}),dismiss:async target=>{if(fixture.dismissFailure)throw Error('Fixture dismissal failed');fixture.dismissed??={};fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(fixture.dismissed);},restore:async target=>{delete fixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(fixture.dismissed);}},app:{sourceHealth:async()=>[],playbackDiagnostics:async()=>[]},settings:{get:async()=>structuredClone(fixtureDefaults)},
       playlists:{list:async()=>fixture.lists,mutate:async command=>{if(command.action==='create')fixture.lists.push({id:'list-'+fixture.nextList++,name:command.name,items:[]});else {const list=fixture.lists.find(row=>row.id===command.id);if(command.action==='add'){if(!list.items.some(row=>row.item.sourceId===command.entry.item.sourceId))list.items.push(command.entry);}if(command.action==='remove')list.items=list.items.filter(row=>row.item.source+':anime:'+row.item.sourceId!==command.key);if(command.action==='rename')list.name=command.name;if(command.action==='move'){const i=list.items.findIndex(row=>row.item.source+':anime:'+row.item.sourceId===command.key);const [entry]=list.items.splice(i,1);list.items.splice(command.to,0,entry);}if(command.action==='delete')fixture.lists=fixture.lists.filter(row=>row.id!==command.id);}return JSON.parse(JSON.stringify(fixture.lists));}},history:{list:async()=>fixture.history??[]},
       sources:{applyRemote:async(token,hosts)=>{fixture.applied={token,hosts};fixture.managed.push({...fixture.managed[0],id:"other-provider",name:"Manifest Only Provider",hosts});},list:async()=>fixture.managed,update:async(id,options)=>{fixture.managed=fixture.managed.map(row=>row.id===id?{...row,...options,status:options.enabled?'ready':'disabled'}:row);},pick:async()=>null},
       extensions:{checkUpdates:async()=>[{id:'native',name:'Native Fixture',kind:'sdk',currentVersion:'1.0.0',version:'2.0.0',status:'available',message:'An update is available for review.'},{id:'other-provider',name:'Compatibility Fixture',kind:'provider',currentVersion:'1.0.0',version:'2.0.0',status:'available',message:'An update is available in Compatibility.'}],prepareUpdate:async(id)=>({token:'update-review',id,currentVersion:'1.0.0',version:'2.0.0',changed:true,enabled:true,retainedPermissions:['network'],addedPermissions:['library:read'],addedHosts:['new.example'],plan:{candidate:{id},manifest:{id,name:'Native Fixture',version:'2.0.0'},requested:['network','library:read'],hosts:['old.example','new.example'],pinned:true,warnings:['New host access: new.example.']}}),applyUpdate:async(token,granted)=>{fixture.updated={token,granted};if(fixture.updateFail)throw Error('The update failed; the previous version was restored.');return {};},installed:async()=>[],list:async()=>[],registries:async()=>['https://registry.example/index.json'],browse:async()=>({entries:[{id:'other-provider',name:'Manifest Only Provider',tags:[],description:'Anime provider for Seanime',author:'Original Author',icon:'https://registry.example/missing-logo.png',version:'1.0.0',type:'onlinestream-provider',manifestURI:'https://registry.example/other/manifest.json',payloadURI:'',registryUrl:'https://registry.example/index.json'}],errors:[],rejected:0}),prepare:async candidate=>{fixture.prepared=candidate;return {kind:'provider',plan:{token:'test-review',id:'other-provider',name:'Manifest Only Provider',type:'onlinestream-provider',version:'1.0.0',manifestUrl:typeof candidate==='string'?candidate:candidate.manifestURI,payloadUrl:'https://cdn.example/provider.ts',sha256:'a'.repeat(64),checksumVerified:false,hosts:['other.example'],addedHosts:['other.example'],inferredHosts:true,updating:false,changed:true}};}},
@@ -153,12 +153,20 @@ try {
         await until('document.getElementById("root").textContent.includes("1 of 2 watched") && document.querySelector(".cine-episode[data-state=watched]") && !document.querySelector(".cine-menu:popover-open")');
         await run(labelled('Show episodes as a list')+'.click()');
         await until('document.querySelectorAll(".anime-episode-list li").length===2');
+        await run('fixture.failDownload=true;'+labelled('Download episode 1')+'.click()');
+        await until('document.body.textContent.includes("Fixture episode download failed")');
+        await run('fixture.failDownload=false;[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Retry download").click()');
+        await until('document.body.textContent.includes("Episode saved.")');
+        assert.equal(await run('fixture.download.locator.endsWith("-ext-second")'),true);
+        assert.equal(await run('document.querySelector("#anime-recommended").textContent.includes("Recommended Anime")'),true);
+        assert.equal(await run('document.querySelector(".cine-cast").textContent.includes("Atsumi Tanezaki")'),true);
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Bookmark episode 2").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove bookmark for episode 2")');
         console.log('PASS per-episode watched state and bookmarks use stable streaming identities');
-        await run('(()=>{const s=Array.from(document.querySelectorAll("select")).find(e=>e.getAttribute("aria-label")==="Playback source");s.value="ext-first";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        const pickSource=(id)=>run('(()=>{const s=document.querySelector("#anime-playback-source");s.value='+JSON.stringify(id)+';s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        await pickSource('ext-first');
         await until('window.fixture.calls.at(-1).source==="ext-first" && Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 watched")');
-        await run('(()=>{const s=Array.from(document.querySelectorAll("select")).find(e=>e.getAttribute("aria-label")==="Playback source");s.value="ext-second";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        await pickSource('ext-second');
         await until('Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 unwatched")');
         console.log('PASS switching extensions in details reloads matching episodes and isolates watch status');
         await run('window.fixture.navigate(-1)');
@@ -235,6 +243,8 @@ try {
 
         await run('window.fixture.fail=true;window.fixture.navigate("/media/anilist/anime/456?source=ext-first")');
         await until('document.getElementById("root").textContent.includes("Fixture source failure")');
+        await run('[...document.querySelectorAll(".cine-actions button")].find(button=>button.textContent.trim()==="Choose another source").click()');
+        await until('document.activeElement?.id==="anime-playback-source"');
         await run('window.fixture.fail=false;Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Retry episodes").click()');
         await until('document.getElementById("root").textContent.includes("Episode 1")');
         assert.equal(await run('window.fixture.calls.at(-1).source'),'ext-first');
@@ -357,6 +367,75 @@ try {
         await run('fixture.trendingFail=false;Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Retry discovery").click()');
         await until('document.querySelector("[data-anime-details]")');
         console.log('PASS anime catalogue provider failures are visible and retry without an empty silent feed');
+        const toolsButton='Array.from(document.querySelectorAll(".cine-actions button")).find(b=>b.getAttribute("aria-label")==="Anime tools")';
+        const tool=(label)=>'Array.from(document.querySelectorAll(".cine-menu:popover-open button")).find(b=>b.textContent.trim()==='+JSON.stringify(label)+')';
+        const openTool=async(label)=>{await until(toolsButton);await run(toolsButton+'.click()');await until(tool(label));await run(tool(label)+'.click()');};
+        const orderButton=tool('Watch order');
+        await run('fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await until('document.querySelector(".cine-actions")');
+        assert.equal(await run('Boolean('+toolsButton+')'),false);
+        await run('fixture.watchOrderEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]})');
+        await until(toolsButton);
+        await run(toolsButton+'.click()');
+        await until(orderButton);
+        assert.deepEqual(await run('Array.from(document.querySelectorAll(".cine-menu:popover-open button"), a=>a.textContent.trim())'),["Watch order"]);
+        for (const width of [375, 1200]) {
+          win.setContentSize(width, 900);
+          await until('window.innerWidth===' + width);
+          assert.equal(await run('(()=>{const r=document.querySelector(".cine-menu:popover-open").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()'),true,'Anime tools fits at '+width);
+        }
+        await win.webContents.sendInputEvent({type:"keyDown",keyCode:"Escape"});
+        await until('!document.querySelector(".cine-menu:popover-open")');
+        await run(toolsButton+'.click()');
+        await until(orderButton);
+        const detailUrl=await run('location.href');
+        await run(orderButton+'.click()');
+        await until('fixture.orderRequest?.animeId===123 && document.body.textContent.includes("Order for 123")');
+        assert.equal(await run('location.href'),detailUrl);
+        assert.equal(await run('Boolean(document.querySelector("dialog:modal header button"))'),true);
+        for (const width of [375,1200]) {
+          win.setContentSize(width,900);
+          await until('innerWidth==='+width);
+          assert.equal(await run('(()=>{const r=document.querySelector("dialog:modal").getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight})()'),true);
+        }
+        win.webContents.sendInputEvent({type:"keyDown",keyCode:"Escape"});
+        await until('!document.querySelector("dialog:modal")');
+        await until('document.activeElement?.getAttribute("aria-label")==="Anime tools"');
+        assert.deepEqual(await run('fixture.orderRequest'),{id:'vestra-watch-order',panel:'order',animeId:123});
+        console.log('PASS Watch order opens the selected AniList anime from details');
+        await run('fixture.themesEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await openTool('Openings & endings');
+        await until('fixture.orderRequest?.id==="vestra-anime-themes" && fixture.orderRequest.animeId===123');
+        assert.equal(await run('Boolean(document.querySelector("video"))'),false);
+        const playTheme='Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Play theme")';
+        await until(playTheme);
+        await run(playTheme+'.click()');
+        await until('document.querySelector("video")?.src==="https://v.animethemes.moe/Example-OP1.webm"');
+        await run('document.querySelector("dialog:modal header button").click()');
+        await until('!document.querySelector("video")');
+        console.log('PASS AnimeThemes starts inline playback only on click');
+        await run('fixture.recsEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await openTool('Similar anime');
+        await until('fixture.orderRequest?.id==="vestra-anime-recommendations" && fixture.orderRequest.animeId===123');
+        await run('document.querySelector("dialog:modal header button").click()');
+        await until('!document.querySelector("dialog:modal")');
+        console.log('PASS Similar anime opens recommendations for the selected AniList title');
+        await run('fixture.trailerEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await openTool('Trailer');
+        await until('fixture.orderRequest?.id==="vestra-anime-trailers" && fixture.orderRequest.panel==="trailer" && fixture.orderRequest.animeId===123');
+        await run('document.querySelector("dialog:modal header button").click()');
+        await until('!document.querySelector("dialog:modal")');
+        console.log('PASS Anime tools opens the trailer panel for the selected title');
+        await run('fixture.voiceCastEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await openTool('Voice cast');
+        await until('fixture.orderRequest?.id==="vestra-voice-cast" && fixture.orderRequest.panel==="cast" && fixture.orderRequest.animeId===123');
+        await run('document.querySelector("dialog:modal header button").click()');
+        await until('!document.querySelector("dialog:modal")');
+        console.log('PASS Anime tools opens voice credits for the selected title');
+        await run('fixture.reviewsEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
+        await openTool('Reviews');
+        await until('fixture.orderRequest?.id==="vestra-anime-reviews" && fixture.orderRequest.panel==="title" && fixture.orderRequest.animeId===123');
+        console.log('PASS Anime tools opens reviews for the selected title');
         win.destroy();app.exit(0);
       }catch(error){console.error(error);win.destroy();app.exit(1);}
     });
@@ -373,7 +452,7 @@ try {
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error("Anime UI fixture timed out"));
-    }, 30000);
+    }, 60000);
     child.on("error", (error) => {
       clearTimeout(timer);
       reject(error);
