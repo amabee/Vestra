@@ -61,7 +61,7 @@ export function BookReader({
   book,
   onBack,
   initialChapter,
-  backLabel = "Library",
+  backLabel = "Manga",
   onChangeSource,
 }: {
   provider: string;

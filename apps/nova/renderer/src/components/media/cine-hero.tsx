@@ -11,6 +11,7 @@ export function CineHero({
   backdrop,
   poster,
   art,
+  cover,
   blurred = false,
   opacity,
   position,
@@ -22,6 +23,8 @@ export function CineHero({
   poster?: string | null;
   /** Ready-made artwork, for covers that are not plain image addresses. */
   art?: ReactNode;
+  /** A book cover, always shown beside the title in place of the poster. */
+  cover?: ReactNode;
   blurred?: boolean;
   /** The banner opacity preference, 0 to 1. */
   opacity?: number;
@@ -66,15 +69,20 @@ export function CineHero({
         data-art={wide ? "wide" : tall || art ? "poster" : "none"}
         data-blurred={blurred || undefined}
         data-size={size}
+        data-cover={cover ? true : undefined}
       >
         <div className="cine-hero-art" aria-hidden="true">
           {image && picture(image, "cine-hero-fill")}
           {!image && art && <div className="cine-hero-fill">{art}</div>}
         </div>
-        {(tall || (!image && art)) && (
-          <div className="cine-hero-poster" aria-hidden="true">
-            {tall ? picture(tall) : art}
-          </div>
+        {cover ? (
+          <div className="cine-hero-poster">{cover}</div>
+        ) : (
+          (tall || (!image && art)) && (
+            <div className="cine-hero-poster" aria-hidden="true">
+              {tall ? picture(tall) : art}
+            </div>
+          )
         )}
         <div className="cine-hero-body">{children}</div>
       </section>
