@@ -16,9 +16,7 @@ export const preferenceGroups = [
   {
     title: "Navigation & layout",
     fields: [
-      ["expandSidebarOnHover", "Expand sidebar on hover"],
-      ["opaqueSidebar", "Disable sidebar transparency"],
-      ["hideTopNavbar", "Hide top navbar search"],
+      ["hideTopNavbar", "Hide search in the top menu"],
       ["removeGenreSelector", "Remove genre selector"],
     ],
   },
@@ -465,7 +463,7 @@ export function AppearancePreferences({ settings: s, update }: Props) {
         />
         <PreferenceRow
           label="Unpinned menu items"
-          description="Move selected destinations into the More menu. Home and Settings stay reachable."
+          description="Move selected destinations from the top menu into the profile menu."
         >
           <select
             className="select h-36"
@@ -480,17 +478,12 @@ export function AppearancePreferences({ settings: s, update }: Props) {
             }
           >
             {[
-              "discover",
-              "schedule",
               "anime",
               "manga",
               "films",
               "series",
               "downloads",
               "library",
-              "watchlist",
-              "history",
-              "extensions",
             ].map((v) => (
               <option key={v} value={`/${v}`}>
                 {v}

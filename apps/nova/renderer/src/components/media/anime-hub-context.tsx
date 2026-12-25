@@ -107,7 +107,6 @@ export function AnimeHubHeader({
       </header>
       <nav className="hub-nav" aria-label="Anime pages">
         {[
-          ["/", "Home"],
           ["/discover", "Discover"],
           ["/schedule", "Schedule"],
           ["/anime", "Search and lists"],
@@ -120,7 +119,6 @@ export function AnimeHubHeader({
                 ? `?source=${encodeURIComponent(hub.provider)}`
                 : "")
             }
-            end
           >
             {label}
           </NavLink>

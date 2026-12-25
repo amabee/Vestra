@@ -215,10 +215,13 @@ export function AnimeCarousel({
   title,
   children,
   empty,
+  trailing,
   loading = false,
 }: {
   id: string;
   title: string;
+  /** A link shown at the end of the heading. */
+  trailing?: ReactNode;
   children: ReactNode;
   empty?: ReactNode;
   loading?: boolean;
@@ -255,6 +258,7 @@ export function AnimeCarousel({
     <section className="hub-shelf" aria-labelledby={`${id}-heading`}>
       <div className="hub-section-heading">
         <h2 id={`${id}-heading`}>{title}</h2>
+        {trailing}
         {!loading && !empty && !(edges.start && edges.end) && (
           <div className="hub-carousel-controls">
             <button

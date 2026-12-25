@@ -934,7 +934,7 @@ export function MangaCard({
     </div>
   );
 }
-function CoverArt({
+export function CoverArt({
   book,
   provider,
   lookups,

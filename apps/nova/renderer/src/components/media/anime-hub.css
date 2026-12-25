@@ -33,7 +33,7 @@
   gap: 2rem;
 }
 .hub-heading h1 {
-  font: 3.5rem/1.05 var(--font-serif);
+  font: 620 3.5rem/1.05 var(--font-serif);
   margin: 0 0 0.75rem;
 }
 .hub-heading p {
@@ -76,7 +76,7 @@
 }
 .hub-section-heading h2,
 .hub-shelf > h2 {
-  font: 2rem/1.15 var(--font-serif);
+  font: 620 2rem/1.15 var(--font-serif);
 }
 .hub-carousel-controls {
   display: flex;
@@ -220,7 +220,7 @@
   padding: 1.5rem;
 }
 .hub-empty h3 {
-  font: 1.6rem/1.2 var(--font-serif);
+  font: 620 1.6rem/1.2 var(--font-serif);
   margin-bottom: 0.7rem;
 }
 .hub-empty p,
@@ -228,8 +228,8 @@
   color: color-mix(in oklch, var(--color-base-content) 65%, transparent);
   font-size: 0.9rem;
 }
-.hub-empty a,
-.hub-notice button {
+.hub-empty a:not(.btn),
+.hub-notice button:not(.btn) {
   display: inline-block;
   margin-top: 0.7rem;
   color: var(--color-primary);
@@ -318,7 +318,7 @@
   gap: 0.75rem;
 }
 .hub-week-controls h2 {
-  font: 1.8rem/1.15 var(--font-serif);
+  font: 620 1.8rem/1.15 var(--font-serif);
 }
 .hub-week-controls button {
   display: inline-flex;
@@ -381,7 +381,7 @@
   gap: 0.4rem;
 }
 .hub-calendar-day h2 {
-  font: 1.25rem/1 var(--font-serif);
+  font: 620 1.25rem/1 var(--font-serif);
 }
 .hub-calendar-day time {
   font-size: 0.7rem;
@@ -531,7 +531,7 @@
   min-width: 0;
 }
 .hub-feature-copy h2 {
-  font: 3.15rem/1.08 var(--font-serif);
+  font: 620 3.15rem/1.08 var(--font-serif);
   overflow-wrap: anywhere;
   margin-bottom: 1rem;
 }

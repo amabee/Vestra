@@ -41,6 +41,7 @@ export function WatchlistRoute() {
   const groups = [
     { status: "watching", label: "Watching" },
     { status: "planned", label: "Planned" },
+    { status: "paused", label: "On hold" },
     { status: "completed", label: "Completed" },
     { status: "dropped", label: "Dropped" },
   ] as const;

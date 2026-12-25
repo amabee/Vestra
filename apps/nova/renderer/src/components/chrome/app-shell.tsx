@@ -4,24 +4,26 @@ import { bridge } from "@/lib/bridge";
 import { UpdatePrompt } from "@/components/updates/update-prompt";
 import { UpdateIndicator } from "@/components/updates/app-updates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import {
   Outlet,
   useNavigate,
   useLocation,
+  useNavigationType,
 } from "react-router";
+import { Search } from "lucide-react";
 
-import { NavRail } from "@/components/chrome/nav-rail";
-import { TitleBar } from "@/components/chrome/title-bar";
+import { TopBar } from "@/components/chrome/top-bar";
 import { PlayerOverlay } from "@/components/player/player-overlay";
 import { MediaCommand } from "@/components/media/anime-command";
 import "@/styles/nova-glass.css";
+import "@/styles/cinema.css";
 
 /**
  * Application shell.
  *
- * Title bar across the top, rail down the left, everything else is catalogue.
- * The title bar provides Quick search on routes without a local palette.
+ * One bar across the top, then the page. Pages that open with artwork render a
+ * `.cine-hero`; the bar then floats over it until the page is scrolled.
  */
 export function AppShell() {
   const { data: settings } = useSettings();
@@ -30,6 +32,18 @@ export function AppShell() {
   const navigate = useNavigate();
   const firstPath = useRef(location.pathname);
   const started = useRef(false);
+  const shell = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  const navigation = useNavigationType();
+  const measureScroll = () => {
+    if (shell.current && main.current)
+      shell.current.dataset.scrolled = String(main.current.scrollTop > 24);
+  };
+  // A new page starts at its top. Back and Forward restore their own position.
+  useLayoutEffect(() => {
+    if (navigation === "PUSH" && main.current) main.current.scrollTop = 0;
+    measureScroll();
+  }, [location.pathname]);
   useEffect(
     () =>
       bridge.anilistAccount.onChanged((value) => {
@@ -58,7 +72,10 @@ export function AppShell() {
       void navigate(settings.app.startupPage, { replace: true });
   }, [settings, location.pathname, navigate]);
   return (
-    <div className="nova-shell relative isolate flex h-full flex-col overflow-hidden">
+    <div
+      ref={shell}
+      className="nova-shell relative isolate flex h-full flex-col overflow-hidden"
+    >
       {settings?.appearance.backgroundImage && (
         <img
           className="workspace-background"
@@ -67,16 +84,19 @@ export function AppShell() {
         />
       )}
       <AppearanceController />
-      <TitleBar>
-        {settings?.appearance.hideTopNavbar !== true && <CommandField />}
-      </TitleBar>
+      <TopBar
+        search={
+          settings?.appearance.hideTopNavbar !== true ? <SearchButton /> : null
+        }
+      />
 
-      <div className="flex min-h-0 flex-1">
-        <NavRail />
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
-      </div>
+      <main
+        ref={main}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+        onScroll={measureScroll}
+      >
+        <Outlet />
+      </main>
 
       {settings?.app.showStatusBar !== false && <StatusBar />}
       <PlayerOverlay />
@@ -85,22 +105,43 @@ export function AppShell() {
   );
 }
 
-function CommandField() {
+function SearchButton() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const animeContext = ["/", "/discover", "/schedule"].includes(location.pathname);
+  const animeContext =
+    ["/", "/discover", "/schedule"].includes(location.pathname) ||
+    /^\/media\/[^/]+\/anime\//.test(location.pathname);
 
+  // These pages own a search palette (and its Ctrl K shortcut) that knows the
+  // titles on screen, so the button opens that one instead of a second copy.
   if (
     ["/anime", "/manga"].includes(location.pathname) ||
     (["/films", "/series"].includes(location.pathname) &&
       params.get("view") !== "catalogue") ||
-    /^\/media\/[^/]+\/(?:anime|movie|tv)\//.test(location.pathname)
+    /^\/media\/[^/]+\/(?:movie|tv)\//.test(location.pathname)
   )
-    return null;
+    return (
+      <button
+        type="button"
+        className="cine-top-icon"
+        aria-label="Search"
+        title="Search"
+        onClick={() => {
+          const local = document.querySelector<HTMLButtonElement>(
+            "main .anime-quick-search",
+          );
+          if (local) local.click();
+          else void navigate("/search");
+        }}
+      >
+        <Search size={20} strokeWidth={1.7} aria-hidden="true" />
+      </button>
+    );
 
   return (
     <MediaCommand
+      compact
       kind={animeContext ? "anime" : "catalogue"}
       onSearch={(query) => {
         const search = new URLSearchParams({ q: query });
@@ -134,7 +175,7 @@ function StatusBar() {
   const total = data?.providers.length ?? 0;
 
   return (
-    <footer className="flex h-6 shrink-0 items-center gap-4 border-t rule px-3">
+    <footer className="cine-status">
       <span className="meta">
         {total > 0 ? `${ready}/${total} sources` : "connecting"}
       </span>

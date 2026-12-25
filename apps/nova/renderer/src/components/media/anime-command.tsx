@@ -16,13 +16,18 @@ export function screenDetailsHref(item: MediaItem) {
   return `/media/${encodeURIComponent(item.source)}/${item.kind}/${encodeURIComponent(item.sourceId)}`;
 }
 
+const shortcutKey = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+
 export function MediaCommand({
   items = [],
   source = "",
   kind = "anime",
+  compact = false,
   onOpenTitle,
   onSearch,
 }: {
+  /** Icon only, for the top bar. */
+  compact?: boolean;
   items?: MediaItem[];
   source?: string;
   kind?: "anime" | "movie" | "tv" | "manga" | "catalogue";
@@ -147,12 +152,19 @@ export function MediaCommand({
         ref={button}
         type="button"
         data-anime-return="quick-search"
-        className="anime-quick-search"
+        className={compact ? "cine-top-icon" : "anime-quick-search"}
         aria-haspopup="dialog"
+        aria-label={compact ? "Search" : undefined}
+        title={compact ? `Search (${shortcutKey})` : undefined}
         onClick={open}
       >
-        <Search size={16} /> Quick search{" "}
-        <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+        {compact ? (
+          <Search size={20} strokeWidth={1.7} aria-hidden="true" />
+        ) : (
+          <>
+            <Search size={16} /> Quick search <kbd>{shortcutKey}</kbd>
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}

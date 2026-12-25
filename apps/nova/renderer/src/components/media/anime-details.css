@@ -9,26 +9,26 @@
   color: var(--color-base-content);
   font-family: var(--font-sans);
 }
-.anime-details :is(button, input, select) {
+:where(.anime-details) :where(button, input, select) {
   font: inherit;
 }
 .anime-details :is(button, a, input, select):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 4px;
 }
-.anime-details button {
+:where(.anime-details) button {
   cursor: pointer;
 }
 .anime-details button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
 }
-.anime-details :is(h1, h2, h3, p, dl, dd, ul, ol) {
+:where(.anime-details) :where(h1, h2, h3, p, dl, dd, ul, ol) {
   margin: 0;
 }
-.anime-details :is(h1, h2) {
+:where(.anime-details) :is(h1, h2) {
   font-family: var(--font-serif);
-  font-weight: 400;
+  font-weight: 620;
 }
 .anime-navigation {
   display: flex;

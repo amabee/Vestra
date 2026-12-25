@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleUserRound } from "lucide-react";
 import { Link } from "react-router";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { bridge } from "@/lib/bridge";
 
 const accountKey = ["anilist-account"];
 
-export function SidebarAniListAccount() {
+/** Account status plus the destinations that do not need a permanent link. */
+export function ProfileMenu({
+  links,
+}: {
+  links: readonly { to: string; label: string }[];
+}) {
   const cache = useQueryClient();
-  const panel = useRef<HTMLDetailsElement>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   useEffect(
     () =>
@@ -17,14 +22,6 @@ export function SidebarAniListAccount() {
       }),
     [cache],
   );
-  useEffect(() => {
-    const close = (event: PointerEvent) => {
-      if (!panel.current?.contains(event.target as Node))
-        panel.current?.removeAttribute("open");
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, []);
   const status = useQuery({
     queryKey: accountKey,
     queryFn: bridge.anilistAccount.status,
@@ -46,45 +43,39 @@ export function SidebarAniListAccount() {
   const value = status.data;
   const pending = ["waiting", "connecting"].includes(value?.login?.phase ?? "");
   const avatar = value?.user?.avatar;
-  const label = value?.connected
-    ? (value.user?.name ?? "AniList account")
-    : "Sign in with AniList";
+  const name = value?.connected ? value.user?.name : undefined;
   return (
-    <details
-      ref={panel}
-      className="nova-sidebar-account relative mt-auto shrink-0"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          panel.current?.removeAttribute("open");
-          panel.current?.querySelector("summary")?.focus();
-        }
-      }}
-    >
-      <summary
-        aria-label={label}
-        title={label}
-        className="nova-nav-link group relative grid size-9 cursor-pointer list-none place-items-center rounded-field text-base-content/60 hover:bg-base-200 hover:text-base-content [&::-webkit-details-marker]:hidden"
-      >
-        {avatar && avatar !== failedAvatar ? (
+    <MoreMenu
+      label={name ? `Menu, signed in as ${name}` : "Menu"}
+      className="cine-avatar"
+      panelClassName="cine-profile"
+      icon={
+        avatar && avatar !== failedAvatar ? (
           <img
-            className="size-7 shrink-0 rounded-full object-cover"
             src={avatar}
             alt=""
             referrerPolicy="no-referrer"
             onError={() => setFailedAvatar(avatar)}
           />
+        ) : name ? (
+          <span aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>
         ) : (
-          <CircleUserRound className="size-6 shrink-0" aria-hidden />
-        )}
-        <span className="nova-nav-label pointer-events-none absolute left-full z-20 ml-2 whitespace-nowrap rounded-field border rule bg-base-200 px-2 py-1 text-xs opacity-0 shadow-lg group-hover:opacity-100">
-          {value?.connected ? "AniList" : "Sign in"}
-        </span>
-      </summary>
-      <div className="absolute bottom-0 left-full z-40 ml-3 rounded-box border rule bg-base-200 p-4 shadow-xl">
+          <CircleUserRound size={22} strokeWidth={1.6} aria-hidden="true" />
+        )
+      }
+    >
+      <nav aria-label="More destinations">
+        {links.map((link) => (
+          <Link key={link.to} to={link.to} data-close>
+            {link.label}
+          </Link>
+        ))}
+      </nav>
+      <div className="cine-profile-account">
         <p className="break-words font-medium">
           {value?.connected ? value.user?.name : "AniList"}
         </p>
-        <p role="status" className="my-2 text-xs text-base-content/60">
+        <p role="status" className="my-2 text-xs text-base-content/75">
           {status.isPending
             ? "Checking account…"
             : value?.connected
@@ -143,7 +134,7 @@ export function SidebarAniListAccount() {
           <Link
             className="btn btn-ghost btn-sm"
             to="/settings?section=app"
-            onClick={() => panel.current?.removeAttribute("open")}
+            data-close
           >
             Account & backup settings
           </Link>
@@ -158,6 +149,6 @@ export function SidebarAniListAccount() {
           )}
         </div>
       </div>
-    </details>
+    </MoreMenu>
   );
 }

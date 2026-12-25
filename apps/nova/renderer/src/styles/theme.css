@@ -4,8 +4,7 @@
    request to a third party on every launch would be both a failure mode and a
    privacy leak. */
 @import "@fontsource-variable/inter";
-@import "@fontsource/instrument-serif/400.css";
-@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/mona-sans/wdth.css";
 @import "@fontsource-variable/jetbrains-mono";
 
 @plugin "daisyui" {
@@ -13,28 +12,18 @@
 }
 
 /* =============================================================================
-   Vestra — "Archive"
+   Vestra — "Cinema"
    =============================================================================
 
-   The design brief was to not look like every other media app. Those are
-   storefronts: poster wall, carousels, hero banner, grey on black. Vestra is
-   for someone who keeps local files and runs a media server — they curate.
-   So this is built as a CATALOGUE, not a shop.
+   Artwork carries the colour and the interface stays out of its way.
 
-   Three decisions carry the identity:
+   1. One typeface, Mona Sans, using its width and weight axes for hierarchy.
+   2. Near-neutral surfaces. Colour comes from the title on screen, plus one
+      accent for state. The main action is always the light pill.
+   3. Depth comes from light: a top highlight and an offset shadow on artwork,
+      rather than a rule around everything.
 
-   1. Typography leads, artwork supports. Most apps bury the title under an
-      image; here the title is set large in a high-contrast serif and the
-      artwork is secondary. That inversion alone reads as "archive".
-
-   2. Metadata is monospaced. Year, runtime, resolution, source, codec — set in
-      mono at small sizes. It gives a visual rhythm nothing else in this space
-      has, and it flatters the kind of user who cares that a file is 10-bit.
-
-   3. Warm near-black, not grey. `base-100` carries a little warmth, and the
-      text is off-white rather than pure white — ink on paper rather than
-      pixels on glass. Vermillion is the single accent, used for state and
-      emphasis, never decoration.
+   The cinematic layout lives in cinema.css.
    ============================================================================= */
 
 @plugin "daisyui/theme" {
@@ -43,15 +32,16 @@
   prefersdark: true;
   color-scheme: dark;
 
-  /* Surfaces — warm near-black, three steps only. More steps invite mush. */
-  --color-base-100: oklch(14.5% 0.006 60);
-  --color-base-200: oklch(18.5% 0.007 60);
-  --color-base-300: oklch(24% 0.008 60);
-  --color-base-content: oklch(92% 0.008 85);
+  /* Surfaces: near-black with a trace of green, three steps only. */
+  --color-base-100: oklch(19.5% 0.006 170);
+  --color-base-200: oklch(23.5% 0.006 170);
+  --color-base-300: oklch(30% 0.007 170);
+  --color-base-content: oklch(96% 0.006 95);
 
-  /* Vermillion — film leader, archive stamps, Criterion spines. */
-  --color-primary: oklch(64% 0.19 33);
-  --color-primary-content: oklch(98% 0.01 60);
+  /* The default accent is light itself, so artwork supplies the colour.
+     Appearance settings can replace it with a hue. */
+  --color-primary: #f6f4ee;
+  --color-primary-content: #141414;
 
   /* Cool counterweight, used for technical/source metadata. */
   --color-secondary: oklch(72% 0.075 205);
@@ -61,7 +51,7 @@
   --color-accent: oklch(80% 0.14 85);
   --color-accent-content: oklch(18% 0.02 85);
 
-  --color-neutral: oklch(24% 0.008 60);
+  --color-neutral: oklch(30% 0.007 170);
   --color-neutral-content: oklch(88% 0.008 85);
 
   --color-info: oklch(72% 0.09 230);
@@ -73,11 +63,9 @@
   --color-error: oklch(63% 0.2 25);
   --color-error-content: oklch(97% 0.01 25);
 
-  /* Editorial geometry: almost square. Rounded corners read as "consumer app";
-     a catalogue reads as printed. */
-  --radius-selector: 0.25rem;
-  --radius-field: 0.25rem;
-  --radius-box: 0.375rem;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.625rem;
+  --radius-box: 0.75rem;
 
   --size-selector: 0.25rem;
   --size-field: 0.25rem;
@@ -87,13 +75,13 @@
 }
 
 @theme {
-  --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Mona Sans Variable", system-ui, sans-serif;
+  /* Headings share the interface family. The token stays so screens that ask
+     for the display face pick up the same voice. */
+  --font-serif: "Mona Sans Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  /* Display sizes for the serif. Tighter tracking than the Tailwind defaults,
-     but NOT tighter leading: Instrument Serif has tall ascenders, and a
-     line-height below about 1.05 clips them against the line box. */
+  /* Display sizes. Below about 1.05 line-height, descenders meet ascenders. */
   --text-display-sm: 1.75rem;
   --text-display-sm--line-height: 1.2;
   --text-display-sm--letter-spacing: -0.02em;
@@ -173,7 +161,12 @@
     font-size: var(--text-meta);
     letter-spacing: var(--text-meta--letter-spacing);
     text-transform: uppercase;
-    color: color-mix(in oklch, var(--color-base-content), transparent 55%);
+    color: color-mix(in oklch, var(--color-base-content), transparent 32%);
+  }
+
+  .font-serif {
+    font-weight: 620;
+    letter-spacing: -0.022em;
   }
 
   /* A release name or path. The metadata voice without the shouting: case is
@@ -182,7 +175,7 @@
     font-family: var(--font-mono);
     font-size: var(--text-meta);
     letter-spacing: var(--text-meta--letter-spacing);
-    color: color-mix(in oklch, var(--color-base-content), transparent 60%);
+    color: color-mix(in oklch, var(--color-base-content), transparent 35%);
   }
 
   /* Catalogue index numbers running down the left of a list. */
@@ -190,7 +183,7 @@
     font-family: var(--font-mono);
     font-size: var(--text-meta);
     font-variant-numeric: tabular-nums;
-    color: color-mix(in oklch, var(--color-base-content), transparent 70%);
+    color: color-mix(in oklch, var(--color-base-content), transparent 38%);
   }
 
   /* Hairline separators. A catalogue is ruled, not shadowed. */
@@ -210,6 +203,8 @@
   --color-base-200: oklch(93% 0.01 75);
   --color-base-300: oklch(85% 0.015 75);
   --color-base-content: oklch(23% 0.012 60);
+  --color-primary: #1d1c1a;
+  --color-primary-content: #ffffff;
   --color-secondary: oklch(45% 0.07 205);
   --color-success: oklch(45% 0.11 155);
   --color-warning: oklch(48% 0.12 75);
@@ -232,50 +227,6 @@
 :root[data-accent="cyan"] {
   --color-primary: oklch(60% 0.12 205);
 }
-.nova-nav-rail {
-  --nova-rail-width: 3.5rem;
-}
-.nova-sidebar-account > div {
-  width: min(16rem, calc(100vw - var(--nova-rail-width) - 1.5rem));
-}
-:root[data-sidebar-labels="on"] .nova-nav-rail {
-  --nova-rail-width: 10rem;
-  width: 10rem;
-  align-items: stretch;
-  padding-inline: 0.75rem;
-}
-:root[data-sidebar-labels="on"] .nova-nav-rail > div {
-  align-items: stretch;
-}
-:root[data-sidebar-labels="on"] .nova-nav-sections > div,
-:root[data-expand-sidebar-on-hover="on"]
-  .nova-nav-rail:hover
-  .nova-nav-sections
-  > div {
-  align-items: stretch;
-}
-.nova-nav-sections {
-  scrollbar-width: none;
-}
-.nova-sidebar-account summary:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-:root[data-sidebar-labels="on"] .nova-nav-link {
-  display: flex;
-  width: 100%;
-  gap: 0.75rem;
-  padding-inline: 0.5rem;
-}
-:root[data-sidebar-labels="on"] .nova-nav-label {
-  position: static;
-  opacity: 1;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-}
 :root[data-glass="off"] [class*="backdrop-blur"] {
   backdrop-filter: none !important;
 }
@@ -288,10 +239,6 @@
   scroll-behavior: auto !important;
 }
 
-.nova-nav-link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 3px;
-}
 @media (prefers-reduced-motion: reduce) {
   :root[data-motion="system"] *,
   :root[data-motion="system"] *::before,
@@ -326,33 +273,6 @@
   object-fit: cover;
   object-position: var(--banner-position, center);
   opacity: var(--banner-opacity, 0.65);
-}
-:root[data-opaque-sidebar="on"] .nova-nav-rail {
-  background: var(--color-base-100);
-}
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover {
-  --nova-rail-width: 12rem;
-  width: 12rem;
-  align-items: stretch;
-}
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover > div {
-  align-items: stretch;
-  padding-inline: 0.6rem;
-}
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-link {
-  width: 100%;
-  display: flex;
-  gap: 0.8rem;
-  padding-inline: 0.5rem;
-}
-:root[data-expand-sidebar-on-hover="on"] .nova-nav-rail:hover .nova-nav-label {
-  position: static;
-  opacity: 1;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  margin: 0;
 }
 :root[data-remove-genre-selector="on"] .genre-selector {
   display: none;

@@ -117,7 +117,7 @@ try {
         await until('document.querySelector("[data-anime-details]")');
         if(process.env.VESTRA_ANIME_SCREENSHOT) await run('fixture.visualDetails=true');
         await run('document.querySelector("[data-anime-details]").click()');
-        await until('window.fixture.calls.length===1 && document.getElementById("root").textContent.includes("Episode 1")');
+        await until('window.fixture.calls.length===1 && document.getElementById("root").textContent.includes("Play episode")');
         if(process.env.VESTRA_ANIME_SCREENSHOT){
           for(const width of [1440,375]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,750));require('node:fs').mkdirSync(require('node:path').dirname(process.env.VESTRA_ANIME_SCREENSHOT),{recursive:true});require('node:fs').writeFileSync(process.env.VESTRA_ANIME_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());await run('document.querySelector(".anime-episodes").scrollIntoView({block:"start"})');await new Promise(r=>setTimeout(r,200));require('node:fs').writeFileSync(process.env.VESTRA_ANIME_SCREENSHOT+'-episodes-'+width+'.png',(await win.webContents.capturePage()).toPNG());await run('window.scrollTo(0,0)');}
         }
@@ -125,19 +125,24 @@ try {
           win.setContentSize(width,900);
           await new Promise(r=>setTimeout(r,100));
           assert.equal(await run('document.documentElement.scrollWidth<=window.innerWidth'),true,'Details overflows at '+width);
-          assert.equal(await run('Array.from(document.querySelectorAll(".anime-backdrop")).every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=window.innerWidth})'),true,'Backdrop leaves viewport at '+width);
-          assert.equal(await run('Array.from(document.querySelectorAll(".anime-backdrop")).every(e=>e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1)'),true,'Backdrop covers episode controls at '+width);
+          assert.equal(await run('Array.from(document.querySelectorAll(".cine-hero-art")).every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=window.innerWidth})'),true,'Backdrop leaves viewport at '+width);
+          assert.equal(await run('Array.from(document.querySelectorAll(".cine-hero-art")).every(e=>e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1)'),true,'Backdrop covers episode controls at '+width);
         }
-        assert.equal(await run('getComputedStyle(document.querySelector(".anime-introduction h1")).fontFamily.includes("Instrument Serif")'),true);
-        assert.equal(await run('document.querySelector(".anime-information").getBoundingClientRect().bottom<=document.querySelector(".anime-tabs").getBoundingClientRect().top'),true);
+        assert.equal(await run('getComputedStyle(document.querySelector(".anime-details h1")).fontFamily.includes("Mona Sans")'),true);
+        assert.equal(await run('document.querySelector(".cine-hero-body").getBoundingClientRect().bottom<=document.querySelector(".cine-section-head").getBoundingClientRect().bottom'),true);
         assert.equal(await run('window.fixture.calls[0].source'),'ext-second');
         assert.equal(await run('window.fixture.location.search'),'?source=ext-second');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play episode 1").click()');
         await until('window.fixture.player.queue.length===2');
         assert.equal(await run('window.fixture.player.item.sourceId'),'123');
         console.log('PASS selected anime provider follows catalogue navigation and hands all episodes to the player');
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Mark episode 1 watched").click()');
-        await until('document.getElementById("root").textContent.includes("1 watched")');
+        const labelled=(label)=>'Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==='+JSON.stringify(label)+')';
+        await run(labelled('More for episode 1')+'.click()');
+        await until(labelled('Mark episode 1 watched')+'?.closest(".cine-menu:popover-open")');
+        await run(labelled('Mark episode 1 watched')+'.click()');
+        await until('document.getElementById("root").textContent.includes("1 of 2 watched") && document.querySelector(".cine-episode[data-state=watched]") && !document.querySelector(".cine-menu:popover-open")');
+        await run(labelled('Show episodes as a list')+'.click()');
+        await until('document.querySelectorAll(".anime-episode-list li").length===2');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Bookmark episode 2").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove bookmark for episode 2")');
         console.log('PASS per-episode watched state and bookmarks use stable streaming identities');

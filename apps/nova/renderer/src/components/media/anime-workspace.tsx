@@ -333,6 +333,12 @@ export function AnimeWorkspace() {
           <h1>Anime</h1>
         </div>
         <div className="anime-workspace-tools">
+          <Link className="cine-link" to={`/discover${provider ? `?source=${encodeURIComponent(provider)}` : ""}`}>
+            Discover
+          </Link>
+          <Link className="cine-link" to={`/schedule${provider ? `?source=${encodeURIComponent(provider)}` : ""}`}>
+            Schedule
+          </Link>
           <MediaCommand
             items={commandItems}
             source={provider}

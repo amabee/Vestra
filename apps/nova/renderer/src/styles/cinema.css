@@ -1,0 +1,1195 @@
+/* =============================================================================
+   Cinema: full-bleed artwork, one top bar, quiet type.
+
+   Used by the shell, Home and the anime details page. Other screens pick up
+   the shared tokens from theme.css and nova-glass.css until they move over.
+   ========================================================================== */
+
+:root {
+  --cine-gutter: var(--nova-media-gutter);
+  --cine-bar: 4.25rem;
+  /* On artwork the ink is always light, whichever theme is active. */
+  --cine-on-art: #f4f3ef;
+  --cine-quiet: color-mix(in srgb, var(--color-base-content) 70%, transparent);
+  --cine-tile: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+  --cine-edge: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  --cine-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cine-fill: #fff;
+}
+:root[data-accent]:not([data-accent="vestra"]) {
+  --cine-fill: var(--color-primary);
+}
+
+.nova-shell {
+  font-weight: 450;
+}
+
+/* Top bar ------------------------------------------------------------------ */
+
+.cine-top {
+  --bar-ink: var(--color-base-content);
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: var(--cine-bar);
+  padding-inline-start: var(--cine-gutter);
+  color: var(--bar-ink);
+  font-size: 0.9375rem;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+.nova-shell:has(main .cine-hero) .cine-top {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.nova-shell:has(main .cine-hero):not([data-scrolled="true"]) .cine-top {
+  --bar-ink: var(--cine-on-art);
+}
+.nova-shell[data-scrolled="true"] .cine-top {
+  background: var(--color-base-100);
+  box-shadow: 0 1px 0 var(--cine-edge);
+}
+:root[data-glass="on"] .nova-shell[data-scrolled="true"] .cine-top {
+  background: color-mix(in srgb, var(--color-base-100) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+.cine-wordmark {
+  margin-inline-end: 1.75rem;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-stretch: 118%;
+  letter-spacing: -0.01em;
+}
+.cine-nav {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cine-nav a {
+  flex-shrink: 0;
+  padding: 0.6rem 0.95rem;
+  border-radius: 0.6rem;
+  color: color-mix(in srgb, var(--bar-ink) 78%, transparent);
+  font-weight: 550;
+  transition: color 140ms ease;
+}
+.cine-nav a:hover {
+  color: var(--bar-ink);
+}
+.cine-nav a[aria-current] {
+  color: var(--bar-ink);
+  font-weight: 700;
+}
+.cine-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-inline-start: auto;
+  padding-inline: 1rem 0.75rem;
+}
+.cine-top-icon,
+.cine-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: var(--bar-ink);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.cine-top-icon:hover,
+.cine-avatar:hover,
+.cine-avatar[aria-expanded="true"],
+.cine-top-icon[aria-current] {
+  background: color-mix(in srgb, var(--bar-ink) 14%, transparent);
+}
+.cine-avatar img,
+.cine-avatar > span {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bar-ink);
+  color: var(--color-base-100);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.cine-window {
+  display: flex;
+  align-self: flex-start;
+}
+.cine-window button {
+  display: grid;
+  place-items: center;
+  width: 2.875rem;
+  height: 2.125rem;
+  color: var(--bar-ink);
+  transition: background-color 100ms ease;
+}
+.cine-window button:hover {
+  background: color-mix(in srgb, var(--bar-ink) 15%, transparent);
+}
+.cine-window .cine-window-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+.cine-window svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+}
+
+.cine-status {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1.25rem;
+  height: 1.75rem;
+  padding-inline: var(--cine-gutter);
+  background: var(--color-base-100);
+}
+.cine-status .meta {
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Focus ------------------------------------------------------------------- */
+
+:is(.cine-top, .cine-page, .cine-menu, .cine-window)
+  :is(a, button, select, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.cine-window button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Page and hero ----------------------------------------------------------- */
+
+.cine-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  overflow: clip;
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+}
+.cine-hero {
+  position: relative;
+  display: flex;
+  min-height: clamp(27rem, 68vh, 46rem);
+  color: var(--cine-on-art);
+}
+.cine-hero[data-size="medium"] {
+  min-height: clamp(23rem, 54vh, 36rem);
+}
+.cine-hero[data-size="small"] {
+  min-height: 20rem;
+}
+.cine-hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #171b1a;
+  mask-image: linear-gradient(#000 52%, #000b 70%, #0003 88%, transparent);
+}
+.cine-hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#0009, transparent 19%),
+    linear-gradient(75deg, #000c, #0006 38%, transparent 62%);
+}
+.cine-hero-fill {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+  animation: cine-arrive 900ms var(--cine-ease) backwards;
+}
+@keyframes cine-arrive {
+  from {
+    opacity: 0;
+    transform: scale(1.035);
+  }
+}
+.cine-hero[data-art="poster"] .cine-hero-fill {
+  filter: blur(44px) saturate(1.1);
+  transform: scale(1.25);
+  animation: none;
+  opacity: 0.75;
+}
+.cine-hero-fill > div {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.cine-hero[data-blurred] :is(.cine-hero-fill, .cine-hero-poster img),
+.cine-hero[data-blurred] + .cine-ambient {
+  filter: blur(36px);
+}
+.cine-hero-poster {
+  position: absolute;
+  right: var(--cine-gutter);
+  bottom: 5.5rem;
+  width: clamp(9rem, 17vw, 16rem);
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  box-shadow: 0 24px 60px #0009;
+}
+.cine-hero-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cine-hero-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: calc(var(--cine-bar) + 2.5rem) var(--cine-gutter) 5.25rem;
+}
+.cine-hero[data-art="poster"] .cine-hero-body {
+  padding-inline-end: calc(var(--cine-gutter) * 2 + clamp(9rem, 17vw, 16rem));
+}
+.cine-ambient {
+  position: absolute;
+  z-index: -2;
+  left: -10%;
+  width: 120%;
+  height: 36rem;
+  margin-top: -10rem;
+  opacity: 0.17;
+  filter: blur(90px) saturate(1.15);
+  transform: scaleY(-1);
+  pointer-events: none;
+}
+.cine-ambient img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:root[data-glass="off"] .cine-ambient {
+  display: none;
+}
+/* A light page cannot catch fading artwork without losing the white title, so
+   the picture ends in shade instead. */
+:root[data-color-mode="light"] .cine-hero-art {
+  mask-image: none;
+}
+:root[data-color-mode="light"] .cine-hero-art::after {
+  background:
+    linear-gradient(#0009, transparent 19%),
+    linear-gradient(0deg, #000a, transparent 60%),
+    linear-gradient(75deg, #000c, #0006 38%, transparent 62%);
+}
+:root[data-color-mode="light"] .cine-ambient {
+  display: none;
+}
+
+.cine-title {
+  max-width: 17ch;
+  padding-bottom: 0.06em;
+  font-size: clamp(2.75rem, 4.75vw, 5rem);
+  font-weight: 640;
+  font-stretch: 97%;
+  line-height: 1.02;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 2px 30px #0007;
+}
+.cine-title[data-length="long"] {
+  max-width: 24ch;
+  font-size: clamp(2.25rem, 3.6vw, 3.75rem);
+}
+.cine-title[data-length="longest"] {
+  display: -webkit-box;
+  max-width: 30ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: clamp(1.875rem, 2.9vw, 3rem);
+}
+.cine-lead {
+  max-width: 62ch;
+  margin-top: 0.9rem;
+  color: #f4f3efe0;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  text-shadow: 0 1px 14px #0009;
+}
+.cine-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.cine-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.6rem;
+}
+.cine-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.375rem;
+  padding: 0 1.75rem 0 1.4rem;
+  border-radius: 1.6875rem;
+  background: #f6f4ee;
+  color: #141414;
+  font-size: 1.03rem;
+  font-weight: 680;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow:
+    0 10px 34px #0006,
+    inset 0 1px 0 #fff;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--cine-ease);
+}
+a.cine-pill:not(:has(svg)) {
+  padding-inline: 1.75rem;
+}
+.cine-pill:hover:not(:disabled) {
+  background: #fff;
+}
+.cine-pill:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.cine-pill:disabled {
+  background: #c9c7c1;
+  cursor: default;
+}
+.cine-hero .cine-pill:focus-visible {
+  outline-color: #fff;
+  outline-offset: 3px;
+}
+.cine-round {
+  display: grid;
+  place-items: center;
+  width: 3.375rem;
+  height: 3.375rem;
+  border-radius: 50%;
+  background: #1b1d1c8c;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px #ffffff2e;
+  transition: background-color 140ms ease;
+}
+.cine-round:is(:hover, [aria-expanded="true"]) {
+  background: #3b3e3cb3;
+}
+.cine-heading .cine-round {
+  background: var(--cine-tile);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+}
+.cine-hero-error {
+  max-width: 60ch;
+  margin-top: 1rem;
+  color: #ffc9bd;
+}
+.cine-hero-loading span {
+  width: min(30rem, 70%);
+  height: 3.5rem;
+  margin-top: 0.75rem;
+  border-radius: 0.75rem;
+  background: #ffffff12;
+  animation: hub-loading 1.2s ease-in-out infinite alternate;
+}
+.cine-hero-loading span + span {
+  width: 14rem;
+  height: 1.25rem;
+}
+.cine-hero-loading span:last-child {
+  height: 3.375rem;
+  border-radius: 1.7rem;
+}
+.cine-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem var(--cine-gutter) 0;
+}
+.cine-heading h1 {
+  font: 640 2.5rem/1.1 var(--font-sans);
+  letter-spacing: -0.03em;
+}
+
+/* Sections and shelves ---------------------------------------------------- */
+
+.cine-sections {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 0 var(--cine-gutter) 4rem;
+}
+.cine-hero + .cine-sections,
+.cine-ambient + .cine-sections {
+  margin-top: -2.5rem;
+}
+/* The ambient layer takes no room of its own. */
+.cine-hero + .cine-ambient + .cine-sections {
+  margin-top: -2.5rem;
+}
+:root[data-color-mode="light"] .cine-sections {
+  margin-top: 2rem;
+}
+.cine-heading ~ .cine-sections {
+  margin-top: 2rem;
+}
+.cine-page :is(.hub-shelf, .cine-section) {
+  min-width: 0;
+  margin: 0;
+}
+.cine-page .hub-section-heading {
+  justify-content: flex-start;
+  gap: 1rem;
+  min-height: 2rem;
+  margin-bottom: 0.65rem;
+}
+.cine-page .hub-section-heading > h2,
+.cine-page h2 {
+  font: 620 1.125rem/1.3 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.cine-page .hub-carousel-controls {
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+.cine-page .hub-carousel-controls button {
+  border: 0;
+  border-radius: 50%;
+  background: var(--cine-tile);
+  cursor: pointer;
+}
+.cine-page .hub-carousel-controls button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-base-content) 16%, transparent);
+}
+.cine-page .hub-carousel-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* The row runs to the window edge; its first card lines up with the text. */
+.cine-page .hub-carousel {
+  gap: 1.25rem;
+  margin-inline: calc(-1 * var(--cine-gutter));
+  padding: 0.35rem var(--cine-gutter) 1.5rem;
+  scroll-padding-inline: var(--cine-gutter);
+  scrollbar-width: none;
+}
+.cine-link {
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.cine-link:hover {
+  color: var(--color-base-content);
+  text-decoration: underline;
+}
+.cine-quiet {
+  color: var(--cine-quiet);
+  font-size: 0.9375rem;
+}
+.cine-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.9rem 1.15rem;
+  border-radius: 0.75rem;
+  background: var(--color-base-200);
+  font-size: 0.9375rem;
+}
+
+.cine-pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--color-base-200);
+  box-shadow: 0 14px 34px #0006;
+  transition: transform 260ms var(--cine-ease);
+}
+:root[data-color-mode="light"] .cine-pic {
+  box-shadow: 0 10px 26px #0003;
+}
+.cine-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px #ffffff17,
+    inset 0 1px 0 #ffffff2e;
+  pointer-events: none;
+}
+.cine-pic:hover {
+  transform: translateY(-3px);
+}
+.cine-pic :is(a, button):not(.cine-menu *, .cine-card-more) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.cine-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cine-page .cine-pic > :is(a, button):not(.cine-card-more):focus-visible {
+  outline-offset: -4px;
+  outline-color: #fff;
+}
+.cine-card {
+  flex: 0 0 clamp(14rem, 20.4vw, 21rem);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.cine-card .cine-pic {
+  aspect-ratio: 16 / 9;
+}
+.cine-card .cine-pic img {
+  object-position: center 28%;
+}
+.cine-card[data-kind="manga"] .cine-card-play > div {
+  aspect-ratio: auto;
+  height: 100%;
+}
+.cine-card-play::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 62%, #000b);
+}
+.cine-card-play:disabled {
+  opacity: 0.6;
+}
+.cine-card-glyph {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  opacity: 0;
+  background: #0005;
+  transition: opacity 160ms ease;
+}
+.cine-card-play:is(:hover, :focus-visible) .cine-card-glyph {
+  opacity: 1;
+}
+.cine-progress {
+  position: absolute;
+  z-index: 2;
+  right: 0.75rem;
+  bottom: 0.7rem;
+  left: 0.75rem;
+  width: auto;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  appearance: none;
+  pointer-events: none;
+}
+.cine-progress::-webkit-progress-bar {
+  background: #ffffff59;
+}
+.cine-progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--cine-fill);
+}
+.cine-card-more {
+  position: absolute;
+  z-index: 3;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: #0f1110cc;
+  color: #fff;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+:is(.cine-card, .cine-poster):is(:hover, :focus-within) .cine-card-more,
+.cine-card-more[aria-expanded="true"] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cine-card-more {
+    opacity: 1;
+  }
+}
+.cine-card-name {
+  display: block;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  font-size: 0.96875rem;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+a.cine-card-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.cine-card-detail {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-card-error {
+  margin-top: 0.4rem;
+  color: var(--color-error);
+  font-size: 0.8125rem;
+}
+:root:not([data-color-mode="light"]) .cine-card-error {
+  color: #ff9d8a;
+}
+.cine-poster {
+  flex: 0 0 clamp(9rem, 11.4vw, 12rem);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.cine-poster .cine-pic {
+  aspect-ratio: 2 / 3;
+}
+.cine-page .hub-card-skeleton {
+  flex-basis: clamp(9rem, 11.4vw, 12rem);
+  height: 17rem;
+  border-radius: 0.75rem;
+}
+.cine-playlists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 1rem;
+}
+.cine-playlists a {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.75rem;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+}
+.cine-playlists a:hover {
+  background: color-mix(in srgb, var(--color-base-content) 12%, transparent);
+}
+.cine-playlists span {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+
+/* Menus ------------------------------------------------------------------- */
+
+.cine-menu {
+  position: fixed;
+  inset: auto;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  min-width: 14rem;
+  max-width: min(20rem, calc(100vw - 1.5rem));
+  margin: 0.5rem 0;
+  padding: 0.4rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+  font: 500 0.9rem/1.4 var(--font-sans);
+  text-shadow: none;
+  box-shadow:
+    0 0 0 1px var(--cine-edge),
+    0 20px 50px #0008;
+  -webkit-app-region: no-drag;
+}
+.cine-menu.cine-profile {
+  position-area: block-end span-inline-start;
+}
+.cine-menu > :is(a, button),
+.cine-profile nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.6rem;
+  text-align: start;
+  cursor: pointer;
+}
+.cine-menu > :is(a, button):hover:not(:disabled),
+.cine-profile nav a:hover {
+  background: var(--cine-tile);
+}
+.cine-menu > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cine-menu .cine-menu-field {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
+}
+.cine-menu-field > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--cine-quiet);
+  font-size: 0.8125rem;
+}
+.cine-page :is(select, input[type="search"]),
+.cine-menu select {
+  height: 2.4rem;
+  min-width: 0;
+  padding: 0 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--color-base-300);
+  color: var(--color-base-content);
+  font: 500 0.875rem var(--font-sans);
+}
+.cine-profile-account {
+  margin-top: 0.4rem;
+  padding: 0.85rem 0.75rem 0.5rem;
+  border-top: 1px solid var(--cine-edge);
+}
+
+/* Anime details ----------------------------------------------------------- */
+
+.anime-details .cine-hero-art::after {
+  background:
+    linear-gradient(#0009, transparent 19%),
+    linear-gradient(-62deg, #000b, transparent 30%),
+    linear-gradient(75deg, #000c, #0006 38%, transparent 62%);
+}
+.anime-details .cine-sections {
+  gap: 2.75rem;
+}
+/* Leaves a clear line between Back and a title that fills the hero. */
+.anime-details .cine-hero-body {
+  padding-top: calc(var(--cine-bar) + 3.75rem);
+}
+
+.anime-details.cine-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.cine-page .cine-back {
+  position: absolute;
+  top: calc(var(--cine-bar) + 0.25rem);
+  left: var(--cine-gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  color: #f4f3efd9;
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-shadow: 0 1px 10px #000a;
+}
+.cine-back:hover {
+  color: #fff;
+}
+.anime-details .cine-title {
+  font: 640 clamp(3rem, 6.4vw, 6.75rem) / 1 var(--font-sans);
+  font-stretch: 104%;
+}
+.anime-details .cine-title[data-length="long"] {
+  font-size: clamp(2.25rem, 4vw, 4.25rem);
+  font-stretch: 98%;
+}
+.anime-details .cine-title[data-length="longest"] {
+  padding-bottom: 0.12em;
+  font-size: clamp(1.875rem, 3vw, 3.25rem);
+  font-stretch: 96%;
+}
+.anime-details .cine-hero-body > .cine-lead {
+  margin-top: 1.1rem;
+}
+.cine-hero .cine-more-text {
+  color: #f4f3ef;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.cine-hero-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 3rem;
+  width: 100%;
+}
+.cine-hero-facts {
+  color: #f4f3efd9;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  text-align: end;
+  text-shadow: 0 1px 14px #000b;
+}
+.cine-hero[data-art="poster"] .cine-hero-facts {
+  width: 100%;
+  text-align: start;
+}
+.cine-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-height: 2.5rem;
+}
+.cine-section-head > .cine-quiet {
+  font-size: 0.875rem;
+}
+.cine-section-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.cine-source {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+}
+.cine-page .cine-source select {
+  max-width: 14rem;
+  background: var(--cine-tile);
+  font-weight: 600;
+}
+.cine-page .cine-source option {
+  background: var(--color-base-200);
+}
+.cine-tool {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.6rem;
+  color: var(--cine-quiet);
+}
+.cine-tool:hover:not(:disabled) {
+  color: var(--color-base-content);
+  background: var(--cine-tile);
+}
+.cine-tool[aria-pressed="true"],
+.cine-tool[aria-expanded="true"] {
+  color: var(--color-base-content);
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+}
+.cine-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+.cine-filters input {
+  flex: 0 1 18rem;
+}
+.cine-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+.cine-ranges button {
+  min-height: 2.1rem;
+  padding: 0 0.8rem;
+  border-radius: 1.05rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.cine-ranges button:hover {
+  color: var(--color-base-content);
+}
+.cine-ranges button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+  color: var(--color-base-content);
+}
+
+.anime-details .cine-episodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0;
+  list-style: none;
+}
+.cine-episode {
+  --tile: 6.5rem;
+  position: relative;
+  height: var(--tile);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--cine-edge),
+    inset 0 1px 0 color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  transition: background-color 140ms ease;
+}
+:root[data-smaller-episode-cards="on"] .cine-episodes {
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+}
+:root[data-smaller-episode-cards="on"] .cine-episode {
+  --tile: 5rem;
+}
+.cine-episode:hover {
+  background: color-mix(in srgb, var(--color-base-content) 15%, transparent);
+}
+.cine-episode-play {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0.8rem 0.875rem;
+  border-radius: inherit;
+  text-align: start;
+}
+.cine-episode-play > strong {
+  font-size: 1.5625rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.cine-episode-play > span {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.cine-episode[data-state="watched"] {
+  background: color-mix(in srgb, var(--color-base-content) 3.5%, transparent);
+  color: color-mix(in srgb, var(--color-base-content) 64%, transparent);
+}
+.cine-episode[data-state="watched"]:hover {
+  background: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+}
+.cine-episode[data-next] {
+  background: #f6f4ee;
+  color: #161313;
+  box-shadow: 0 14px 40px #0007;
+}
+:root[data-color-mode="light"] .cine-episode[data-next] {
+  background: #1d1c1a;
+  color: #fff;
+}
+.cine-episode[data-next]:has(progress) .cine-episode-play,
+.cine-episode:has(progress) .cine-episode-play {
+  padding-bottom: 1.2rem;
+}
+.cine-episode progress {
+  position: absolute;
+  right: 0.875rem;
+  bottom: 0.6rem;
+  left: 0.875rem;
+  width: auto;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  appearance: none;
+  pointer-events: none;
+}
+.cine-episode progress::-webkit-progress-bar {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.cine-episode progress::-webkit-progress-value {
+  background: currentColor;
+}
+.cine-episode[data-state="soon"] {
+  background: none;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-base-content) 26%, transparent);
+}
+.cine-episode-mark {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.8rem;
+  pointer-events: none;
+}
+.cine-episode-more {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.cine-episode:is(:hover, :focus-within) .cine-episode-more,
+.cine-episode-more[aria-expanded="true"] {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.cine-episode:is(:hover, :focus-within) .cine-episode-mark {
+  opacity: 0;
+}
+.cine-episode-skeleton {
+  height: 6.5rem;
+  border-radius: 0.75rem;
+  background: var(--cine-tile);
+  animation: hub-loading 1.2s ease-in-out infinite alternate;
+}
+
+/* List view keeps the detailed rows, without a box around each one. */
+.anime-details.cine-page .anime-episode-list {
+  gap: 0;
+  margin-top: 0.75rem;
+}
+.anime-details.cine-page .anime-episode-list li,
+.anime-details.cine-page .anime-episode-list li.anime-episode-current {
+  min-height: 0;
+  margin-inline: -0.75rem;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: none;
+  box-shadow: none;
+}
+.anime-details.cine-page
+  .anime-episode-list
+  li:is(:hover, .anime-episode-current) {
+  background: var(--cine-tile);
+}
+.cine-page .anime-episode-thumb {
+  border-radius: 0.6rem;
+}
+.cine-page :is(.anime-episode-number, .anime-episode-runtime) {
+  font: 550 0.9rem var(--font-sans);
+}
+.cine-page .anime-episode-name h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.cine-page .anime-episode-name > span {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-page .anime-episode-name .anime-episode-description {
+  max-width: 80ch;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-page .anime-row-actions button {
+  border-radius: 0.6rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-page .anime-row-actions button[aria-pressed="true"] {
+  color: var(--color-base-content);
+}
+.cine-page .anime-row-actions .anime-play-episode {
+  background: var(--cine-tile);
+  color: var(--color-base-content);
+}
+.cine-page .anime-row-actions .anime-play-episode:hover {
+  background: var(--nova-glass-action);
+  color: var(--nova-glass-ink);
+}
+.cine-page .anime-message {
+  max-width: 62ch;
+  padding: 1rem 0;
+  color: var(--cine-quiet);
+  font-size: 0.9375rem;
+}
+.cine-page .anime-message :is(a, button) {
+  margin-top: 0.5rem;
+  color: var(--color-base-content);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.cine-page .anime-load-more {
+  margin-top: 0.75rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--cine-tile);
+  color: var(--color-base-content);
+  font-size: 0.9rem;
+}
+.cine-about {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 0.9rem;
+}
+.cine-about dt {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-about dd {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.cine-about dd::first-letter {
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .cine-title,
+  .anime-details .cine-title {
+    font-size: 2.5rem;
+  }
+  .cine-hero-poster {
+    display: none;
+  }
+  .cine-hero[data-art="poster"] .cine-hero-body {
+    padding-inline-end: var(--cine-gutter);
+  }
+  .cine-hero-facts {
+    width: 100%;
+    text-align: start;
+  }
+  .cine-wordmark {
+    margin-inline-end: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cine-hero-fill {
+    animation: none;
+  }
+}
+:root[data-motion="reduced"] .cine-pic:hover {
+  transform: none;
+}
