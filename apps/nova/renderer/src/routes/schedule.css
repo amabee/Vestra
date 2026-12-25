@@ -1,0 +1,211 @@
+/* Schedule. The page frame and hero come from the anime browse styles. */
+
+.schedule-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1.4rem;
+  margin-top: 0.8rem;
+  color: #f4f3ef;
+  font-size: 1.125rem;
+  font-weight: 560;
+  text-shadow: 0 1px 14px #000b;
+}
+.schedule-next span {
+  color: #f4f3efd9;
+  font-weight: 450;
+}
+
+.schedule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+.schedule-weeks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  margin-inline-start: -0.6rem;
+}
+.cine-page .schedule-weeks h2 {
+  margin-inline: 0.6rem 1rem;
+  font-size: 1.375rem;
+  letter-spacing: -0.015em;
+}
+
+.schedule-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-height: 24rem;
+  margin-inline: -0.75rem;
+}
+.schedule-day {
+  min-width: 0;
+  padding: 0.75rem 0.75rem 1.25rem;
+  border-radius: 1rem;
+}
+.schedule-day[aria-current] {
+  background: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+}
+.schedule-day h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--cine-edge);
+  font-size: 0.9375rem;
+}
+.schedule-day h3 span {
+  color: var(--cine-quiet);
+  font-weight: 550;
+}
+.schedule-day h3 time {
+  font-size: 1.5rem;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.schedule-day[aria-current] h3 {
+  border-color: currentColor;
+}
+.schedule-day[aria-current] h3 span {
+  color: inherit;
+}
+.schedule-day > p {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.schedule-day ul {
+  display: grid;
+  gap: 1.25rem;
+}
+.schedule-episode a {
+  display: grid;
+  gap: 0.1rem;
+}
+.schedule-episode .cine-pic {
+  aspect-ratio: 16 / 10;
+  margin-bottom: 0.55rem;
+}
+.schedule-episode a:hover .cine-pic {
+  transform: translateY(-3px);
+}
+.schedule-episode img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 22%;
+}
+.schedule-episode img[data-backdrop] {
+  object-position: center;
+}
+.schedule-episode .hub-poster-fallback > span {
+  display: none;
+}
+.schedule-episode time {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-episode strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.schedule-episode small {
+  color: var(--cine-quiet);
+  font-size: 0.8125rem;
+}
+.schedule-episode[data-watched] .cine-pic {
+  opacity: 0.5;
+}
+.schedule-episode .schedule-watched {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.schedule-note,
+.schedule-unmatched {
+  max-width: 75ch;
+  margin-top: 1.5rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.schedule-unmatched summary {
+  color: var(--color-base-content);
+  font-weight: 560;
+  cursor: pointer;
+}
+.schedule-unmatched :is(p, ul) {
+  margin-top: 0.6rem;
+}
+.schedule-unmatched li {
+  padding: 0.3rem 0;
+}
+
+.schedule-skeleton {
+  padding: 0.75rem;
+}
+.schedule-skeleton :is(i, span) {
+  display: block;
+  border-radius: 0.4rem;
+  background: var(--color-base-200);
+}
+.schedule-skeleton i {
+  width: 60%;
+  height: 1.4rem;
+}
+.schedule-skeleton span {
+  aspect-ratio: 16 / 10;
+  margin-block: 1.6rem 0.7rem;
+  border-radius: 0.75rem;
+}
+
+/* Too narrow for seven columns: each day becomes a row, read downwards. */
+@media (max-width: 1080px) {
+  .schedule-week {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .schedule-day {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    padding-bottom: 0.9rem;
+  }
+  .schedule-day h3 {
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    border: 0;
+  }
+  .schedule-day > p {
+    align-self: center;
+  }
+  .schedule-day ul {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+  .schedule-skeleton {
+    display: flex;
+    gap: 1rem;
+  }
+  .schedule-skeleton span {
+    width: 10rem;
+    margin: 0;
+  }
+  .schedule-skeleton i:last-child {
+    display: none;
+  }
+  .schedule-skeleton i {
+    width: 4.5rem;
+  }
+}

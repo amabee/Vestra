@@ -1,7 +1,7 @@
 import moonlitCharacter from "../resources/startup/moonlit-character.webp";
 import christmasTraveler from "../resources/startup/christmas-traveler.webp";
 import { isChristmasSeason } from "../lib/christmas-season";
-import { playEntrance } from "../lib/entrance-motion";
+import { createScene, type SplashScene } from "./scene";
 import type { StartupState, StartupStep } from "../../../shared/startup";
 
 interface SplashBridge {
@@ -10,6 +10,7 @@ interface SplashBridge {
   continue(): Promise<unknown>;
   retry(): Promise<unknown>;
   quit(): Promise<unknown>;
+  finished(): Promise<unknown>;
 }
 declare global {
   interface Window {
@@ -23,13 +24,10 @@ const splash = document.querySelector<HTMLElement>(".splash")!;
 const character = splash.querySelector<HTMLImageElement>(".character")!;
 character.src = christmas ? christmasTraveler : moonlitCharacter;
 const api = window.novaStartup;
-let stopEntrance: (() => void) | undefined;
-window.addEventListener("pagehide", () => stopEntrance?.(), { once: true });
 const message = document.querySelector<HTMLParagraphElement>("#message")!;
 const open = document.querySelector<HTMLButtonElement>("#continue")!;
 const retry = document.querySelector<HTMLButtonElement>("#retry")!;
 const progress = document.querySelector<HTMLProgressElement>("#progress")!;
-const count = document.querySelector("#count")!;
 const stepMessages: Record<StartupStep, string> = {
   config: "Loading your setup",
   cache: "Loading your saved stories",
@@ -43,30 +41,53 @@ const statuses = {
   warning: "Check in app",
   background: "In background",
 };
-function render(state: StartupState) {
-  if (state.appearance) {
-    const { theme, reducedMotion } = state.appearance;
-    root.dataset.theme = theme;
-    root.dataset.motion = reducedMotion ? "reduced" : "system";
-    if (reducedMotion) stopEntrance?.();
-    else if (!state.opened && !state.error && !stopEntrance)
-      stopEntrance = playEntrance(splash, (timeline) => {
-        timeline
-          .fromTo(
-            ".mascot",
-            { opacity: 0.72, y: 6 },
-            { opacity: 1, y: 0, duration: 0.42, clearProps: "opacity,transform" },
-          )
-          .fromTo(
-            ".splash-bottom",
-            { opacity: 0.85, y: 4 },
-            { opacity: 1, y: 0, duration: 0.28, clearProps: "opacity,transform" },
-            0.08,
-          );
-      });
+let latest: StartupState | undefined;
+let scene: SplashScene | undefined;
+let artReady = false;
+let still: boolean | undefined;
+let hurry = false;
+let finished = false;
+const systemStill = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Start, or restart, the scene once the art and the motion preference are known. */
+function updateScene(state: StartupState | undefined) {
+  if (!artReady || finished) return;
+  const wanted =
+    Boolean(state?.appearance?.reducedMotion) || systemStill.matches;
+  if (!scene || still !== wanted) {
+    scene?.dispose();
+    still = wanted;
+    root.dataset.motion = wanted ? "reduced" : "system";
+    scene = createScene(splash, { snow: christmas, still: wanted });
+    root.dataset.ready = "";
   }
-  document.querySelector("#version")!.textContent =
-    `Vestra Nova ${state.version}`;
+  if (state?.opened) {
+    finished = true;
+    void scene.finish(hurry).then(() => api?.finished());
+  } else scene.progress(progress.value);
+}
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+// Local files, so this is quick; never hold the splash back for them.
+void Promise.race([
+  Promise.allSettled([
+    document.fonts.load('760 100px "Mona Sans Variable"'),
+    character.decode(),
+    splash.querySelector<HTMLImageElement>(".mascot")!.decode(),
+  ]),
+  pause(600),
+])
+  // The saved motion preference normally arrives within this time.
+  .then(() => (latest?.appearance ? undefined : pause(250)))
+  .then(() => {
+    artReady = true;
+    updateScene(latest);
+  });
+systemStill.addEventListener("change", () => updateScene(latest));
+window.addEventListener("pagehide", () => scene?.dispose(), { once: true });
+
+function render(state: StartupState) {
+  latest = state;
+  document.querySelector("#version")!.textContent = `Nova ${state.version}`;
   let completed = 0;
   for (const [step, status] of Object.entries(state.steps)) {
     const row = document.querySelector<HTMLElement>(`[data-step="${step}"]`);
@@ -83,7 +104,7 @@ function render(state: StartupState) {
     if (["ready", "warning"].includes(status)) completed++;
   }
   progress.value = completed;
-  count.textContent = `${completed} of ${progress.max}`;
+  updateScene(state);
   open.hidden = !state.canContinue || state.opened;
   retry.hidden = !state.error;
   if (state.error)
@@ -94,7 +115,9 @@ function render(state: StartupState) {
     const active = (Object.keys(state.steps) as StartupStep[]).find(
       (step) => state.steps[step] === "loading",
     );
-    message.textContent = active ? stepMessages[active] : "Getting Vestra ready";
+    message.textContent = active
+      ? stepMessages[active]
+      : "Getting Vestra ready";
   }
 }
 if (api) {
@@ -129,7 +152,10 @@ async function action(
     button.disabled = false;
   }
 }
-open.addEventListener("click", () => void action(open, api?.continue));
+open.addEventListener("click", () => {
+  hurry = true;
+  void action(open, api?.continue);
+});
 retry.addEventListener("click", () => void action(retry, api?.retry));
 document
   .querySelector<HTMLButtonElement>("#quit")!

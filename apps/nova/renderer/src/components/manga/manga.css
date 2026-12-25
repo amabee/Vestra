@@ -1,0 +1,275 @@
+/* Manga: covers, chapters and source choices. The page frame, hero and grids are
+   shared with Anime (media/anime-workspace.css) and styles/cinema.css. */
+
+.manga-sources-error {
+  margin: calc(var(--cine-bar) + 1rem) var(--cine-gutter) 1rem;
+}
+.manga-manage {
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.manga-page[data-hero] .manga-manage {
+  background: #12151499;
+  box-shadow: inset 0 0 0 1px #ffffff24;
+  color: var(--cine-on-art);
+}
+.cine-pill.manga-pill {
+  padding-inline: 1.75rem;
+}
+
+/* Manga is tall, so its featured titles are little books instead of stills. */
+.manga-page .anime-switcher {
+  align-items: flex-end;
+}
+.manga-page .anime-switcher button {
+  width: clamp(3.5rem, 5vw, 5rem);
+  aspect-ratio: 2 / 3;
+}
+.manga-page .anime-switcher .manga-blank small {
+  display: none;
+}
+
+.manga-blank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: linear-gradient(150deg, #2b3231, #171b1a);
+  color: #f4f3efb8;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+.manga-blank strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: #f4f3ef;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.manga-blank small {
+  font-size: inherit;
+}
+.manga-cover {
+  position: relative;
+}
+.manga-name {
+  width: 100%;
+  text-align: start;
+  cursor: pointer;
+}
+.manga-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.manga-detail > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.manga-detail > span + span {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.cine-poster .cine-card-more.manga-retry {
+  top: auto;
+  bottom: 0.5rem;
+  opacity: 1;
+}
+.manga-discovery {
+  scroll-margin-top: calc(var(--cine-bar) + 1rem);
+}
+.manga-discovery > .cine-section-head {
+  margin-bottom: 1rem;
+}
+
+/* Search */
+.manga-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-block: 1.5rem;
+}
+.manga-results-head h1 {
+  min-width: 0;
+  font: 640 clamp(1.75rem, 2.6vw, 2.5rem) / 1.15 var(--font-sans);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.manga-failures {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+.manga-failures summary {
+  cursor: pointer;
+}
+.manga-failures p {
+  margin-top: 0.6rem;
+}
+.manga-results-end {
+  padding: 1.75rem 0;
+  text-align: center;
+}
+
+/* Details ------------------------------------------------------------------ */
+
+.manga-info .cine-sections {
+  gap: 2.75rem;
+}
+.manga-info .cine-hero-body {
+  padding-top: calc(var(--cine-bar) + 3.75rem);
+}
+.manga-info__art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.manga-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.9rem;
+  color: #f4f3ef;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-shadow: 0 1px 14px #000b;
+}
+.manga-facts .media-count-badge {
+  border-color: #ffffff2e;
+  background: #12151499;
+  color: inherit;
+}
+.manga-info__loading {
+  width: 100%;
+}
+.manga-chapters {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  scroll-margin-top: calc(var(--cine-bar) + 1rem);
+}
+.manga-chapters > :is(.cine-section-head, .cine-notice, ul, div, section) {
+  width: 100%;
+}
+.manga-info .cine-section-tools {
+  gap: 0.5rem 0.75rem;
+}
+.manga-info .cine-source strong {
+  color: var(--color-base-content);
+  font-weight: 620;
+}
+.manga-info .cine-section-tools input {
+  width: 12rem;
+}
+.manga-chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+  gap: 0.5rem;
+}
+.manga-chapter,
+.manga-chapter-skeleton {
+  min-height: 4rem;
+  border-radius: 0.75rem;
+  background: var(--cine-tile);
+}
+.manga-chapter {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline-end: 0.6rem;
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  transition: background-color 140ms ease;
+}
+.manga-chapter:hover {
+  background: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+}
+.manga-info__chapter {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0.7rem 0.5rem 0.7rem 1.1rem;
+  border-radius: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.manga-info__chapter > :is(strong, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.manga-info__chapter > strong {
+  font-size: 0.96875rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.manga-info__chapter > span {
+  color: var(--cine-quiet);
+  font-size: 0.8125rem;
+}
+.manga-chapter .cine-tool {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.manga-chapter[data-current] {
+  background: #f6f4ee;
+  color: #161313;
+  box-shadow: 0 14px 40px #0007;
+}
+:root[data-color-mode="light"] .manga-chapter[data-current] {
+  background: #1d1c1a;
+  color: #fff;
+}
+.manga-chapter[data-current] :is(.manga-info__chapter > span, .cine-tool) {
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+.manga-chapter-skeleton {
+  animation: hub-loading 1.2s ease-in-out infinite alternate;
+}
+.manga-info .anime-hub-empty {
+  padding: 0.5rem 0 1rem;
+}
+.manga-info h3 {
+  font: 620 1.125rem/1.3 var(--font-sans);
+}
+.manga-info .anime-hub-empty > button + button {
+  margin-inline-start: 0.6rem;
+}
+.manga-sources > p {
+  margin-block: 0.25rem 1rem;
+}
+.manga-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: 3.75rem;
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--cine-edge);
+}
+.manga-source strong {
+  flex: 1;
+  font-weight: 600;
+}
+.manga-credit {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 760px) {
+  .manga-info .cine-section-tools {
+    margin-inline-start: 0;
+  }
+}

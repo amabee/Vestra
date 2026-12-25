@@ -1,1 +1,0 @@
-Mono Dock source: https://github.com/cadornajansen/shipbits/tree/a30e304bd75baf7efec694c3e6d6b2f6c25a8428

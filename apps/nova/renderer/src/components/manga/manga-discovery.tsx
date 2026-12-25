@@ -7,10 +7,10 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
-  Search,
   Star,
   X,
 } from "lucide-react";
+import "./manga.css";
 import { bridge } from "@/lib/bridge";
 import type { ReaderImages } from "@/lib/reader-images";
 import type {
@@ -33,15 +33,9 @@ const headings = {
   newest: "Newest releases",
 };
 export function MangaDiscoveryShelf({
-  provider = "",
-  images,
-  onSelect,
-  bookmarkControl,
+  renderTitle,
 }: {
-  images: ReaderImages;
-  onSelect: (title: MangaDiscoveryTitle) => void;
-  bookmarkControl: (title: MangaDiscoveryTitle) => ReactNode;
-  provider?: string;
+  renderTitle: (title: MangaDiscoveryTitle) => ReactNode;
 }) {
   const settingsQuery = useSettings();
   const { data: settings } = settingsQuery;
@@ -79,166 +73,130 @@ export function MangaDiscoveryShelf({
   return (
     <section
       ref={section}
-      className="mt-10 border-t border-base-content/10 pt-7"
+      className="manga-discovery"
       aria-label="Discover manga"
     >
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">{headings[filters.sort]}</h2>
-          <p className="mt-1 text-xs text-base-content/45">
-            AniList catalogue · select a title to check all your manga sources.
-          </p>
-        </div>
-        <button
-          className="btn btn-ghost btn-sm btn-square"
-          aria-label="Refresh manga discovery"
-          title="Refresh catalogue"
-          disabled={catalogue.isFetching || changing}
-          onClick={() => void catalogue.refetch()}
-        >
-          <RefreshCw
-            className={`size-4 ${catalogue.isFetching ? "animate-spin" : ""}`}
-          />
-        </button>
-      </div>
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <select
-          className="select select-bordered select-sm w-auto"
-          aria-label="Catalogue sort"
-          value={filters.sort}
-          onChange={(event) =>
-            patch({ sort: event.target.value as MangaDiscoveryQuery["sort"] })
-          }
-        >
-          <option value="popular">Popular</option>
-          <option value="trending">Trending</option>
-          <option value="score">Top rated</option>
-          <option value="newest">Newest</option>
-        </select>
-        <select
-          className="select select-bordered select-sm w-auto"
-          aria-label="Manga origin"
-          value={filters.origin}
-          onChange={(event) =>
-            patch({
-              origin: event.target.value as MangaDiscoveryQuery["origin"],
-            })
-          }
-        >
-          <option value="all">All origins</option>
-          <option value="JP">Manga · Japan</option>
-          <option value="KR">Manhwa · Korea</option>
-          <option value="CN">Manhua · China</option>
-        </select>
-        <select
-          className="select select-bordered select-sm w-auto"
-          aria-label="Manga genre"
-          value={filters.genre}
-          onChange={(event) => patch({ genre: event.target.value })}
-        >
-          <option value="">All genres</option>
-          {(catalogue.data?.genres ?? knownGenres.current).map((genre) => (
-            <option key={genre} value={genre}>
-              {genre}
-            </option>
-          ))}
-        </select>
-        <select
-          className="select select-bordered select-sm w-auto"
-          aria-label="Manga publication status"
-          value={filters.status}
-          onChange={(event) =>
-            patch({
-              status: event.target.value as MangaDiscoveryQuery["status"],
-            })
-          }
-        >
-          <option value="all">Any status</option>
-          <option value="RELEASING">Ongoing</option>
-          <option value="FINISHED">Completed</option>
-        </select>
-        {filtered && (
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={() => setFilters(defaults)}
+      <div className="cine-section-head">
+        <h2>{headings[filters.sort]}</h2>
+        <p className="cine-quiet">From AniList</p>
+        <div className="cine-section-tools">
+          <select
+            aria-label="Catalogue sort"
+            value={filters.sort}
+            onChange={(event) =>
+              patch({ sort: event.target.value as MangaDiscoveryQuery["sort"] })
+            }
           >
-            <X className="size-3" />
-            Reset
+            <option value="popular">Popular</option>
+            <option value="trending">Trending</option>
+            <option value="score">Top rated</option>
+            <option value="newest">Newest</option>
+          </select>
+          <select
+            aria-label="Manga origin"
+            value={filters.origin}
+            onChange={(event) =>
+              patch({
+                origin: event.target.value as MangaDiscoveryQuery["origin"],
+              })
+            }
+          >
+            <option value="all">All origins</option>
+            <option value="JP">Manga · Japan</option>
+            <option value="KR">Manhwa · Korea</option>
+            <option value="CN">Manhua · China</option>
+          </select>
+          <select
+            aria-label="Manga genre"
+            value={filters.genre}
+            onChange={(event) => patch({ genre: event.target.value })}
+          >
+            <option value="">All genres</option>
+            {(catalogue.data?.genres ?? knownGenres.current).map((genre) => (
+              <option key={genre} value={genre}>
+                {genre}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Manga publication status"
+            value={filters.status}
+            onChange={(event) =>
+              patch({
+                status: event.target.value as MangaDiscoveryQuery["status"],
+              })
+            }
+          >
+            <option value="all">Any status</option>
+            <option value="RELEASING">Ongoing</option>
+            <option value="FINISHED">Completed</option>
+          </select>
+          {filtered && (
+            <button
+              type="button"
+              className="anime-subtle-button"
+              onClick={() => setFilters(defaults)}
+            >
+              <X size={15} aria-hidden="true" />
+              Reset
+            </button>
+          )}
+          <button
+            type="button"
+            className="cine-tool"
+            aria-label="Refresh manga discovery"
+            title="Refresh catalogue"
+            disabled={catalogue.isFetching || changing}
+            onClick={() => void catalogue.refetch()}
+          >
+            <RefreshCw
+              size={17}
+              aria-hidden="true"
+              className={catalogue.isFetching ? "animate-spin" : ""}
+            />
           </button>
-        )}
+        </div>
       </div>
       {catalogue.data?.stale && (
-        <p role="status" className="mb-4 text-xs text-base-content/50">
+        <p role="status" className="cine-quiet">
           Showing a saved catalogue while AniList is unavailable.
         </p>
       )}
       {settingsQuery.error ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-base-content/10 p-6 text-sm"
-        >
+        <div role="alert" className="anime-hub-empty">
           <p>
             Discovery settings could not be loaded:{" "}
             {settingsQuery.error.message}
           </p>
-          <button
-            className="btn btn-sm mt-3"
-            onClick={() => void settingsQuery.refetch()}
-          >
+          <button type="button" onClick={() => void settingsQuery.refetch()}>
             Retry settings
           </button>
         </div>
       ) : catalogue.isPending || changing ? (
-        <div
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6"
-          role="status"
-          aria-label="Loading discovery"
-        >
-          {Array.from({ length: 6 }, (_, index) => (
-            <div
-              key={index}
-              className="aspect-[2/3] animate-pulse rounded-xl bg-base-200"
-            />
-          ))}
-        </div>
+        <CoverSkeletons label="Loading discovery" />
       ) : catalogue.error ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-base-content/10 p-6 text-sm"
-        >
+        <div role="alert" className="anime-hub-empty">
           <p>
             {catalogue.error instanceof Error
               ? catalogue.error.message
               : "Could not load the catalogue."}
           </p>
-          <button
-            className="btn btn-sm mt-3"
-            onClick={() => void catalogue.refetch()}
-          >
+          <button type="button" onClick={() => void catalogue.refetch()}>
             Try again
           </button>
         </div>
       ) : !catalogue.data?.items.length ? (
-        <p className="rounded-xl border border-dashed border-base-content/10 px-6 py-12 text-center text-sm text-base-content/50">
-          No titles match these filters. Try another genre or origin.
-        </p>
+        <div className="anime-hub-empty">
+          <p>No titles match these filters. Try another genre or origin.</p>
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-            {catalogue.data.items.map((title) => (
-              <DiscoveryCard
-                provider={provider}
-                key={title.id}
-                title={title}
-                images={images}
-                onSelect={() => onSelect(title)}
-                bookmarkControl={bookmarkControl(title)}
-              />
-            ))}
+          <div className="anime-grid">
+            {catalogue.data.items.map(renderTitle)}
           </div>
-          <div className="mt-7 flex items-center justify-center gap-4">
+          <div className="anime-discovery-pagination">
             <button
-              className="btn btn-ghost btn-sm"
+              type="button"
               disabled={filters.page === 1 || catalogue.isFetching}
               onClick={() => {
                 setFilters((old) => ({ ...old, page: old.page - 1 }));
@@ -248,11 +206,9 @@ export function MangaDiscoveryShelf({
               <ChevronLeft className="size-4" />
               Previous
             </button>
-            <span className="text-xs tabular-nums text-base-content/50">
-              Page {filters.page}
-            </span>
+            <span className="cine-quiet tabular-nums">Page {filters.page}</span>
             <button
-              className="btn btn-ghost btn-sm"
+              type="button"
               disabled={
                 !catalogue.data.hasNextPage ||
                 filters.page >= 100 ||
@@ -290,6 +246,7 @@ export function DiscoveryCard({
     [retrying, setRetrying] = useState(false);
   const [handle, setHandle] = useState(title.cover);
   const cache = useQueryClient();
+  const { data: settings } = useSettings();
   useEffect(() => {
     setHandle(title.cover);
     setIssue(false);
@@ -318,15 +275,24 @@ export function DiscoveryCard({
       setRetrying(false);
     }
   };
+  const facts = [
+    title.origin === "KR"
+      ? "Manhwa"
+      : title.origin === "CN"
+        ? "Manhua"
+        : "Manga",
+    title.genres[0],
+  ].filter(Boolean);
   return (
-    <div className="group relative min-w-0">
-      <button
-        className="block w-full min-w-0 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-4 focus-visible:ring-offset-base-100"
-        data-manga-cover
-        aria-label={`Details for ${title.title}`}
-        onClick={onSelect}
-      >
-        <div className="relative overflow-hidden rounded-xl border border-base-content/10 bg-base-200">
+    <article className="cine-poster">
+      <div className="cine-pic">
+        <button
+          type="button"
+          className="manga-cover"
+          data-manga-cover
+          aria-label={`Details for ${title.title}`}
+          onClick={onSelect}
+        >
           <DiscoveryCover
             key={handle}
             title={title.title}
@@ -334,56 +300,53 @@ export function DiscoveryCard({
             images={images}
             onIssue={setIssue}
           />
-          <span className="absolute bottom-3 left-3 rounded-md bg-black/65 px-2 py-1 text-[10px] text-white backdrop-blur">
-            {title.origin === "KR"
-              ? "Manhwa"
-              : title.origin === "CN"
-                ? "Manhua"
-                : "Manga"}
-          </span>
-          <span className="absolute bottom-3 right-3 flex size-7 items-center justify-center rounded-full bg-white/90 text-black opacity-0 transition-opacity group-hover:opacity-100">
-            <Search className="size-3.5" />
-          </span>
-        </div>
-        <h3
-          className="mt-3 line-clamp-2 text-[13px] font-medium leading-snug text-base-content/85 group-hover:text-primary"
-          title={title.title}
-        >
-          {title.title}
-        </h3>
-        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-base-content/40">
-          <span className="truncate">
-            {title.genres.slice(0, 2).join(" · ")}
-          </span>
-          {title.score !== null && (
-            <span className="flex shrink-0 items-center gap-1">
-              <Star className="size-3 text-amber-400/70" />
-              {(title.score / 10).toFixed(1)}
-            </span>
-          )}
-        </div>
+        </button>
+        {bookmarkControl}
+        {issue && (
+          <button
+            type="button"
+            className="cine-card-more manga-retry"
+            aria-label={`Retry discovery cover for ${title.title}`}
+            title="Retry cover"
+            disabled={retrying}
+            onClick={() => void retry()}
+          >
+            <RefreshCw
+              size={16}
+              aria-hidden="true"
+              className={retrying ? "animate-spin" : ""}
+            />
+          </button>
+        )}
+      </div>
+      <button
+        type="button"
+        className="cine-card-name manga-name"
+        data-manga-cover
+        title={title.title}
+        onClick={onSelect}
+      >
+        {title.title}
       </button>
+      <p className="cine-card-detail manga-detail">
+        <span>{facts.join(", ")}</span>
+        {title.score !== null && !settings?.privacy.hideAudienceScores && (
+          <span title="Average score on AniList">
+            <Star size={13} fill="currentColor" aria-hidden="true" />
+            <span className="sr-only">Score </span>
+            {(title.score / 10).toFixed(1)}
+          </span>
+        )}
+      </p>
       <MangaUnreadBadge
         provider={provider}
         bookId={String(title.id)}
         catalogue
       />
-      {bookmarkControl}
-      {issue && (
-        <button
-          className="btn btn-sm btn-square absolute right-2 top-2 bg-base-100/90"
-          aria-label={`Retry discovery cover for ${title.title}`}
-          title="Retry cover"
-          disabled={retrying}
-          onClick={() => void retry()}
-        >
-          <RefreshCw className={`size-4 ${retrying ? "animate-spin" : ""}`} />
-        </button>
-      )}
-    </div>
+    </article>
   );
 }
-function DiscoveryCover({
+export function DiscoveryCover({
   title,
   handle,
   images,
@@ -417,32 +380,42 @@ function DiscoveryCover({
   const issue = failed || !!cover.error;
   useEffect(() => onIssue(issue), [issue, onIssue]);
   return (
-    <div
-      ref={element}
-      className="relative aspect-[2/3] overflow-hidden bg-gradient-to-br from-slate-800 to-neutral-950"
-    >
-      <div
-        className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center"
-        aria-hidden="true"
-      >
-        <BookOpen className="size-7 text-white/20" />
-        <span className="text-xs text-white/30">
+    <div ref={element} className="relative aspect-[2/3] overflow-hidden">
+      <span className="manga-blank" aria-hidden="true">
+        <BookOpen size={24} />
+        <small>
           {issue
             ? "Cover could not load"
             : handle
               ? "Loading cover…"
               : "No cover available"}
-        </span>
-      </div>
+        </small>
+      </span>
       {cover.data && !failed && (
         <img
           src={cover.data}
           alt={`Cover of ${title}`}
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"
+          className="absolute inset-0 h-full w-full object-cover"
           onError={() => setFailed(true)}
         />
       )}
+    </div>
+  );
+}
+export function CoverSkeletons({
+  label = "Loading manga",
+}: {
+  label?: string;
+}) {
+  return (
+    <div className="anime-grid" aria-label={label} role="status">
+      {Array.from({ length: 12 }, (_, index) => (
+        <div key={index} className="anime-tile-skeleton">
+          <span />
+          <i />
+        </div>
+      ))}
     </div>
   );
 }

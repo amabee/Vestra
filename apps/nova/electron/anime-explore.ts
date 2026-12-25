@@ -203,7 +203,7 @@ export class AnimeExplore {
         },
         {
           id: "movies",
-          title: "Top anime movies",
+          title: "Top anime films",
           items:
             query.format && query.format !== "MOVIE"
               ? []

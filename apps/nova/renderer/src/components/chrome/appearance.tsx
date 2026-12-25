@@ -47,7 +47,6 @@ export function applyAppearance(settings: Settings, systemLight: boolean) {
   root.dataset.accent = value.customizeAccent ? value.accent : "vestra";
   root.dataset.motion = value.reducedMotion ? "reduced" : "system";
   root.dataset.glass = value.glassEffects ? "on" : "off";
-  root.dataset.sidebarLabels = value.sidebarLabels ? "on" : "off";
   root.style.fontSize = (
     { small: "14px", default: "16px", large: "18px" } as const
   )[value.textScale];
@@ -55,7 +54,7 @@ export function applyAppearance(settings: Settings, systemLight: boolean) {
     const effective = accessibleAccent(
       value.customAccent,
       value.backgroundColor ??
-        (root.dataset.colorMode === "light" ? "#f8f5f0" : "#181714"),
+        (root.dataset.colorMode === "light" ? "#f8f5f0" : "#131615"),
     );
     root.style.setProperty("--color-primary", effective);
     root.style.setProperty(
@@ -67,8 +66,6 @@ export function applyAppearance(settings: Settings, systemLight: boolean) {
     root.style.removeProperty("--color-primary-content");
   }
   for (const key of [
-    "expandSidebarOnHover",
-    "opaqueSidebar",
     "hideTopNavbar",
     "removeGenreSelector",
     "mediaBlurredBackground",

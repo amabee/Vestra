@@ -1,0 +1,187 @@
+/* Library. Shared pieces (cards, menus, notices) live in styles/cinema.css. */
+
+.cine-library > .cine-ambient {
+  top: 0;
+  margin-top: -9rem;
+  transform: none;
+  opacity: 0.2;
+}
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem 2.25rem;
+  padding: calc(var(--cine-bar) + 2.25rem) var(--cine-gutter) 0;
+}
+.library-head h1 {
+  font: 640 clamp(2.5rem, 3.9vw, 3.75rem)/1.05 var(--font-sans);
+  letter-spacing: -0.035em;
+}
+.library-lists {
+  display: flex;
+  min-width: 0;
+  margin-inline-start: -0.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.library-lists a {
+  flex-shrink: 0;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.6rem;
+  color: var(--cine-quiet);
+  font-size: 1rem;
+  font-weight: 550;
+}
+.library-lists a:is(:hover, [aria-current]) {
+  color: var(--color-base-content);
+}
+.library-lists a[aria-current] {
+  font-weight: 680;
+}
+.cine-page .library-lists a:focus-visible {
+  outline-offset: -2px;
+}
+.library-tools {
+  display: flex;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.cine-page .library-tools select {
+  border-radius: 1.2rem;
+  background: var(--cine-tile);
+  cursor: pointer;
+}
+.library-tools option {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.cine-page.cine-library .cine-sections {
+  margin-top: 1.5rem;
+}
+.library-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(clamp(9rem, 12.4vw, 15rem), 1fr)
+  );
+  gap: 2rem 1.5rem;
+}
+.library-grid .cine-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.library-skeleton {
+  aspect-ratio: 2 / 3;
+  border-radius: 0.75rem;
+  background: var(--color-base-200);
+}
+
+/* Manga covers bring their own frame; here the poster is the frame. */
+.library-art > div {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.library-poster[data-muted] .library-art {
+  opacity: 0.6;
+}
+.library-poster:has(.cine-progress) .library-art::after,
+.library-poster:has(.library-play):is(:hover, :focus-within)
+  .library-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 62%, #000c);
+}
+.cine-page .cine-pic > .library-play {
+  position: absolute;
+  z-index: 2;
+  bottom: 1.4rem;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  height: 2.6rem;
+  padding: 0 1.2rem;
+  border-radius: 1.3rem;
+  background: #f6f4ee;
+  color: #141414;
+  font-size: 0.9375rem;
+  font-weight: 680;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px #0008;
+  opacity: 0;
+  translate: -50% 0.35rem;
+  transition:
+    opacity 140ms ease,
+    translate 200ms var(--cine-ease);
+}
+.cine-page .cine-pic > span.library-play {
+  pointer-events: none;
+}
+.library-poster:is(:hover, :focus-within) .library-play {
+  opacity: 1;
+  translate: -50% 0;
+}
+.cine-page .cine-pic > .library-play:hover {
+  background: #fff;
+}
+@media (hover: none) {
+  .cine-page .cine-pic > .library-play {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+
+.library-unmatched {
+  margin-bottom: 1rem;
+}
+.library-clear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.library-clear button,
+.library-empty > :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.4rem;
+  padding: 0 1.05rem;
+  border-radius: 1.2rem;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  font-size: 0.9rem;
+  font-weight: 580;
+  cursor: pointer;
+}
+:is(.library-clear button, .library-empty > :is(a, button)):hover {
+  background: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+}
+.library-empty {
+  max-width: 34rem;
+  padding: 2rem 0 4rem;
+}
+.cine-page .library-empty h2 {
+  margin-bottom: 0.4rem;
+  font: 620 1.375rem/1.3 var(--font-sans);
+  letter-spacing: -0.015em;
+}
+.library-empty p {
+  color: var(--cine-quiet);
+  font-size: 0.9375rem;
+}
+.library-empty > :is(a, button) {
+  margin-top: 1.1rem;
+}
+@media (max-width: 1100px) {
+  .library-tools {
+    margin-inline-start: 0;
+  }
+}

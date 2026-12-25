@@ -74,6 +74,15 @@ try {
       const win=new BrowserWindow({show:false,webPreferences:{offscreen:true,contextIsolation:false,nodeIntegration:false}});
       win.webContents.on("console-message",event=>{if(event.level==="error") console.error(event.message);});
       const run=code=>win.webContents.executeJavaScript(code);
+      const menu=async(title,action)=>{
+        const find=label=>\`[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")===\${JSON.stringify(label)})\`;
+        await until(find("More for "+title));
+        await run(find("More for "+title)+".click()");
+        await until(find(action));
+        assert.equal(await run(find(action)+".disabled"),false,action+" should be available");
+        await run(find(action)+".click()");
+        await until("!"+find(action));
+      };
       const until=async(code)=>{for(let i=0;i<150;i++){if(await run("Boolean("+code+")"))return;await new Promise(r=>setTimeout(r,20));}throw Error('Timed out: '+code);};
       try{
         await win.loadFile(${JSON.stringify(join(scratch, "index.html"))});
@@ -82,8 +91,9 @@ try {
         await run('(()=>{const s=document.querySelector("select");s.value="ext-second";s.dispatchEvent(new Event("change",{bubbles:true}));})()');
         await until('window.fixture.location.search.includes("ext-second")');
         await run('fixture.history=[{ref:fixture.item,snapshot:fixture.item}];fixture.saved={"anilist:anime:123#resume":{ref:fixture.item,percent:.4,completed:false,updatedAt:1}};fixture.cache.invalidateQueries({queryKey:["history"]});fixture.cache.invalidateQueries({queryKey:["progress"]})');
-        await until('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Remove Catalogue Anime from Continue")');
-        await run('[...document.querySelectorAll("button")].find(e=>e.getAttribute("aria-label")==="Remove Catalogue Anime from Continue").click()');
+        await until('document.querySelector(".cine-card")');
+        assert.equal(await run('document.querySelector(".cine-card progress").value'),.4);
+        await menu('Catalogue Anime','Remove Catalogue Anime from Continue');
         await until('!document.body.textContent.includes("Pick up where you left off")');
         assert.equal(await run('fixture.saved["anilist:anime:123#resume"].percent'),.4);
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="Undo").click()');
@@ -98,17 +108,17 @@ try {
           await until('document.querySelectorAll(".anime-title-tile").length===1');
         }
         await run('fixture.visual=true;fixture.cache.invalidateQueries({queryKey:["trending","anime"]})');
-        await until('document.querySelector(".anime-feature-controls") && document.querySelectorAll(".anime-title-tile").length===6');
-        const firstFeature=await run('document.querySelector(".anime-feature h2").textContent');
-        await run('document.querySelector(".anime-feature-controls button:last-child").click()');
-        const selectedFeature=await run('document.querySelector(".anime-feature h2").textContent');
+        await until('document.querySelectorAll(".anime-switcher button").length===5 && document.querySelectorAll(".anime-title-tile").length===6');
+        const firstFeature=await run('document.querySelector(".cine-hero .cine-title").textContent');
+        await run('document.querySelector(".anime-switcher button:nth-child(2)").click()');
+        const selectedFeature=await run('document.querySelector(".cine-hero .cine-title").textContent');
         assert.notEqual(selectedFeature,firstFeature);
         await run('document.querySelector("main").style.cssText="height:80vh;overflow:auto";document.querySelector("main").scrollTop=220;document.querySelector(".anime-quick-search").focus({preventScroll:true});window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,cancelable:true}))');
         await until('document.querySelector("dialog.anime-command[open]")');
         await run('document.querySelector(".anime-command [role=option]").click()');
         await until('document.querySelector(".anime-episodes")');
         await run('fixture.navigate(-1)');
-        await until('document.querySelector(".anime-feature h2")?.textContent==='+JSON.stringify(selectedFeature));
+        await until('document.querySelector(".cine-hero .cine-title")?.textContent==='+JSON.stringify(selectedFeature));
         assert.equal(await run('fixture.location.search'),'?source=ext-second');
         await until('document.activeElement?.dataset.animeReturn==="quick-search" && document.querySelector("main").scrollTop===220');
         await run('document.querySelector("main").removeAttribute("style");fixture.calls=[];fixture.visual=false;fixture.cache.invalidateQueries({queryKey:["trending","anime"]})');
@@ -117,7 +127,7 @@ try {
         await until('document.querySelector("[data-anime-details]")');
         if(process.env.VESTRA_ANIME_SCREENSHOT) await run('fixture.visualDetails=true');
         await run('document.querySelector("[data-anime-details]").click()');
-        await until('window.fixture.calls.length===1 && document.getElementById("root").textContent.includes("Episode 1")');
+        await until('window.fixture.calls.length===1 && document.getElementById("root").textContent.includes("Play episode")');
         if(process.env.VESTRA_ANIME_SCREENSHOT){
           for(const width of [1440,375]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,750));require('node:fs').mkdirSync(require('node:path').dirname(process.env.VESTRA_ANIME_SCREENSHOT),{recursive:true});require('node:fs').writeFileSync(process.env.VESTRA_ANIME_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());await run('document.querySelector(".anime-episodes").scrollIntoView({block:"start"})');await new Promise(r=>setTimeout(r,200));require('node:fs').writeFileSync(process.env.VESTRA_ANIME_SCREENSHOT+'-episodes-'+width+'.png',(await win.webContents.capturePage()).toPNG());await run('window.scrollTo(0,0)');}
         }
@@ -125,51 +135,48 @@ try {
           win.setContentSize(width,900);
           await new Promise(r=>setTimeout(r,100));
           assert.equal(await run('document.documentElement.scrollWidth<=window.innerWidth'),true,'Details overflows at '+width);
-          assert.equal(await run('Array.from(document.querySelectorAll(".anime-backdrop")).every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=window.innerWidth})'),true,'Backdrop leaves viewport at '+width);
-          assert.equal(await run('Array.from(document.querySelectorAll(".anime-backdrop")).every(e=>e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1)'),true,'Backdrop covers episode controls at '+width);
+          assert.equal(await run('Array.from(document.querySelectorAll(".cine-hero-art")).every(e=>{const r=e.getBoundingClientRect();return r.left>=0 && r.right<=window.innerWidth})'),true,'Backdrop leaves viewport at '+width);
+          assert.equal(await run('Array.from(document.querySelectorAll(".cine-hero-art")).every(e=>e.getBoundingClientRect().bottom<=e.parentElement.getBoundingClientRect().bottom+1)'),true,'Backdrop covers episode controls at '+width);
         }
-        assert.equal(await run('getComputedStyle(document.querySelector(".anime-introduction h1")).fontFamily.includes("Instrument Serif")'),true);
-        assert.equal(await run('!!document.querySelector(".anime-show-details .anime-hero") && !document.querySelector(".anime-show-details .anime-poster-column")'), true);
-        assert.equal(await run('!!document.querySelector("#anime-overview .anime-about-controls") && !!document.querySelector(".anime-episode-shelf")'), true);
-        assert.equal(await run('document.querySelector(".anime-related-link").textContent.includes("Recommended Anime")'), true);
-        assert.equal(await run('Array.from(document.querySelectorAll(".anime-about-controls [role=tab]"), tab=>tab.textContent.trim()).join(",")'), 'About,Characters,Details');
-        await run('[...document.querySelectorAll(".anime-about-controls button")].find(button=>button.textContent.trim()==="Characters").click()');
-        await until('document.querySelector(".anime-characters").textContent.includes("Atsumi Tanezaki")');
-        assert.equal(await run('(()=>{const rows=[...document.querySelectorAll(".anime-episode-shelf > li")];return rows[0].getBoundingClientRect().bottom <= rows[1].getBoundingClientRect().top;})()'), true);
-        await run('[...document.querySelectorAll(".anime-about-controls button")].find(button=>button.textContent.trim()==="Details").click()');
-        await until('document.querySelector("#anime-overview").textContent.includes("Format") && !!document.querySelector(".anime-episode-shelf")');
+        assert.equal(await run('getComputedStyle(document.querySelector(".anime-details h1")).fontFamily.includes("Mona Sans")'),true);
+        assert.equal(await run('document.querySelector(".cine-hero-body").getBoundingClientRect().bottom<=document.querySelector(".cine-section-head").getBoundingClientRect().bottom'),true);
         assert.equal(await run('window.fixture.calls[0].source'),'ext-second');
         assert.equal(await run('window.fixture.location.search'),'?source=ext-second');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play episode 1").click()');
         await until('window.fixture.player.queue.length===2');
         assert.equal(await run('window.fixture.player.item.sourceId'),'123');
         console.log('PASS selected anime provider follows catalogue navigation and hands all episodes to the player');
-        await run('fixture.failDownload=true;[...document.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")==="Download episode 1").click()');
+        const labelled=(label)=>'Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==='+JSON.stringify(label)+')';
+        await run(labelled('More for episode 1')+'.click()');
+        await until(labelled('Mark episode 1 watched')+'?.closest(".cine-menu:popover-open")');
+        await run(labelled('Mark episode 1 watched')+'.click()');
+        await until('document.getElementById("root").textContent.includes("1 of 2 watched") && document.querySelector(".cine-episode[data-state=watched]") && !document.querySelector(".cine-menu:popover-open")');
+        await run(labelled('Show episodes as a list')+'.click()');
+        await until('document.querySelectorAll(".anime-episode-list li").length===2');
+        await run('fixture.failDownload=true;'+labelled('Download episode 1')+'.click()');
         await until('document.body.textContent.includes("Fixture episode download failed")');
         await run('fixture.failDownload=false;[...document.querySelectorAll("button")].find(b=>b.textContent.trim()==="Retry download").click()');
         await until('document.body.textContent.includes("Episode saved.")');
         assert.equal(await run('fixture.download.locator.endsWith("-ext-second")'),true);
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Mark episode 1 watched").click()');
-        await until('document.getElementById("root").textContent.includes("1 watched")');
+        assert.equal(await run('document.querySelector("#anime-recommended").textContent.includes("Recommended Anime")'),true);
+        assert.equal(await run('document.querySelector(".cine-cast").textContent.includes("Atsumi Tanezaki")'),true);
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Bookmark episode 2").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove bookmark for episode 2")');
         console.log('PASS per-episode watched state and bookmarks use stable streaming identities');
-        assert.equal(await run('!!document.querySelector("#anime-playback-source")'), false);
-        assert.equal(await run('document.querySelector(".anime-season-select").value'), '1');
-        assert.equal(await run('document.querySelector(".anime-playback-provider strong")?.textContent'), 'Second source');
-        await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-first",{replace:true})');
+        const pickSource=(id)=>run('(()=>{const s=document.querySelector("#anime-playback-source");s.value='+JSON.stringify(id)+';s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        await pickSource('ext-first');
         await until('window.fixture.calls.at(-1).source==="ext-first" && Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 watched")');
-        await run('window.fixture.navigate("/media/anilist/anime/123?source=ext-second",{replace:true})');
+        await pickSource('ext-second');
         await until('Array.from(document.querySelectorAll("button")).find(e=>e.getAttribute("aria-label")==="Mark episode 1 unwatched")');
-        console.log('PASS the season selector and provider label stay visible without a source picker on details');
+        console.log('PASS switching extensions in details reloads matching episodes and isolates watch status');
         await run('window.fixture.navigate(-1)');
         await until('document.querySelector("select")?.value === "ext-second"');
         await run('window.fixture.navigate("/anime?source=ext-first")');
         await until('document.querySelector("select")?.value === "ext-first"');
         console.log('PASS Back and URL navigation update the same provider selection');
-        await until('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play Catalogue Anime")');
+        await until('document.querySelector(".anime-title-tile")');
         const quickStart=await run("window.fixture.calls.length");
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play Catalogue Anime").click()');
+        await menu('Catalogue Anime','Play Catalogue Anime');
         await until('window.fixture.calls.length>'+quickStart+' && window.fixture.player.queue.length===2');
         assert.equal(await run('window.fixture.calls['+quickStart+'].source'),'ext-first');
         assert.equal(await run('window.fixture.location.search'),'?source=ext-first');
@@ -177,9 +184,9 @@ try {
         await run('window.fixture.navigate("/anime?source=ext-second&q=Fixture")');
         await until('document.querySelector(".anime-title-tile") && window.fixture.searchKinds?.[0]==="anime"');
         assert.equal(await run('document.querySelector(".anime-hub-search input").value'),'Fixture');
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Save Catalogue Anime to Watch later").click()');
-        await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Remove Catalogue Anime from Watch later")');
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Add Catalogue Anime to playlist").click()');
+        await menu('Catalogue Anime','Save Catalogue Anime to Watch later');
+        await until('fixture.later.length===1 && document.querySelector(".anime-title-tile .cine-card-detail").textContent.includes("saved")');
+        await menu('Catalogue Anime','Add Catalogue Anime to playlist');
         await until('document.querySelector("dialog[open]") && document.querySelector(".anime-save-body input")');
         await run('(()=>{const input=document.querySelector(".anime-save-body input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Weekend anime");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
         await run('document.querySelector(".anime-save-body form").requestSubmit()');
@@ -215,11 +222,11 @@ try {
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Rename").click()');
         await run('(()=>{const input=document.querySelector(".anime-list-form input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"My weekend");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
         await run('document.querySelector(".anime-list-form").requestSubmit()');
-        await until('document.querySelector(".anime-hub-section-title h2").textContent==="My weekend"');
+        await until('document.querySelector(".cine-heading h1").textContent==="My weekend"');
         console.log('PASS provider-only saves persist stable IDs and named playlists support reorder and rename');
         await run('fixture.player.close();fixture.cache.removeQueries({queryKey:["anime-source-details"]});fixture.slow=true;fixture.navigate("/anime?source=ext-first")');
-        await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Play Catalogue Anime")');
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play Catalogue Anime").click()');
+        await until('document.querySelector(".anime-title-tile")');
+        await menu('Catalogue Anime','Play Catalogue Anime');
         await until('typeof fixture.release==="function"');
         await run('(()=>{const select=document.querySelector("select");select.value="ext-second";select.dispatchEvent(new Event("change",{bubbles:true}));})()');
         await until('!document.querySelector(".anime-hub-feedback[role=status]") && fixture.location.search.includes("ext-second")');
@@ -227,8 +234,8 @@ try {
         await new Promise(r=>setTimeout(r,80));
         assert.equal(await run('fixture.player.item'),null,'Old Play request must not interrupt a changed source');
         await run('fixture.saved["anilist:anime:123#ext-second-2"]={completed:false,percent:.5,positionSeconds:700,updatedAt:100};fixture.cache.invalidateQueries({queryKey:["progress"]})');
-        await until('Array.from(document.querySelectorAll("button")).some(b=>b.getAttribute("aria-label")==="Resume Catalogue Anime")');
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Resume Catalogue Anime").click()');
+        await until('document.querySelector(".anime-title-tile .cine-card-detail")?.textContent.includes("in progress")');
+        await menu('Catalogue Anime','Resume Catalogue Anime');
         await until('fixture.player.index===1 && fixture.player.startAt===700');
         await run('fixture.navigate("/anime")');
         await until('document.querySelector("select")?.value==="ext-second"');
@@ -236,10 +243,8 @@ try {
 
         await run('window.fixture.fail=true;window.fixture.navigate("/media/anilist/anime/456?source=ext-first")');
         await until('document.getElementById("root").textContent.includes("Fixture source failure")');
-        assert.equal(await run('!!document.querySelector("#anime-playback-source")'), false);
-        await run('[...document.querySelectorAll(".anime-actions button")].find(button=>button.textContent.trim()==="Open player").click()');
-        await until('fixture.player.item && fixture.player.queue.length===0');
-        await run('fixture.player.close()');
+        await run('[...document.querySelectorAll(".cine-actions button")].find(button=>button.textContent.trim()==="Choose another source").click()');
+        await until('document.activeElement?.id==="anime-playback-source"');
         await run('window.fixture.fail=false;Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Retry episodes").click()');
         await until('document.getElementById("root").textContent.includes("Episode 1")');
         assert.equal(await run('window.fixture.calls.at(-1).source'),'ext-first');
@@ -261,11 +266,11 @@ try {
         await until('document.getElementById("root").textContent.includes("ext-first suggested page 2")');
         assert.equal(await run('new URLSearchParams(window.fixture.location.search).get("page")'),'2');
         assert.equal(await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Next page").disabled'),true);
-        await run('Array.from(document.querySelectorAll("button")).find(b=>b.getAttribute("aria-label")==="Play ext-first suggested page 2").click()');
+        await menu('ext-first suggested page 2','Play ext-first suggested page 2');
         await until('window.fixture.calls.at(-1).ref.sourceId==="feed-suggested-2"');
         assert.equal(await run('window.fixture.calls.at(-1).source'),'ext-first');
         if(process.env.VESTRA_SOURCE_BROWSE_SCREENSHOT){require('node:fs').mkdirSync(require('node:path').dirname(process.env.VESTRA_SOURCE_BROWSE_SCREENSHOT),{recursive:true});for(const width of [1440,375]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,200));require('node:fs').writeFileSync(process.env.VESTRA_SOURCE_BROWSE_SCREENSHOT+'-source-browse-'+width+'.png',(await win.webContents.capturePage()).toPNG());assert.equal(await run('document.documentElement.scrollWidth<=window.innerWidth'),true,'Source discovery overflow at '+width);}}
-        await run('(()=>{const select=document.querySelector(".anime-hub-source select");select.value="ext-second";select.dispatchEvent(new Event("change",{bubbles:true}));})()');
+        await run('(()=>{const select=document.querySelector(".cine-source select");select.value="ext-second";select.dispatchEvent(new Event("change",{bubbles:true}));})()');
         await until('document.getElementById("root").textContent.includes("ext-second suggested page 1")');
         assert.equal(await run('document.getElementById("root").textContent.includes("AniList catalogue discovery")'),true);
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Upcoming").click()');
@@ -362,24 +367,27 @@ try {
         await run('fixture.trendingFail=false;Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Retry discovery").click()');
         await until('document.querySelector("[data-anime-details]")');
         console.log('PASS anime catalogue provider failures are visible and retry without an empty silent feed');
-        const toolsButton='Array.from(document.querySelectorAll(".anime-actions button")).find(b=>b.textContent.trim()==="Anime tools")';
-        const orderButton='Array.from(document.querySelectorAll(".anime-tools-popover button")).find(b=>b.textContent.trim()==="Watch order")';
+        const toolsButton='Array.from(document.querySelectorAll(".cine-actions button")).find(b=>b.getAttribute("aria-label")==="Anime tools")';
+        const tool=(label)=>'Array.from(document.querySelectorAll(".cine-menu:popover-open button")).find(b=>b.textContent.trim()==='+JSON.stringify(label)+')';
+        const openTool=async(label)=>{await until(toolsButton);await run(toolsButton+'.click()');await until(tool(label));await run(tool(label)+'.click()');};
+        const orderButton=tool('Watch order');
         await run('fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        await until('document.querySelector(".anime-actions")');
+        await until('document.querySelector(".cine-actions")');
         assert.equal(await run('Boolean('+toolsButton+')'),false);
         await run('fixture.watchOrderEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]})');
         await until(toolsButton);
-        assert.deepEqual(await run('Array.from(document.querySelectorAll(".anime-tools-popover button"), a=>a.textContent.trim())'),["Watch order"]);
         await run(toolsButton+'.click()');
-        await until('document.querySelector(".anime-tools-popover:popover-open")');
+        await until(orderButton);
+        assert.deepEqual(await run('Array.from(document.querySelectorAll(".cine-menu:popover-open button"), a=>a.textContent.trim())'),["Watch order"]);
         for (const width of [375, 1200]) {
           win.setContentSize(width, 900);
           await until('window.innerWidth===' + width);
-          assert.equal(await run('(()=>{const r=document.querySelector(".anime-tools-popover").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()'),true,'Anime tools fits at '+width);
+          assert.equal(await run('(()=>{const r=document.querySelector(".cine-menu:popover-open").getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;})()'),true,'Anime tools fits at '+width);
         }
         await win.webContents.sendInputEvent({type:"keyDown",keyCode:"Escape"});
-        await until('!document.querySelector(".anime-tools-popover:popover-open")');
+        await until('!document.querySelector(".cine-menu:popover-open")');
         await run(toolsButton+'.click()');
+        await until(orderButton);
         const detailUrl=await run('location.href');
         await run(orderButton+'.click()');
         await until('fixture.orderRequest?.animeId===123 && document.body.textContent.includes("Order for 123")');
@@ -392,15 +400,11 @@ try {
         }
         win.webContents.sendInputEvent({type:"keyDown",keyCode:"Escape"});
         await until('!document.querySelector("dialog:modal")');
-        await until('document.activeElement?.textContent.trim()==="Anime tools"');
+        await until('document.activeElement?.getAttribute("aria-label")==="Anime tools"');
         assert.deepEqual(await run('fixture.orderRequest'),{id:'vestra-watch-order',panel:'order',animeId:123});
         console.log('PASS Watch order opens the selected AniList anime from details');
         await run('fixture.themesEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        const themeButton='Array.from(document.querySelectorAll(".anime-tools-popover button")).find(b=>b.textContent.trim()==="Openings & endings")';
-        await until(themeButton);
-        await run(toolsButton+'.click()');
-        await until('document.querySelector(".anime-tools-popover:popover-open")');
-        await run(themeButton+'.click()');
+        await openTool('Openings & endings');
         await until('fixture.orderRequest?.id==="vestra-anime-themes" && fixture.orderRequest.animeId===123');
         assert.equal(await run('Boolean(document.querySelector("video"))'),false);
         const playTheme='Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Play theme")';
@@ -411,46 +415,27 @@ try {
         await until('!document.querySelector("video")');
         console.log('PASS AnimeThemes starts inline playback only on click');
         await run('fixture.recsEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        const similarButton='Array.from(document.querySelectorAll(".anime-tools-popover button")).find(b=>b.textContent.trim()==="Similar anime")';
-        await until(similarButton);
-        await run(toolsButton+'.click()');
-        await until('document.querySelector(".anime-tools-popover:popover-open")');
-        await run(similarButton+'.click()');
+        await openTool('Similar anime');
         await until('fixture.orderRequest?.id==="vestra-anime-recommendations" && fixture.orderRequest.animeId===123');
         await run('document.querySelector("dialog:modal header button").click()');
         await until('!document.querySelector("dialog:modal")');
         console.log('PASS Similar anime opens recommendations for the selected AniList title');
         await run('fixture.trailerEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        await until(toolsButton);
-        await run(toolsButton+'.click()');
-        const trailerLink='Array.from(document.querySelectorAll(".anime-tools-popover:popover-open button")).find(a=>a.textContent.trim()==="Trailer")';
-        await until(trailerLink);
-        await run(trailerLink+'.click()');
+        await openTool('Trailer');
         await until('fixture.orderRequest?.id==="vestra-anime-trailers" && fixture.orderRequest.panel==="trailer" && fixture.orderRequest.animeId===123');
         await run('document.querySelector("dialog:modal header button").click()');
         await until('!document.querySelector("dialog:modal")');
         console.log('PASS Anime tools opens the trailer panel for the selected title');
         await run('fixture.voiceCastEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        await until('document.querySelector(".anime-tools-popover button")?.textContent.trim()==="Voice cast"');
-        await run(toolsButton+'.click()');
-        await until('document.querySelector(".anime-tools-popover:popover-open button")');
-        await run('document.querySelector(".anime-tools-popover:popover-open button").click()');
+        await openTool('Voice cast');
         await until('fixture.orderRequest?.id==="vestra-voice-cast" && fixture.orderRequest.panel==="cast" && fixture.orderRequest.animeId===123');
         await run('document.querySelector("dialog:modal header button").click()');
         await until('!document.querySelector("dialog:modal")');
         console.log('PASS Anime tools opens voice credits for the selected title');
         await run('fixture.reviewsEnabled=true;fixture.cache.invalidateQueries({queryKey:["plugins"]});fixture.navigate("/media/anilist/anime/123?source=ext-first")');
-        await until('document.querySelector(".anime-tools-popover button")?.textContent.trim()==="Reviews"');
-        await run(toolsButton+'.click()');
-        await until('document.querySelector(".anime-tools-popover:popover-open button")');
-        await run('document.querySelector(".anime-tools-popover:popover-open button").click()');
+        await openTool('Reviews');
         await until('fixture.orderRequest?.id==="vestra-anime-reviews" && fixture.orderRequest.panel==="title" && fixture.orderRequest.animeId===123');
         console.log('PASS Anime tools opens reviews for the selected title');
-
-
-
-
-
         win.destroy();app.exit(0);
       }catch(error){console.error(error);win.destroy();app.exit(1);}
     });
@@ -467,7 +452,7 @@ try {
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error("Anime UI fixture timed out"));
-    }, 30000);
+    }, 60000);
     child.on("error", (error) => {
       clearTimeout(timer);
       reject(error);

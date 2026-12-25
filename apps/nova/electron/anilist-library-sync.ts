@@ -17,6 +17,7 @@ import {
   type AniListRemoteEntry,
 } from "../shared/anilist-sync";
 import { changeKey } from "./anilist-sync";
+import { OFFLINE_MANGA_SOURCE } from "../shared/offline-downloads";
 
 export const toAniListStatus = {
   planned: "PLANNING",
@@ -135,6 +136,7 @@ export class AniListLibrarySync implements AniListSyncEvents {
     saved: boolean,
     progress?: number,
   ) {
+    if (source === OFFLINE_MANGA_SOURCE) return;
     await this.queue({
       type: "MANGA",
       source,

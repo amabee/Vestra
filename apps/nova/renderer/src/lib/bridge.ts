@@ -913,7 +913,7 @@ export const bridge = {
     trending: async (kind: MediaKind): Promise<TrendingGroup[]> =>
       (await raw().media.trending(kind)) as TrendingGroup[],
 
-    details: async (item: MediaItem): Promise<MediaDetails | null> =>
+    details: async (item: MediaRef): Promise<MediaDetails | null> =>
       (await raw().media.details(item)) as MediaDetails | null,
 
     streamQualities: async (locator: string) =>
@@ -921,7 +921,7 @@ export const bridge = {
         await raw().media.streamQualities(locator),
       ),
     resolvePlayback: async (
-      item: MediaItem,
+      item: MediaRef,
       source?: string,
     ): Promise<PlaybackSource[]> =>
       unwrapPlaybackReply<PlaybackSource[]>(

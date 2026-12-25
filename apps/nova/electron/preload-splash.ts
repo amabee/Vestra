@@ -7,6 +7,7 @@ if (process.isMainFrame)
     continue: () => ipcRenderer.invoke("startup:continue"),
     retry: () => ipcRenderer.invoke("startup:retry"),
     quit: () => ipcRenderer.invoke("startup:quit"),
+    finished: () => ipcRenderer.invoke("startup:finished"),
     onChanged: (listener: (value: unknown) => void) => {
       const handler = (_event: Electron.IpcRendererEvent, value: unknown) =>
         listener(value);

@@ -9,12 +9,8 @@ import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import { AppShell } from "@/components/chrome/app-shell";
 import { BrowseRoute } from "@/routes/browse";
 import { DetailRoute } from "@/routes/detail";
-import {
-  HistoryRoute,
-  LibraryRoute,
-  SearchRoute,
-  WatchlistRoute,
-} from "@/routes/collections";
+import { SearchRoute } from "@/routes/collections";
+import { LibraryRoute } from "@/routes/library";
 import { PluginsRoute } from "@/routes/plugins";
 import { ExtensionsRoute } from "@/routes/extensions";
 import { HomeRoute } from "@/routes/home";
@@ -69,38 +65,26 @@ const router = createHashRouter([
       { path: "discover", element: <DiscoverRoute /> },
       {
         path: "anime",
-        element: (
-          <BrowseRoute
-            kind="anime"
-            title="Anime"
-            lead="Seasonal and trending, straight from AniList."
-          />
-        ),
+        element: <BrowseRoute kind="anime" />,
       },
       {
         path: "films",
-        element: (
-          <BrowseRoute
-            kind="movie"
-            title="Films"
-            lead="Feature films, catalogued from the sources you have configured."
-          />
-        ),
+        element: <BrowseRoute kind="movie" />,
       },
       {
         path: "series",
-        element: (
-          <BrowseRoute
-            kind="tv"
-            title="TV Shows"
-            lead="Television and long-form, across every configured source."
-          />
-        ),
+        element: <BrowseRoute kind="tv" />,
       },
       { path: "library", element: <LibraryRoute /> },
       { path: "manga", element: <MangaRoute /> },
-      { path: "watchlist", element: <WatchlistRoute /> },
-      { path: "history", element: <HistoryRoute /> },
+      {
+        path: "watchlist",
+        element: <Navigate to="/library?list=planned" replace />,
+      },
+      {
+        path: "history",
+        element: <Navigate to="/library?list=history" replace />,
+      },
       { path: "plugins", element: <PluginsRoute /> },
       { path: "extensions", element: <ExtensionsRoute /> },
       { path: "sources", element: <Navigate to="/extensions" replace /> },

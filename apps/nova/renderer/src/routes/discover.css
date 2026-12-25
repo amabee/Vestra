@@ -1,0 +1,51 @@
+/* Discover. The page frame, hero and cards come from the anime browse styles. */
+
+.discover-genre {
+  position: relative;
+  flex: 0 0 clamp(10.5rem, 15vw, 15rem);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--color-base-300);
+  box-shadow: 0 10px 26px #0004;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: transform 260ms var(--cine-ease);
+}
+.discover-genre:hover {
+  transform: translateY(-3px);
+}
+.discover-genre img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.discover-genre::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(20deg, #000d, #0007 42%, #0001 80%);
+  box-shadow:
+    inset 0 0 0 1px #ffffff17,
+    inset 0 1px 0 #ffffff2e;
+}
+.discover-genre .hub-poster-fallback {
+  display: none;
+}
+.discover-genre > span:last-child {
+  position: absolute;
+  z-index: 1;
+  inset: auto 1rem 0.8rem;
+  color: #fff;
+  font-size: 1.0625rem;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  text-align: start;
+  text-shadow: 0 1px 10px #000a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-genre {
+    transition: none;
+  }
+}

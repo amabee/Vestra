@@ -550,7 +550,7 @@ function InterfaceSettings({
         </Setting>
         <Setting
           label="Accent color"
-          description="Vestra's original vermillion, or your own accent."
+          description="Vestra's neutral default, or your own accent."
         >
           <select
             aria-label="Accent color"
@@ -569,7 +569,7 @@ function InterfaceSettings({
             {ACCENT_PRESETS.map((accent) => (
               <option key={accent} value={accent}>
                 {accent === "vestra"
-                  ? "Vestra vermillion"
+                  ? "Vestra neutral"
                   : accent[0]!.toUpperCase() + accent.slice(1)}
               </option>
             ))}
@@ -597,14 +597,6 @@ function InterfaceSettings({
             <option value="large">Large</option>
           </select>
         </Setting>
-        <Switch
-          label="Show navigation labels"
-          description="Expand the icon rail into a labeled sidebar."
-          checked={value.sidebarLabels}
-          onChange={(sidebarLabels) =>
-            update({ appearance: { sidebarLabels } })
-          }
-        />
         <Switch
           label="Glass effects"
           description="Use blurred surfaces behind floating controls."

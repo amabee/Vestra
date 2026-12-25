@@ -13,9 +13,63 @@
   <body>
     <main class="splash" aria-labelledby="heading">
       <h1 id="heading" class="sr-only">Starting Vestra Nova</h1>
-      <div class="scenery" aria-hidden="true"></div>
-      <img class="character" alt="" aria-hidden="true" />
-      <div class="wash" aria-hidden="true"></div>
+      <div class="stage">
+        <div class="art" aria-hidden="true">
+          <div class="scene">
+            <div class="backdrop"><div class="flip"><div class="scenery"></div></div></div>
+            <div class="moon"></div>
+            <div class="sky"></div>
+            <div class="drift drift-far"></div>
+            <div class="dim"></div>
+            <div class="companion"><div class="flip"><img class="character" alt="" /></div></div>
+            <div class="shade"></div>
+          </div>
+          <div class="drift drift-near"></div>
+          <div class="streak"></div>
+          <div class="spark"></div>
+          <div class="ledge">
+            <div class="perch">
+              <img class="mascot" src="./src/resources/startup/mascot.webp" alt="" />
+              <i class="landed"></i>
+            </div>
+          </div>
+          <div class="wordmark">
+            <span>V</span><span>e</span><span>s</span><span>t</span><span>r</span><span>a</span>
+          </div>
+          <div class="track">
+            <div class="fill"></div>
+            <i class="marker"></i><i class="marker"></i><i class="marker"></i><i class="marker"></i>
+            <div class="runner">
+              <div class="star">
+                <svg viewBox="-20 -20 40 40">
+                  <path d="M0-19 3.6-3.6 19 0 3.6 3.6 0 19-3.6 3.6-19 0-3.6-3.6Z" />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="splash-bottom">
+          <p id="message" role="status">Loading your setup</p>
+          <span id="version"></span>
+        </footer>
+      </div>
+      <progress
+        id="progress"
+        class="sr-only"
+        max="4"
+        value="0"
+        aria-label="Startup tasks completed"
+      ></progress>
+      <ol class="sr-only" aria-label="Startup progress">
+        <li data-step="config">Your setup <small>Loading</small></li>
+        <li data-step="cache">Saved stories <small>Next</small></li>
+        <li data-step="extensions">Your sources <small>Next</small></li>
+        <li data-step="updates">App updates <small>Next</small></li>
+      </ol>
+      <div class="actions">
+        <button id="continue" class="primary-button" hidden>Open Nova</button>
+        <button id="retry" class="primary-button" hidden>Restart Nova</button>
+      </div>
       <header class="splash-top">
         <button id="quit" class="icon-button" aria-label="Quit Vestra" title="Quit Vestra">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
@@ -23,30 +77,6 @@
           </svg>
         </button>
       </header>
-      <img
-        class="mascot"
-        src="./src/resources/startup/vestra-wordmark.webp"
-        alt=""
-        aria-hidden="true"
-      />
-      <footer class="splash-bottom">
-        <div class="splash-status">
-          <p id="message" role="status">Loading your setup</p>
-          <span id="count" aria-hidden="true">0 of 4</span>
-        </div>
-        <progress id="progress" max="4" value="0" aria-label="Startup tasks completed"></progress>
-        <ol class="sr-only" aria-label="Startup progress">
-          <li data-step="config">Your setup <small>Loading</small></li>
-          <li data-step="cache">Saved stories <small>Next</small></li>
-          <li data-step="extensions">Your sources <small>Next</small></li>
-          <li data-step="updates">App updates <small>Next</small></li>
-        </ol>
-        <span id="version" class="sr-only">Vestra Nova</span>
-        <div class="actions">
-          <button id="continue" class="primary-button" hidden>Open Nova</button>
-          <button id="retry" class="primary-button" hidden>Restart Nova</button>
-        </div>
-      </footer>
       <noscript><p>Startup couldn’t load. Close and restart Nova.</p></noscript>
     </main>
     <script type="module" src="/src/splash/splash.ts"></script>

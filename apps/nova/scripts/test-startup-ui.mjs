@@ -58,6 +58,7 @@ async function runner(config) {
     const run = (code) => splash.webContents.executeJavaScript(code);
     assert.deepEqual(await run("Object.keys(novaStartup).sort()"), [
       "continue",
+      "finished",
       "onChanged",
       "quit",
       "retry",
@@ -65,6 +66,8 @@ async function runner(config) {
     ]);
     assert.equal(await run("typeof vestra"), "undefined");
     assert.equal(await run("novaStartup.continue()"), false);
+    await run("novaStartup.finished()");
+    assert.equal(main.isVisible(), false, "The splash cannot reveal the app before startup is ready");
     await run("document.fonts.ready");
     assert.equal(
       await run("document.querySelector('.mascot').naturalWidth>0"),
@@ -102,6 +105,8 @@ async function runner(config) {
     await loadMonth(11);
     assert.equal(await run("document.documentElement.dataset.christmas"), "on");
     assert.equal(await run("document.querySelector('.character').src.includes('christmas-traveler')"), true);
+    await new Promise((resolve) => setTimeout(resolve, 2600));
+    assert.equal(await run("document.querySelectorAll('.flake').length"), 48, "December has snow");
     await fs.mkdir(config.captures, { recursive: true });
     await fs.writeFile(
       path.join(config.captures, "splash-christmas.png"),
@@ -116,9 +121,17 @@ async function runner(config) {
     start.gate.step("cache", "loading");
     start.gate.step("extensions", "loading");
     start.gate.update("checking");
-    await new Promise((resolve) => setTimeout(resolve, 460));
-    assert.equal(await run("document.documentElement.dataset.theme"), "dark");
-    assert.equal(await run("document.querySelector('#count').textContent"), "1 of 4");
+    await new Promise((resolve) => setTimeout(resolve, 3600));
+    assert.equal(await run("document.documentElement.dataset.motion"), "system");
+    assert.equal(await run("document.querySelector('#progress').value"), 1);
+    assert.equal(await run("document.querySelectorAll('.marker[data-lit]').length"), 1, "One finished step lights one marker");
+    assert.equal(await run("document.querySelectorAll('.flake').length"), 22);
+    assert.equal(await run(`document.fonts.check('760 100px "Mona Sans Variable"')`), true);
+    assert.equal(
+      await run("(()=>{const s=document.querySelector('.star').getBoundingClientRect(),t=document.querySelector('.track').getBoundingClientRect();return Math.abs(s.left-(t.left+t.width/4))<2})()"),
+      true,
+      "The star sits at the end of the filled bar",
+    );
     await fs.mkdir(config.captures, { recursive: true });
     await fs.writeFile(
       path.join(config.captures, "splash-desktop.png"),
@@ -142,6 +155,14 @@ async function runner(config) {
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(await run("document.querySelector('#retry').hidden"), false);
+    assert.equal(
+      await run("document.querySelector('#retry').getBoundingClientRect().bottom<document.querySelector('.track').getBoundingClientRect().top"),
+      true,
+    );
+    await fs.writeFile(
+      path.join(config.captures, "splash-error.png"),
+      (await splash.webContents.capturePage()).toPNG(),
+    );
     assert.equal(await run("novaStartup.continue()"), false);
     // A compromised splash document with the full main preload still has no privileged access.
     const rogue = new BrowserWindow({
@@ -174,19 +195,59 @@ async function runner(config) {
       { features: [{ name: "prefers-reduced-motion", value: "reduce" }] },
     );
     start.gate.setAppearance({ theme: "light", reducedMotion: true });
-    assert.equal(await run("getComputedStyle(document.querySelector('.mascot')).transform"), "none");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.equal(await run("document.documentElement.dataset.motion"), "reduced");
+    assert.equal(await run("getComputedStyle(document.querySelector('.perch')).transform"), "none");
+    assert.equal(await run("getComputedStyle(document.querySelector('.scene')).clipPath"), "none");
+    assert.equal(await run("document.querySelectorAll('.flake').length"), 0);
+    await fs.writeFile(
+      path.join(config.captures, "splash-still.png"),
+      (await splash.webContents.capturePage()).toPNG(),
+    );
     splash.webContents.debugger.detach();
     await main.webContents.executeJavaScript("vestra.startup.ready(0)");
     assert.equal(start.gate.snapshot().canContinue, true);
     assert.equal(main.isVisible(), false);
     start.gate.update("offline");
     start.gate.step("extensions", "ready");
-    assert.equal(main.isVisible(), true);
-    assert.equal(splash.isDestroyed(), true);
+    const waitFor = async (check, label, ms) => {
+      const until = Date.now() + ms;
+      while (!check()) {
+        assert.ok(Date.now() < until, label);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    };
+    await waitFor(() => main.isVisible(), "Reduced motion opens the app at once", 800);
+    await waitFor(() => splash.isDestroyed(), "The splash closes after handing over", 800);
     console.log(
       "PASS real splash: mascot and offline fonts, progress and error states, responsive layout, seasonal art, reduced motion, early-handoff guard and restricted preload/IPC",
     );
     start.gate.dispose();
+    // With motion: a fast start still finishes the intro, then fades over the app.
+    main.hide();
+    for (const channel of ["state", "continue", "quit", "finished", "retry", "renderer-ready"])
+      require("electron").ipcMain.removeHandler("startup:" + channel);
+    const again = createStartupWindow({
+      icon: config.icon,
+      rendererRoot: config.rendererRoot,
+      main: () => main,
+    });
+    await again.shown;
+    const shownAt = Date.now();
+    const second = BrowserWindow.getAllWindows().find((win) => win !== main);
+    again.gate.setAppearance({ theme: "dark", reducedMotion: false });
+    again.gate.step("config", "ready");
+    again.gate.step("extensions", "ready");
+    again.gate.update("current");
+    again.gate.rendererReady(0);
+    assert.equal(again.gate.snapshot().opened, true);
+    assert.equal(main.isVisible(), false, "The intro finishes before the app appears");
+    await waitFor(() => main.isVisible(), "The ending hands over by itself", 3300);
+    const waited = Date.now() - shownAt;
+    assert.equal(second.isDestroyed(), false, "The splash fades over the visible app");
+    await waitFor(() => second.isDestroyed(), "The fade ends", 1000);
+    console.log("PASS animated handoff on an instant start, app visible after " + waited + " ms");
+    again.gate.dispose();
     main.destroy();
     app.exit(0);
   } catch (error) {

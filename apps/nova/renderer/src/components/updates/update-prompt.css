@@ -78,7 +78,7 @@
 
 .nova-update-hero h2 {
   margin: 0 0 0.85rem;
-  font: clamp(2rem, 5vw, 3rem)/1 var(--font-serif);
+  font: 620 clamp(2rem, 5vw, 3rem)/1 var(--font-serif);
   letter-spacing: -0.025em;
 }
 

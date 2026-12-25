@@ -16,9 +16,7 @@ export const preferenceGroups = [
   {
     title: "Navigation & layout",
     fields: [
-      ["expandSidebarOnHover", "Expand sidebar on hover"],
-      ["opaqueSidebar", "Disable sidebar transparency"],
-      ["hideTopNavbar", "Hide top navbar search"],
+      ["hideTopNavbar", "Hide search in the top menu"],
       ["removeGenreSelector", "Remove genre selector"],
     ],
   },
@@ -444,21 +442,6 @@ export function AppearancePreferences({ settings: s, update }: Props) {
       {preferenceGroups.map((group) => (
         <section className="settings-section" key={group.title}>
           <h3 className="font-serif text-2xl">{group.title}</h3>
-          {group.title === "Navigation & layout" && (
-            <PreferenceRow label="Navigation layout">
-              <select
-                aria-label="Navigation layout"
-                className="select"
-                value={a.navigationLayout}
-                onChange={(event) =>
-                  set("navigationLayout", event.target.value)
-                }
-              >
-                <option value="dock">Mono Dock</option>
-                <option value="sidebar">Sidebar</option>
-              </select>
-            </PreferenceRow>
-          )}
           {group.fields.map(([key, label]) => (
             <Toggle
               key={key}
@@ -480,7 +463,7 @@ export function AppearancePreferences({ settings: s, update }: Props) {
         />
         <PreferenceRow
           label="Unpinned menu items"
-          description="Move selected destinations into the More menu. Home and Settings stay reachable."
+          description="Move selected destinations from the top menu into the profile menu."
         >
           <select
             className="select h-36"
@@ -495,17 +478,12 @@ export function AppearancePreferences({ settings: s, update }: Props) {
             }
           >
             {[
-              "discover",
-              "schedule",
               "anime",
               "manga",
               "films",
               "series",
               "downloads",
               "library",
-              "watchlist",
-              "history",
-              "extensions",
             ].map((v) => (
               <option key={v} value={`/${v}`}>
                 {v}

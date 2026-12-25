@@ -1,27 +1,65 @@
-import { PluginToolDialog } from "../plugins/PluginToolDialog";
-import { MediaBanner, MediaPageBackground } from "../media/media-banner";
-import { AniListListControl } from "../media/anilist-list-control";
-import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { MangaUnreadBadge } from "../media/completion-badges";
-import { useSettings } from "@/lib/queries";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  BookOpen,
-  Download,
   Bookmark,
-  ChevronRight,
-  Search,
-  ListFilter,
+  BookOpen,
+  Check,
+  Download,
+  ExternalLink,
+  Plus,
   RefreshCw,
+  Sparkles,
+  Undo2,
 } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+
+import { MoreMenu } from "@/components/ui/more-menu";
 import { bridge } from "@/lib/bridge";
-import type { ReaderImages } from "@/lib/reader-images";
 import { chapterSequence } from "@/lib/manga-reader";
+import { useSettings } from "@/lib/queries";
+import type { ReaderImages } from "@/lib/reader-images";
+import type { MangaBook, MangaChapter } from "../../../../shared/manga";
+import { mediaBannerPresentation } from "../../../../shared/media-appearance";
 import { OFFLINE_MANGA_SOURCE } from "../../../../shared/offline-downloads";
-import type { MangaBook } from "../../../../shared/manga";
-import "./manga-details.css";
+import { AniListListControl } from "../media/anilist-list-control";
+import { CineHero, CineTitle } from "../media/cine-hero";
+import { MangaUnreadBadge } from "../media/completion-badges";
+import { PluginToolDialog } from "../plugins/PluginToolDialog";
+import { useMangaImage } from "./manga-feature";
+import "../media/anime-workspace.css";
+import "./manga.css";
+
+const PAGE = 60;
+const statuses: Record<string, string> = {
+  RELEASING: "Ongoing",
+  FINISHED: "Completed",
+  NOT_YET_RELEASED: "Not released yet",
+  CANCELLED: "Cancelled",
+  HIATUS: "On hiatus",
+};
+const origins: Record<string, string> = {
+  JP: "Manga",
+  KR: "Manhwa",
+  CN: "Manhua",
+};
+
+/** Sources often repeat the number in the title: "Chapter 12: Arrival". */
+function chapterText({ chapter, title, index }: MangaChapter) {
+  if (!/^\d/.test(chapter))
+    return { heading: title || chapter || `Chapter ${index + 1}`, name: "" };
+  const number = chapter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const name = title
+    .replace(
+      new RegExp(
+        `^(?:ch(?:apter)?\\.?\\s*)?${number}(?![\\d.])\\s*[:\\-–—]?\\s*`,
+        "i",
+      ),
+      "",
+    )
+    .trim();
+  return { heading: `Chapter ${chapter}`, name };
+}
 
 type Shared = {
   provider: string;
@@ -33,6 +71,8 @@ type Shared = {
   saving: boolean;
   onBookmark: () => void;
   onBack: () => void;
+  /** The page Back returns to. */
+  backLabel?: string;
   onRead: (chapter?: string) => void;
   onSearch: (title: string) => void;
   fallbackTitle?: string;
@@ -95,11 +135,12 @@ export function MangaDetailsPage({
     retry: false,
   });
   const [filter, setFilter] = useState("");
-  const [limit, setLimit] = useState(50);
+  const [limit, setLimit] = useState(PAGE);
   const data = info.data;
   const mangaId = catalogueId ?? data?.id;
-  const mangaToolsMenu = useRef<HTMLDetailsElement>(null);
-  const mangaToolsButton = useRef<HTMLElement>(null);
+  const toolsMenu = useRef<HTMLSpanElement>(null);
+  const chapterList = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [selectedTool, setSelectedTool] = useState<{
     id: string;
     panelId: string;
@@ -129,23 +170,14 @@ export function MangaDetailsPage({
     retry: false,
   });
   const backgroundHandle = artwork.data?.cover || book?.cover || data?.cover;
-  const backgroundArt = useQuery({
-    queryKey: ["manga-cover", backgroundHandle],
-    queryFn: () => props.images.load(backgroundHandle!),
-    enabled: !!backgroundHandle,
-    staleTime: Infinity,
-    retry: false,
-  });
-  const bannerArt = useQuery({
-    queryKey: ["manga-cover", data?.banner],
-    queryFn: () => props.images.load(data!.banner!),
-    enabled:
-      !!data?.banner &&
-      (settings?.appearance.mediaBannerAppearance !== "hide" ||
-        !!settings?.appearance.mediaBlurredBackground),
-    staleTime: Infinity,
-    retry: false,
-  });
+  const banner = settings
+    ? mediaBannerPresentation(settings.appearance, !!data?.banner)
+    : null;
+  const coverArt = useMangaImage(props.images, backgroundHandle);
+  const bannerArt = useMangaImage(
+    props.images,
+    banner && !banner.hidden ? data?.banner : undefined,
+  );
   const ordered = chapterSequence(chapters.data ?? [], "", "");
   const filtered = ordered.filter((chapter) =>
     `${chapter.title} ${chapter.chapter}`
@@ -153,76 +185,50 @@ export function MangaDetailsPage({
       .includes(filter.toLowerCase()),
   );
   const displayChapters = newest ? [...filtered].reverse() : filtered;
-  const facts: [string, string][] = [];
-  if (data?.status)
-    facts.push(["Status", data.status.replaceAll("_", " ").toLowerCase()]);
-  if (data?.year) facts.push(["Year", String(data.year)]);
-  if (data?.score != null)
-    facts.push(["Rating", `${(data.score / 10).toFixed(1)} / 10`]);
-  if (data?.chapters != null)
-    facts.push(["Catalogue chapters", String(data.chapters)]);
-  if (data?.volumes != null) facts.push(["Volumes", String(data.volumes)]);
+  const current = ordered.find(
+    (chapter) => chapter.id === progress.data?.chapterId,
+  );
+  const score =
+    data?.score != null && !settings?.privacy.hideAudienceScores
+      ? `${(data.score / 10).toFixed(1)} / 10`
+      : null;
+  const type = data && (origins[data.origin ?? ""] ?? "Manga");
+  const status = data?.status
+    ? (statuses[data.status] ?? data.status.replaceAll("_", " ").toLowerCase())
+    : null;
+  const otherTitles = (data?.titles ?? [])
+    .filter((name) => name && name !== title)
+    .slice(0, 4);
+  const about = [
+    ["Type", type],
+    ["Status", status],
+    ["First published", data?.year],
+    ["Chapters", data?.chapters],
+    ["Volumes", data?.volumes],
+    ["Genres", data?.genres.join(", ")],
+    ["Also known as", otherTitles.join(", ")],
+  ].filter((row): row is [string, string | number] => !!row[1]);
+  const showAll = (value: string) => {
+    setFilter(value);
+    setLimit(PAGE);
+  };
+  const finding = props.resolving || (!!book && chapters.isPending);
   return (
-    <article className="manga-info" data-manga-details>
-      <MediaPageBackground image={bannerArt.data ?? backgroundArt.data} />
-      <nav className="manga-info__nav" aria-label="Manga navigation">
-        <button
-          className="btn btn-ghost manga-info__back"
-          onClick={props.onBack}
-        >
-          <ArrowLeft className="size-4" />
-          Library
-        </button>
-        <span className="manga-info__provider">
-          <BookOpen className="size-4" />
-          {props.provider ? props.sourceName : "No reading source selected"}
-        </span>
-      </nav>
-      <MediaBanner
-        className="manga-info__banner"
+    <article className="cine-page manga-info" data-manga-details>
+      <CineHero
+        label={title}
         backdrop={bannerArt.data}
-        fallback={backgroundArt.data}
-      />
-      {(catalogueId || book) && (
-        <AniListListControl
-          type="MANGA"
-          source={catalogueId || data?.id ? "anilist" : props.provider}
-          id={String(catalogueId || data?.id || book!.id)}
-          title={title}
-        />
-      )}
-      {settings?.privacy.mangaUnreadCount && book && (
-        <div className="manga-completion-controls">
-          <MangaUnreadBadge provider={props.provider} bookId={book.id} />
-          <span className="text-xs text-base-content/50">
-            Reconcile chapter history without changing your reading position:
-          </span>
-          <button
-            className="btn btn-sm"
-            disabled={mark.isPending || !chapters.data}
-            onClick={() => mark.mutate(true)}
-          >
-            Mark all chapters read
-          </button>
-          <button
-            className="btn btn-sm btn-ghost"
-            disabled={mark.isPending || !chapters.data}
-            onClick={() => mark.mutate(false)}
-          >
-            Mark all chapters unread
-          </button>
-          {mark.error && <p role="alert">{mark.error.message}</p>}
-        </div>
-      )}
-      <div className="manga-info__layout">
-        <aside
-          className="manga-info__publication"
-          aria-label="Cover and publication"
-        >
+        poster={
+          // The cover is only a stand-in once the wide artwork is ruled out.
+          banner?.hidden || info.isLoading || (data?.banner && !bannerArt.error)
+            ? null
+            : coverArt.data
+        }
+        cover={
           <div className="manga-info__art">
             <InformationCover
-              key={artwork.data?.cover || book?.cover || data?.cover || "empty"}
-              handle={artwork.data?.cover || book?.cover || data?.cover}
+              key={backgroundHandle || "empty"}
+              handle={backgroundHandle}
               fallback={data?.cover}
               title={title}
               images={props.images}
@@ -236,409 +242,489 @@ export function MangaDetailsPage({
               }
             />
           </div>
-          {!!facts.length && (
-            <dl className="manga-info__facts">
-              {facts.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
+        }
+        blurred={banner?.blurred}
+        opacity={
+          settings &&
+          settings.appearance.bannerOpacity * (banner?.dimmed ? 0.05 : 1)
+        }
+        position={settings?.appearance.bannerPosition}
+        size={banner?.size}
+      >
+        <button type="button" className="cine-back" onClick={props.onBack}>
+          <ArrowLeft size={17} aria-hidden="true" />
+          {props.backLabel ?? "Manga"}
+        </button>
+        <CineTitle>{title}</CineTitle>
+        {data && (
+          <p className="manga-facts">
+            {[
+              type,
+              data.year,
+              status,
+              score,
+              data.genres.slice(0, 3).join(", "),
+            ]
+              .filter(Boolean)
+              .map((fact) => (
+                <span key={fact}>{fact}</span>
               ))}
-            </dl>
-          )}
-          {info.isPending && (!!catalogueId || !!book) && (
-            <div className="manga-info__skeleton" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
-          )}
-        </aside>
-        <div className="manga-info__content">
-          <header className="manga-info__heading">
-            <h1>{title}</h1>
-            {!!data?.genres.length && (
-              <div className="manga-info__genres">
-                {data.genres.map((genre) => (
-                  <span key={genre}>{genre}</span>
-                ))}
-              </div>
+            {book && (
+              <MangaUnreadBadge provider={props.provider} bookId={book.id} />
             )}
-            <div className="manga-info__actions">
-              {mangaId && mangaTools.length > 0 && (
-                <details className="dropdown" ref={mangaToolsMenu}>
-                  <summary className="btn btn-ghost" ref={mangaToolsButton}>
-                    Manga tools
-                  </summary>
-                  <ul
-                    className="menu dropdown-content z-20 w-max max-w-xs rounded-box border rule bg-base-200 p-2 shadow-lg"
-                    aria-label="Manga tools"
-                  >
-                    {mangaTools.map(({ plugin, panel }) => (
-                      <li key={plugin + ":" + panel.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (mangaToolsMenu.current)
-                              mangaToolsMenu.current.open = false;
-                            mangaToolsButton.current?.focus();
-                            setSelectedTool({
-                              id: plugin,
-                              panelId: panel.id,
-                              label: panel.title,
-                              mangaId,
-                            });
-                          }}
-                        >
-                          {panel.title}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-              {props.provider ? (
-                <button
-                  className="btn btn-primary"
-                  disabled={
-                    !book ||
-                    chapters.isPending ||
-                    !ordered.length ||
-                    !!progress.error ||
-                    progress.isPending
-                  }
-                  onClick={() => props.onRead()}
-                >
-                  <BookOpen className="size-4" />
-                  {progress.data ? "Continue reading" : "Start reading"}
-                </button>
-              ) : props.sourceChoices ? null : (
-                <Link className="btn btn-primary" to="/extensions">
-                  Add a reading source
-                </Link>
-              )}
-              <button
-                className="btn btn-ghost"
-                aria-label={
-                  props.saved
-                    ? `Remove bookmark for ${title}`
-                    : `Bookmark ${title}`
-                }
-                aria-pressed={props.saved}
-                disabled={props.saving || (!book && !data)}
-                onClick={props.onBookmark}
-              >
-                <Bookmark
-                  className="size-4"
-                  fill={props.saved ? "currentColor" : "none"}
-                />
-                {props.saving
-                  ? "Saving…"
-                  : props.saved
-                    ? "Bookmarked"
-                    : "Bookmark"}
-              </button>
-            </div>
-          </header>
-          <section className="manga-info__about" aria-label="Manga synopsis">
-            {info.isPending && (!!catalogueId || !!book) ? (
-              <div role="status" className="manga-info__skeleton">
-                <span className="sr-only">Loading information…</span>
-                <i />
-                <i />
-                <i />
-              </div>
-            ) : info.error ? (
-              <div role="alert" className="manga-info__notice">
-                Catalogue information could not load.{" "}
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => void info.refetch()}
-                >
-                  Retry information
-                </button>
-              </div>
-            ) : data?.description ? (
-              <p className="manga-info__synopsis">{data.description}</p>
-            ) : (
-              <p className="manga-info__notice">
-                A synopsis is not available for this title.
-              </p>
-            )}
-            {data && (
-              <p className="manga-info__credit">
-                Publication information from AniList
-              </p>
-            )}
-          </section>
-          <section
-            className="manga-info__section"
-            aria-label="Manga chapters"
-            aria-busy={props.resolving || (!!book && chapters.isPending)}
+          </p>
+        )}
+        {info.isLoading && (
+          <div
+            className="cine-hero-loading manga-info__loading"
+            role="status"
+            aria-label="Loading information"
           >
-            <div className="manga-info__section-head flex-wrap gap-2">
-              <h2>Chapters</h2>
-              {book && chapters.data && <span>{ordered.length} available</span>}
-              {props.onChooseSource && (
+            <span />
+          </div>
+        )}
+        {info.error && (
+          <p role="alert" className="cine-hero-error">
+            Catalogue information could not load.{" "}
+            <button
+              type="button"
+              className="cine-more-text"
+              onClick={() => void info.refetch()}
+            >
+              Retry information
+            </button>
+          </p>
+        )}
+        {data?.description && (
+          <>
+            <p className={`cine-lead ${expanded ? "" : "cine-clamp"}`}>
+              {data.description}
+            </p>
+            {data.description.length > 210 && (
+              <button
+                type="button"
+                className="cine-more-text"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((value) => !value)}
+              >
+                {expanded ? "Show less" : "Read more"}
+              </button>
+            )}
+          </>
+        )}
+        <div className="cine-actions">
+          {props.sourceChoices ? (
+            <button
+              type="button"
+              className="cine-pill manga-pill"
+              onClick={() =>
+                chapterList.current?.scrollIntoView({ block: "start" })
+              }
+            >
+              Choose a source
+            </button>
+          ) : !props.provider ? (
+            <Link className="cine-pill" to="/extensions">
+              <Plus size={20} aria-hidden="true" />
+              Add a manga source
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="cine-pill"
+              disabled={
+                !book ||
+                chapters.isPending ||
+                !ordered.length ||
+                !!progress.error ||
+                progress.isPending
+              }
+              onClick={() => props.onRead()}
+            >
+              <BookOpen size={20} aria-hidden="true" />
+              {finding
+                ? "Finding chapters…"
+                : !ordered.length
+                  ? "No chapters to read"
+                  : !progress.data
+                    ? "Start reading"
+                    : current && /^\d/.test(current.chapter)
+                      ? `Continue chapter ${current.chapter}`
+                      : "Continue reading"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="cine-round"
+            aria-label={
+              props.saved ? `Remove bookmark for ${title}` : `Bookmark ${title}`
+            }
+            title={props.saved ? "Remove bookmark" : "Bookmark"}
+            aria-pressed={props.saved}
+            disabled={props.saving || (!book && !data)}
+            onClick={props.onBookmark}
+          >
+            <Bookmark
+              size={20}
+              fill={props.saved ? "currentColor" : "none"}
+              aria-hidden="true"
+            />
+          </button>
+          {mangaId && mangaTools.length > 0 && (
+            <span ref={toolsMenu} className="contents">
+              <MoreMenu
+                label="Manga tools"
+                icon={<Sparkles size={20} aria-hidden="true" />}
+              >
+                {mangaTools.map(({ plugin, panel }) => (
+                  <button
+                    key={`${plugin}:${panel.id}`}
+                    type="button"
+                    data-close
+                    onClick={() =>
+                      setSelectedTool({
+                        id: plugin,
+                        panelId: panel.id,
+                        label: panel.title,
+                        mangaId,
+                      })
+                    }
+                  >
+                    {panel.title}
+                  </button>
+                ))}
+              </MoreMenu>
+            </span>
+          )}
+          <MoreMenu label="More options">
+            {settings?.privacy.mangaUnreadCount && book && (
+              <>
                 <button
-                  className="btn btn-ghost btn-sm"
+                  type="button"
+                  data-close
+                  disabled={mark.isPending || !chapters.data}
+                  onClick={() => mark.mutate(true)}
+                >
+                  <Check size={16} aria-hidden="true" />
+                  Mark all chapters read
+                </button>
+                <button
+                  type="button"
+                  data-close
+                  disabled={mark.isPending || !chapters.data}
+                  onClick={() => mark.mutate(false)}
+                >
+                  <Undo2 size={16} aria-hidden="true" />
+                  Mark all chapters unread
+                </button>
+              </>
+            )}
+            {mangaId || book ? (
+              <div className="px-3">
+                <AniListListControl
+                  type="MANGA"
+                  source={mangaId ? "anilist" : props.provider}
+                  id={String(mangaId || book!.id)}
+                  title={title}
+                />
+              </div>
+            ) : null}
+            <Link to="/extensions" data-close>
+              <ExternalLink size={16} aria-hidden="true" />
+              Manage extensions
+            </Link>
+          </MoreMenu>
+        </div>
+        {mark.error && (
+          <p role="alert" className="cine-hero-error">
+            {mark.error.message}
+          </p>
+        )}
+      </CineHero>
+
+      <div className="cine-sections">
+        <section
+          ref={chapterList}
+          className="cine-section manga-chapters"
+          aria-label="Manga chapters"
+          aria-busy={finding}
+        >
+          <div className="cine-section-head">
+            <h2>Chapters</h2>
+            {book && chapters.data && (
+              <p className="cine-quiet">{ordered.length} available</p>
+            )}
+            <div className="cine-section-tools">
+              {props.provider && (
+                <p className="cine-source">
+                  Reading from{" "}
+                  <strong className="manga-info__provider">
+                    {props.sourceName}
+                  </strong>
+                </p>
+              )}
+              {props.onChooseSource && !props.sourceChoices && (
+                <button
+                  type="button"
+                  className="anime-subtle-button"
                   aria-label="Choose reading source"
                   onClick={props.onChooseSource}
                 >
                   Change source
                 </button>
               )}
+              {ordered.length > 0 && !props.sourceChoices && (
+                <>
+                  <input
+                    type="search"
+                    aria-label="Find a chapter"
+                    placeholder="Find a chapter"
+                    value={filter}
+                    onChange={(event) => showAll(event.target.value)}
+                  />
+                  <select
+                    aria-label="Chapter order"
+                    value={newest ? "newest" : "oldest"}
+                    onChange={(event) => {
+                      setNewest(event.target.value === "newest");
+                      setLimit(PAGE);
+                    }}
+                  >
+                    <option value="oldest">Oldest first</option>
+                    <option value="newest">Newest first</option>
+                  </select>
+                </>
+              )}
             </div>
-            {props.resolving || (book && chapters.isPending) ? (
-              <div role="status" className="manga-info__chapter-skeleton">
-                <p>
-                  {props.resolving
-                    ? `Finding this manga in ${props.sourceName}…`
-                    : "Loading chapters…"}
-                </p>
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} />
-                ))}
-              </div>
-            ) : props.resolutionError ? (
-              <div role="alert" className="manga-info__state">
-                <h3>Manga could not be matched</h3>
+          </div>
+          {download.isSuccess && (
+            <p role="status" className="cine-notice">
+              Chapter saved.
+              <Link className="cine-link" to="/downloads">
+                Open Downloads
+              </Link>
+            </p>
+          )}
+          {download.isError && download.variables && (
+            <p role="alert" className="cine-notice">
+              {download.error.message.replace(
+                /^Error invoking remote method '[^']+': Error: /,
+                "",
+              )}
+              <button
+                type="button"
+                className="cine-link"
+                onClick={() => download.mutate(download.variables!)}
+              >
+                Retry download
+              </button>
+            </p>
+          )}
+          {progress.error && book && (
+            <p role="alert" className="cine-notice">
+              Saved reading progress could not load.
+              <button
+                type="button"
+                className="cine-link"
+                onClick={() => void progress.refetch()}
+              >
+                Retry progress
+              </button>
+            </p>
+          )}
+          {finding ? (
+            <div role="status" className="manga-chapter-grid">
+              <span className="sr-only">
+                {props.resolving
+                  ? `Finding this manga in ${props.sourceName}…`
+                  : "Loading chapters…"}
+              </span>
+              {Array.from({ length: 12 }, (_, index) => (
+                <div key={index} className="manga-chapter-skeleton" />
+              ))}
+            </div>
+          ) : props.resolutionError ? (
+            <>
+              <Message title="Manga could not be matched" alert>
                 <p>{props.resolutionError}</p>
-                <button
-                  className="btn btn-ghost"
-                  onClick={props.onRetryResolution}
-                >
-                  <RefreshCw className="size-4" />
+                <button type="button" onClick={props.onRetryResolution}>
+                  <RefreshCw size={16} aria-hidden="true" />
                   Retry matching
                 </button>
-                {props.sourceChoices}
-              </div>
-            ) : props.sourceChoices ? (
-              <div>
-                {!book && props.provider && (
-                  <h3>No matching manga in {props.sourceName}</h3>
-                )}
-                {props.sourceChoices}
-                <button
-                  className="btn btn-ghost mt-3"
-                  onClick={() => props.onSearch(title)}
-                >
-                  Search all sources
-                </button>
-              </div>
-            ) : !props.provider ? (
-              <div className="manga-info__state">
-                <h3>Add a source to see chapters</h3>
-                <p>Choose a reading source in your library.</p>
-                <Link className="btn btn-ghost" to="/extensions">
-                  Manage extensions
-                </Link>
-              </div>
-            ) : !book ? (
-              <div className="manga-info__state">
+              </Message>
+              {props.sourceChoices}
+            </>
+          ) : props.sourceChoices ? (
+            <>
+              {!book && props.provider && (
                 <h3>No matching manga in {props.sourceName}</h3>
-                <p>No unique title match was found in the selected source.</p>
-                <button
-                  className="btn btn-ghost"
-                  onClick={props.onRetryResolution}
-                >
-                  Retry matching
-                </button>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => props.onSearch(title)}
-                >
-                  Search all sources
-                </button>
-              </div>
-            ) : chapters.error ? (
-              <div role="alert" className="manga-info__state">
-                <h3>Chapters could not load</h3>
-                <p>The selected source could not return its chapter list.</p>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => void chapters.refetch()}
-                >
-                  Retry chapters
-                </button>
-              </div>
-            ) : !ordered.length ? (
-              <div className="manga-info__state">
-                <h3>No chapters available</h3>
-                <p>This source has no chapters for this title yet.</p>
-                <button
-                  className="btn btn-ghost"
-                  onClick={() => void chapters.refetch()}
-                >
-                  Refresh chapters
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="manga-info__tools">
-                  <label className="manga-info__field manga-info__field--search">
-                    <span>Find a chapter</span>
-                    <span className="manga-info__search">
-                      <Search className="size-4" />
-                      <input
-                        value={filter}
-                        placeholder="Find a chapter"
-                        onChange={(event) => {
-                          setFilter(event.target.value);
-                          setLimit(50);
-                        }}
-                      />
-                    </span>
-                  </label>
-                  <label className="manga-info__field">
-                    <span>Chapter order</span>
-                    <span className="manga-info__sort">
-                      <ListFilter className="size-4" />
-                      <select
-                        aria-label="Chapter order"
-                        value={newest ? "newest" : "oldest"}
-                        onChange={(event) => {
-                          setNewest(event.target.value === "newest");
-                          setLimit(50);
-                        }}
-                      >
-                        <option value="oldest">Oldest first</option>
-                        <option value="newest">Newest first</option>
-                      </select>
-                    </span>
-                  </label>
-                </div>
-                {!filtered.length ? (
-                  <div className="manga-info__state">
-                    <p>No chapters match your search.</p>
-                    <button
-                      className="btn btn-ghost"
-                      onClick={() => setFilter("")}
+              )}
+              {props.sourceChoices}
+              <button
+                type="button"
+                className="anime-subtle-button"
+                onClick={() => props.onSearch(title)}
+              >
+                Search all sources
+              </button>
+            </>
+          ) : !props.provider ? (
+            <Message title="Add a source to see chapters">
+              <p>Vestra reads chapters from the manga sources you install.</p>
+              <Link to="/extensions">Manage extensions</Link>
+            </Message>
+          ) : !book ? (
+            <Message title={`No matching manga in ${props.sourceName}`}>
+              <p>No unique title match was found in the selected source.</p>
+              <button type="button" onClick={props.onRetryResolution}>
+                Retry matching
+              </button>
+              <button type="button" onClick={() => props.onSearch(title)}>
+                Search all sources
+              </button>
+            </Message>
+          ) : chapters.error ? (
+            <Message title="Chapters could not load" alert>
+              <p>The selected source could not return its chapter list.</p>
+              <button type="button" onClick={() => void chapters.refetch()}>
+                Retry chapters
+              </button>
+            </Message>
+          ) : !ordered.length ? (
+            <Message title="No chapters available">
+              <p>This source has no chapters for this title yet.</p>
+              <button type="button" onClick={() => void chapters.refetch()}>
+                Refresh chapters
+              </button>
+            </Message>
+          ) : !filtered.length ? (
+            <Message title="No chapters match your search">
+              <button type="button" onClick={() => showAll("")}>
+                Clear chapter search
+              </button>
+            </Message>
+          ) : (
+            <>
+              <ul className="manga-chapter-grid">
+                {displayChapters.slice(0, limit).map((chapter) => {
+                  const { heading, name } = chapterText(chapter);
+                  const label = chapter.title || `Chapter ${chapter.chapter}`;
+                  const here = chapter === current;
+                  const detail = [name, chapter.language, chapter.scanlator]
+                    .filter(Boolean)
+                    .join(", ");
+                  const saving =
+                    download.isPending &&
+                    download.variables?.chapter === chapter.id;
+                  return (
+                    <li
+                      key={chapter.id}
+                      className="manga-chapter"
+                      data-current={here || undefined}
                     >
-                      Clear chapter search
-                    </button>
-                  </div>
-                ) : (
-                  <div className="manga-info__chapters">
-                    {download.isSuccess && (
-                      <p role="status">
-                        Chapter saved.{" "}
-                        <Link className="link" to="/downloads">
-                          Open Downloads
-                        </Link>
-                      </p>
-                    )}
-                    {download.isError && download.variables && (
-                      <p role="alert" className="text-sm text-error">
-                        {download.error.message.replace(
-                          /^Error invoking remote method '[^']+': Error: /,
-                          "",
-                        )}{" "}
+                      <button
+                        type="button"
+                        className="manga-info__chapter"
+                        aria-label={`Open ${label}`}
+                        title={name || undefined}
+                        onClick={() => props.onRead(chapter.id)}
+                      >
+                        <strong>{heading}</strong>
+                        {(here || detail) && (
+                          <span>
+                            {here &&
+                              `Continue on page ${progress.data!.page + 1}${detail ? ", " : ""}`}
+                            {detail}
+                          </span>
+                        )}
+                      </button>
+                      {props.provider !== OFFLINE_MANGA_SOURCE && (
                         <button
                           type="button"
-                          className="btn btn-sm"
-                          onClick={() => download.mutate(download.variables!)}
+                          className="cine-tool"
+                          title="Download for offline reading"
+                          aria-label={`Download ${label}`}
+                          disabled={download.isPending}
+                          onClick={() =>
+                            download.mutate({
+                              provider: props.provider,
+                              book: book.id,
+                              chapter: chapter.id,
+                              title: title.slice(0, 500),
+                            })
+                          }
                         >
-                          Retry download
-                        </button>
-                      </p>
-                    )}
-                    {displayChapters.slice(0, limit).map((chapter) => (
-                      <div
-                        key={chapter.id}
-                        className="flex items-center border-b rule"
-                      >
-                        <button
-                          className="manga-info__chapter min-w-0 flex-1"
-                          onClick={() => props.onRead(chapter.id)}
-                          aria-label={`Open ${chapter.title || `Chapter ${chapter.chapter}`}`}
-                        >
-                          <span className="manga-info__number">
-                            {chapter.chapter || String(chapter.index + 1)}
-                          </span>
-                          <span className="manga-info__chapter-name">
-                            <span>
-                              {chapter.title || `Chapter ${chapter.chapter}`}
-                            </span>
-                            {(chapter.language || chapter.scanlator) && (
-                              <small>
-                                {[chapter.language, chapter.scanlator]
-                                  .filter(Boolean)
-                                  .join(", ")}
-                              </small>
-                            )}
-                          </span>
-                          {progress.data?.chapterId === chapter.id && (
-                            <span className="manga-info__resume">Continue</span>
+                          {saving ? (
+                            <span
+                              role="status"
+                              className="loading loading-spinner loading-xs"
+                              aria-label="Downloading chapter"
+                            />
+                          ) : (
+                            <Download size={17} aria-hidden="true" />
                           )}
-                          <ChevronRight className="size-4 shrink-0" />
                         </button>
-                        {book && props.provider !== OFFLINE_MANGA_SOURCE && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm shrink-0"
-                            title="Download chapter for offline reading"
-                            aria-label={`Download ${chapter.title || `Chapter ${chapter.chapter}`}`}
-                            disabled={download.isPending}
-                            onClick={() =>
-                              download.mutate({
-                                provider: props.provider,
-                                book: book.id,
-                                chapter: chapter.id,
-                                title: title.slice(0, 500),
-                              })
-                            }
-                          >
-                            {download.isPending &&
-                            download.variables?.chapter === chapter.id ? (
-                              <span
-                                role="status"
-                                className="loading loading-spinner loading-xs"
-                                aria-label="Downloading chapter"
-                              />
-                            ) : (
-                              <Download className="size-4" aria-hidden="true" />
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {filtered.length > limit && (
-                  <button
-                    className="btn btn-ghost manga-info__more"
-                    onClick={() => setLimit((old) => old + 50)}
-                  >
-                    Show more chapters
-                  </button>
-                )}
-              </>
-            )}
-            {progress.error && book && (
-              <p role="alert" className="manga-info__notice">
-                Saved reading progress could not load.{" "}
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {filtered.length > limit && (
                 <button
-                  className="btn btn-ghost"
-                  onClick={() => void progress.refetch()}
+                  type="button"
+                  className="anime-subtle-button"
+                  onClick={() => setLimit((old) => old + PAGE)}
                 >
-                  Retry progress
+                  Show more chapters
                 </button>
-              </p>
-            )}
+              )}
+            </>
+          )}
+        </section>
+        {data && (
+          <section className="cine-section" aria-labelledby="manga-about">
+            <h2 id="manga-about">About</h2>
+            <dl className="cine-about">
+              {about.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="cine-quiet manga-credit">
+              Publication information from AniList
+            </p>
           </section>
-        </div>
+        )}
       </div>
       {selectedTool && selectedTool.mangaId === mangaId && (
         <PluginToolDialog
           {...selectedTool}
           onClose={() => {
             setSelectedTool(null);
-            mangaToolsButton.current?.focus();
+            toolsMenu.current?.querySelector("button")?.focus();
           }}
         />
       )}
     </article>
+  );
+}
+
+function Message({
+  title,
+  alert,
+  children,
+}: {
+  title: string;
+  alert?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div role={alert ? "alert" : undefined} className="anime-hub-empty">
+      <h3>{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -686,18 +772,19 @@ function InformationCover({
     />
   ) : (
     <div
-      className="manga-info__placeholder"
+      className="manga-blank"
       aria-label={
         cover.error || failed ? "Cover could not load" : "Cover artwork"
       }
     >
-      <BookOpen className="size-8" />
-      <span>
+      <BookOpen size={28} aria-hidden="true" />
+      <small>
         {cover.isFetching || retrying ? "Loading cover…" : "Cover unavailable"}
-      </span>
+      </small>
       {(cover.error || failed) && (
         <button
-          className="btn btn-ghost"
+          type="button"
+          className="cine-more-text"
           disabled={retrying}
           onClick={async () => {
             setRetrying(true);

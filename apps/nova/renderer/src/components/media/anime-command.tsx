@@ -7,7 +7,7 @@ import type { MediaItem } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
 import { keys, useSettings } from "@/lib/queries";
 import { rememberedShowProvider } from "@/lib/show-provider";
-import "./anime-feature.css";
+import "./anime-command.css";
 
 export function animeDetailsHref(item: MediaItem, source: string) {
   const provider = rememberedShowProvider(item) ?? source;
@@ -21,13 +21,21 @@ export function screenDetailsHref(item: MediaItem) {
   return `/media/${encodeURIComponent(item.source)}/${item.kind}/${encodeURIComponent(item.sourceId)}`;
 }
 
+const shortcutKey = /Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+
 export function MediaCommand({
   items = [],
   source = "",
   kind = "anime",
+  compact = false,
+  hint = false,
   onOpenTitle,
   onSearch,
 }: {
+  /** Icon only, for the top bar. */
+  compact?: boolean;
+  /** Only the shortcut, for the end of a search field. */
+  hint?: boolean;
   items?: MediaItem[];
   source?: string;
   kind?: "anime" | "movie" | "tv" | "manga" | "catalogue";
@@ -152,12 +160,27 @@ export function MediaCommand({
         ref={button}
         type="button"
         data-anime-return="quick-search"
-        className="anime-quick-search"
+        className={compact ? "cine-top-icon" : "anime-quick-search"}
         aria-haspopup="dialog"
+        aria-label={compact ? "Search" : hint ? "Quick search" : undefined}
+        title={
+          compact
+            ? `Search (${shortcutKey})`
+            : hint
+              ? `Quick search (${shortcutKey})`
+              : undefined
+        }
         onClick={open}
       >
-        <Search size={16} /> Quick search{" "}
-        <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>
+        {compact ? (
+          <Search size={20} strokeWidth={1.7} aria-hidden="true" />
+        ) : hint ? (
+          <kbd>{shortcutKey}</kbd>
+        ) : (
+          <>
+            <Search size={16} /> Quick search <kbd>{shortcutKey}</kbd>
+          </>
+        )}
       </button>
       <dialog
         ref={dialog}
