@@ -7,34 +7,15 @@ import { bridge } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
 import { useWatchlist } from "@/lib/queries";
 
-/**
- * Row actions.
- *
- * Hidden until the row is hovered or focused, which keeps a long list quiet —
- * a catalogue page with three buttons on every line reads as a control panel.
- * They stay visible once an item is on the watchlist, because that is state
- * rather than an affordance.
- */
-export function EntryActions({ item }: { item: MediaItem }) {
-  const queryClient = useQueryClient();
-  const { data: watchlist = [] } = useWatchlist();
+/** Plays a title straight from a list, or opens its details to choose. */
+export function useEntryPlayback(item: MediaItem) {
   const openPlayer = usePlayer((state) => state.open);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const selectedSource =
     item.kind === "anime" ? (params.get("source") ?? undefined) : undefined;
 
-  const saved = watchlist.some((entry) => isSameMedia(entry.ref, item));
-
-  const toggleSaved = useMutation({
-    mutationFn: () =>
-      saved
-        ? bridge.watchlist.remove(item)
-        : bridge.watchlist.add(item, "planned"),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["watchlist"] }),
-  });
-
-  const play = useMutation({
+  return useMutation({
     mutationFn: async () => {
       if (item.kind === "anime") {
         void navigate(
@@ -64,6 +45,30 @@ export function EntryActions({ item }: { item: MediaItem }) {
       openPlayer(item, [best]);
     },
   });
+}
+
+/**
+ * Row actions.
+ *
+ * Hidden until the row is hovered or focused, which keeps a long list quiet —
+ * a catalogue page with three buttons on every line reads as a control panel.
+ * They stay visible once an item is on the watchlist, because that is state
+ * rather than an affordance.
+ */
+export function EntryActions({ item }: { item: MediaItem }) {
+  const queryClient = useQueryClient();
+  const { data: watchlist = [] } = useWatchlist();
+  const saved = watchlist.some((entry) => isSameMedia(entry.ref, item));
+
+  const toggleSaved = useMutation({
+    mutationFn: () =>
+      saved
+        ? bridge.watchlist.remove(item)
+        : bridge.watchlist.add(item, "planned"),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["watchlist"] }),
+  });
+
+  const play = useEntryPlayback(item);
 
   return (
     <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 data-[pinned=true]:opacity-100">

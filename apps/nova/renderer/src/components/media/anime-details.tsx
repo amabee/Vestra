@@ -2,6 +2,7 @@ import { mediaBannerPresentation } from "../../../../shared/media-appearance";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { airingLabel, useAiringWeek } from "./airing";
 import { animeListLabels } from "./anime-hub-model";
+import { ListMenu } from "./list-menu";
 import { CineHero, CineTitle } from "./cine-hero";
 import "@/styles/nova-glass.css";
 import {
@@ -679,50 +680,11 @@ export function AnimeDetails() {
               </Link>
             )}
             {data && (
-              <MoreMenu
-                label={
-                  listed
-                    ? `In your list: ${animeListLabels[listed.status]}`
-                    : "Add to your list"
-                }
-                icon={
-                  listed ? (
-                    <Check size={21} aria-hidden="true" />
-                  ) : (
-                    <Plus size={21} aria-hidden="true" />
-                  )
-                }
+              <ListMenu
+                status={listed?.status}
+                busy={library.isPending}
+                onChange={(status) => library.mutate(status)}
               >
-                {(
-                  Object.entries(animeListLabels) as [WatchlistStatus, string][]
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    data-close
-                    aria-pressed={listed?.status === value}
-                    disabled={library.isPending}
-                    onClick={() => library.mutate(value)}
-                  >
-                    <Check
-                      size={16}
-                      aria-hidden="true"
-                      className={listed?.status === value ? "" : "opacity-0"}
-                    />
-                    {label}
-                  </button>
-                ))}
-                {listed && (
-                  <button
-                    type="button"
-                    data-close
-                    disabled={library.isPending}
-                    onClick={() => library.mutate(null)}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    Remove from your list
-                  </button>
-                )}
                 <div className="px-3">
                   <AniListListControl
                     type="ANIME"
@@ -731,7 +693,7 @@ export function AnimeDetails() {
                     title={data.title}
                   />
                 </div>
-              </MoreMenu>
+              </ListMenu>
             )}
             {aniListId !== null && tools.length > 0 && (
               <span ref={toolsMenu} className="contents">

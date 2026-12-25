@@ -328,21 +328,6 @@
   opacity: 0.5;
 }
 
-.anime-details:has(.media-page-backdrop) {
-  position: relative;
-  isolation: isolate;
-}
-.media-page-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: min(100%, 100vh);
-  object-fit: cover;
-  opacity: 0.12;
-  filter: blur(24px);
-  z-index: -1;
-  pointer-events: none;
-}
 .media-count-badge {
   display: inline-flex;
   width: fit-content;
@@ -354,20 +339,4 @@
   font-size: 0.7rem;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-}
-.media-banner-art {
-  overflow: hidden;
-  pointer-events: none;
-}
-.media-banner-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.media-banner-art.is-blurred img {
-  filter: blur(18px);
-  transform: scale(1.06);
-}
-.media-banner-art.is-dimmed {
-  background-color: #0008;
 }

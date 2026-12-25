@@ -65,33 +65,15 @@ const router = createHashRouter([
       { path: "discover", element: <DiscoverRoute /> },
       {
         path: "anime",
-        element: (
-          <BrowseRoute
-            kind="anime"
-            title="Anime"
-            lead="Seasonal and trending, straight from AniList."
-          />
-        ),
+        element: <BrowseRoute kind="anime" />,
       },
       {
         path: "films",
-        element: (
-          <BrowseRoute
-            kind="movie"
-            title="Films"
-            lead="Feature films, catalogued from the sources you have configured."
-          />
-        ),
+        element: <BrowseRoute kind="movie" />,
       },
       {
         path: "series",
-        element: (
-          <BrowseRoute
-            kind="tv"
-            title="TV Shows"
-            lead="Television and long-form, across every configured source."
-          />
-        ),
+        element: <BrowseRoute kind="tv" />,
       },
       { path: "library", element: <LibraryRoute /> },
       { path: "manga", element: <MangaRoute /> },

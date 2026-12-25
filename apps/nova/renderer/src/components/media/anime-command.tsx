@@ -7,7 +7,7 @@ import type { MediaItem } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
 import { keys, useSettings } from "@/lib/queries";
 import { rememberedShowProvider } from "@/lib/show-provider";
-import "./anime-feature.css";
+import "./anime-command.css";
 
 export function animeDetailsHref(item: MediaItem, source: string) {
   const provider = rememberedShowProvider(item) ?? source;

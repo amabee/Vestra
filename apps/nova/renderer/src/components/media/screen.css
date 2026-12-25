@@ -1,0 +1,184 @@
+/* Films and TV shows. Shared pieces live in styles/cinema.css and
+   anime-workspace.css. */
+
+.screen-workspace {
+  overflow-anchor: none;
+}
+.screen-poster-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.screen-workspace .cine-heading {
+  gap: 1rem;
+}
+.screen-workspace .cine-heading h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.screen-workspace .anime-hub-search input:disabled {
+  opacity: 0.6;
+}
+.anime-hub-empty .cine-actions .cine-link {
+  padding-inline: 0.75rem;
+}
+.cine-menu .screen-menu-error {
+  padding: 0.25rem 0.75rem 0.6rem;
+  color: var(--cine-quiet);
+  font-size: 0.8125rem;
+}
+
+/* Rows are placed by the virtualizer; the row height assumes this card. */
+.screen-virtual-grid {
+  position: relative;
+  width: 100%;
+  overflow-anchor: none;
+}
+.screen-virtual-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 100%;
+}
+.screen-virtual-row .cine-card-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.screen-virtual-row .cine-card-detail {
+  overflow: hidden;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Keep the loader the same height, and outside browser scroll anchoring. */
+.screen-pagination {
+  flex-wrap: wrap;
+  min-height: 5rem;
+  margin-top: 1rem;
+  overflow-anchor: none;
+}
+
+.screen-source-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.15rem;
+  border-radius: 0.75rem;
+  background: var(--color-base-200);
+}
+.screen-notice-icon {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--color-warning);
+}
+.screen-notice-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.screen-notice-copy h3 {
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+.screen-notice-copy :is(p, details) {
+  margin-top: 0.2rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.screen-notice-copy summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.screen-notice-copy ul {
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+}
+.screen-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Details ------------------------------------------------------------------- */
+
+.screen-season {
+  margin-top: 1.5rem;
+}
+.screen-season > h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.screen-season > h3 span {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+  font-weight: 450;
+}
+.screen-file {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-playing-from strong {
+  color: var(--color-base-content);
+  font-weight: 600;
+}
+.screen-remedies,
+.screen-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  margin-top: 1rem;
+}
+.cine-page .anime-message .screen-remedies > .anime-subtle-button {
+  margin-top: 0;
+  text-decoration: none;
+}
+.screen-listing {
+  margin-top: 1.75rem;
+}
+.screen-listing summary {
+  width: fit-content;
+  font-weight: 600;
+  cursor: pointer;
+}
+.screen-listing h3 {
+  margin-top: 1.25rem;
+  font-weight: 600;
+}
+.screen-listing ol {
+  columns: 20rem;
+  column-gap: 2.5rem;
+  margin-top: 0.35rem;
+}
+.screen-listing li {
+  display: flex;
+  gap: 0.9rem;
+  break-inside: avoid;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--cine-edge);
+  font-size: 0.9375rem;
+}
+.screen-listing li > span:first-child {
+  min-width: 1.5rem;
+  color: var(--cine-quiet);
+}
+.screen-listing li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.screen-listing li > span:nth-child(3) {
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}

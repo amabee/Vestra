@@ -1,9 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { useVirtualizer, useWindowVirtualizer } from "@tanstack/react-virtual";
-import { Link } from "react-router";
 import { mediaKey, type MediaItem } from "@vestra/types";
-import { screenDetailsHref } from "./anime-command";
-import { ScreenPoster } from "./screen-poster";
+import { ScreenCard } from "./screen-card";
 
 /** Fixed card geometry keeps scroll height stable as posters decode. */
 export const ScreenTitleGrid = memo(function ScreenTitleGrid({
@@ -32,9 +30,14 @@ export const ScreenTitleGrid = memo(function ScreenTitleGrid({
       const columnGap = rem * (compact ? 0.8 : 1.25);
       const rowGap = rem * (compact ? 1.25 : 1.75);
       const width = node.clientWidth;
+      // The same poster width as the other grids: clamp(8rem, 11.4vw, 12rem).
+      const minimum = Math.min(
+        12 * rem,
+        Math.max(8 * rem, window.innerWidth * 0.114),
+      );
       const columns = compact
         ? 2
-        : Math.max(1, Math.floor((width + columnGap) / (155 + columnGap)));
+        : Math.max(1, Math.floor((width + columnGap) / (minimum + columnGap)));
       const cardWidth = (width - columnGap * (columns - 1)) / columns;
       const margin =
         node.getBoundingClientRect().top -
@@ -42,7 +45,7 @@ export const ScreenTitleGrid = memo(function ScreenTitleGrid({
         (scroller?.scrollTop ?? window.scrollY);
       const next = {
         columns,
-        cardHeight: cardWidth * 1.5 + rem * 4.735,
+        cardHeight: cardWidth * 1.5 + rem * 4.8,
         columnGap,
         rowGap,
         margin,
@@ -60,7 +63,9 @@ export const ScreenTitleGrid = memo(function ScreenTitleGrid({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
-    if (node.parentElement) observer.observe(node.parentElement);
+    // Shelves above the grid load later and push it down the page.
+    const page = node.closest(".cine-sections");
+    if (page) observer.observe(page);
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
@@ -122,21 +127,5 @@ const ScreenTitleCard = memo(function ScreenTitleCard({
 }: {
   item: MediaItem;
 }) {
-  return (
-    <Link
-      className="screen-card"
-      title={item.title}
-      data-screen-return={`browse:${mediaKey(item)}`}
-      to={screenDetailsHref(item)}
-    >
-      <div className="screen-poster">
-        <ScreenPoster item={item} />
-      </div>
-      <h2>{item.title}</h2>
-      <p>
-        {item.year ?? "Year unknown"} /{" "}
-        {item.kind === "movie" ? "Movie" : "TV series"}
-      </p>
-    </Link>
-  );
+  return <ScreenCard item={item} group="browse" />;
 });
