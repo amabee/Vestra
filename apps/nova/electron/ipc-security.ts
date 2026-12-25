@@ -13,6 +13,7 @@ export const SPLASH_CHANNELS = new Set([
   "startup:continue",
   "startup:retry",
   "startup:quit",
+  "startup:finished",
 ]);
 const trustedWindows = new WeakMap<
   WebContents,

@@ -1,8 +1,16 @@
+/* The splash is a night scene, so it stays dark in both app themes. */
 :root {
-  --splash-paper: light-dark(#efe5dc, #131018);
-  --splash-ink: light-dark(#302824, #f6f0e8);
-  --splash-muted: light-dark(#51463e, #d0c6bb);
-  --splash-track: light-dark(#b6a99e, #554c4e);
-  --splash-accent: light-dark(#a54420, #ed8654);
-  --splash-button-ink: light-dark(#fff8f2, #24150f);
+  --splash-night: #08080a;
+  --splash-ink: #f6f4ee;
+  --splash-muted: #c6c1bb;
+  --splash-warm: #ff8b4d;
+  --splash-edge: 44px;
+  /* Where the light starts: the moon, or the station lamps in December. */
+  --light-x: 57.5%;
+  --light-y: 24.1%;
+}
+
+[data-christmas="on"] {
+  --light-x: 74.1%;
+  --light-y: 34.5%;
 }
