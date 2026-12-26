@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
-const scratch = await mkdtemp(join(tmpdir(), "vestra-torrent-settings-"));
+// Windows may give its temporary folder a short name. Saved paths never use one.
+const scratch = await realpath(
+  await mkdtemp(join(tmpdir(), "vestra-torrent-settings-")),
+);
 const root = resolve(".");
 try {
   await build({
