@@ -82,6 +82,10 @@ async function runner(config) {
     assert.equal(await run("document.body.textContent.includes('Pause motion')"), false);
     splash.webContents.debugger.attach("1.3");
     await splash.webContents.debugger.sendCommand("Page.enable");
+    // GitHub's Windows runners turn system animations off, so ask for motion here.
+    await splash.webContents.debugger.sendCommand("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+    });
     const loadMonth = async (month) => {
       const { identifier } = await splash.webContents.debugger.sendCommand(
         "Page.addScriptToEvaluateOnNewDocument",
@@ -115,7 +119,6 @@ async function runner(config) {
     await loadMonth(0);
     assert.equal(await run("document.documentElement.dataset.christmas"), "off");
     assert.equal(await run("document.querySelector('.character').src.includes('moonlit-character')"), true);
-    splash.webContents.debugger.detach();
     start.gate.setAppearance({ theme: "dark", reducedMotion: false });
     start.gate.step("config", "ready");
     start.gate.step("cache", "loading");
@@ -189,7 +192,6 @@ async function runner(config) {
       true,
     );
     rogue.destroy();
-    splash.webContents.debugger.attach("1.3");
     await splash.webContents.debugger.sendCommand(
       "Emulation.setEmulatedMedia",
       { features: [{ name: "prefers-reduced-motion", value: "reduce" }] },
