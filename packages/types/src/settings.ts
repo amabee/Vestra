@@ -310,6 +310,11 @@ export const appSettingsSchema = z.object({
     ])
     .default("/"),
   showStatusBar: z.boolean().default(true),
+  /**
+   * How first-run setup went. "skipped" and "ready" each leave a card on Home;
+   * "hidden" is for people who put that away, or were here before setup was.
+   */
+  setup: z.enum(["new", "skipped", "ready", "hidden"]).default("new"),
 });
 
 export const settingsSchema = z.object({

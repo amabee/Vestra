@@ -6,6 +6,7 @@ import { UpdateIndicator } from "@/components/updates/app-updates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import {
+  Navigate,
   Outlet,
   useNavigate,
   useLocation,
@@ -13,6 +14,7 @@ import {
 } from "react-router";
 import { Search } from "lucide-react";
 
+import { useFirstRun } from "@/components/first-run/use-setup";
 import { TopBar } from "@/components/chrome/top-bar";
 import { PlayerOverlay } from "@/components/player/player-overlay";
 import { MediaCommand } from "@/components/media/anime-command";
@@ -27,6 +29,7 @@ import "@/styles/cinema.css";
  */
 export function AppShell() {
   const { data: settings } = useSettings();
+  const firstRun = useFirstRun();
   const cache = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -62,7 +65,7 @@ export function AppShell() {
     [cache],
   );
   useEffect(() => {
-    if (!settings || started.current) return;
+    if (!settings || firstRun || started.current) return;
     started.current = true;
     if (
       firstPath.current === "/" &&
@@ -70,7 +73,9 @@ export function AppShell() {
       settings.app.startupPage !== "/"
     )
       void navigate(settings.app.startupPage, { replace: true });
-  }, [settings, location.pathname, navigate]);
+  }, [settings, firstRun, location.pathname, navigate]);
+  if (firstRun === "checking") return null;
+  if (firstRun) return <Navigate to="/welcome" replace />;
   return (
     <div
       ref={shell}

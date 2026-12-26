@@ -7,6 +7,7 @@ import {
   type Settings,
   type SettingsPatch,
 } from "@vestra/types";
+import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { keys, useDiagnostics } from "@/lib/queries";
 import {
@@ -456,6 +457,14 @@ export function GeneralPreferences({ settings, update }: Props) {
           checked={app.showStatusBar}
           change={(showStatusBar) => update({ app: { showStatusBar } })}
         />
+        <SettingRow
+          label="Set up Vestra again"
+          description="Choose what you watch and add sources. Nothing you have is removed."
+        >
+          <Link className="btn" to="/welcome">
+            Open setup
+          </Link>
+        </SettingRow>
       </SettingsGroup>
       <SettingsGroup title="Top menu">
         <SettingRow

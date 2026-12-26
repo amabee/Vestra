@@ -1,0 +1,27 @@
+.setup-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  padding: 1.1rem 1.35rem;
+  border-radius: 1.15rem;
+  background: var(--cine-raised);
+  box-shadow: var(--cine-sheet, inset 0 0 0 1px var(--cine-edge));
+}
+.setup-card > img {
+  width: 4rem;
+  height: 4rem;
+  object-fit: contain;
+}
+.setup-card > .ui-copy {
+  flex: 1 1 18rem;
+}
+.cine-page .setup-card h2 {
+  font: 660 1.0625rem/1.4 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.setup-card p {
+  color: var(--cine-quiet);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
