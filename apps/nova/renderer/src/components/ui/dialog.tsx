@@ -39,6 +39,9 @@ export function Dialog({
   useEffect(() => {
     const opener = document.activeElement;
     dialog.current?.showModal();
+    // React's autoFocus runs before the dialog is open, when nothing in it can
+    // take focus.
+    dialog.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };

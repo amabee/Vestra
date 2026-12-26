@@ -1,26 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Pause, Play } from "lucide-react";
+import { Pause, Play, Plus, RefreshCw, Search, Settings2 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Page, PageHeader, Notice } from "@/components/layout/page";
+import type { Torrent } from "@vestra/types";
 import {
+  fileSize,
   OfflineDownloads,
   offlineDownloadsKey,
+  useOfflineDownloads,
 } from "@/components/media/offline-downloads";
 import { TorrentSearch } from "@/components/media/torrent-search";
+import { Dialog } from "@/components/ui/dialog";
 import { bridge } from "@/lib/bridge";
 import { useSettings } from "@/lib/queries";
-const bytes = (value: number) =>
-  value < 1048576
-    ? `${(value / 1024).toFixed(1)} KB`
-    : value < 1073741824
-      ? `${(value / 1048576).toFixed(1)} MB`
-      : `${(value / 1073741824).toFixed(1)} GB`;
+import "@/styles/controls.css";
+import "./downloads.css";
+
+const STATES: Record<Torrent["state"], string> = {
+  downloading: "Downloading",
+  seeding: "Done, sharing with others",
+  paused: "Paused",
+  queued: "Waiting for its turn",
+  checking: "Checking files",
+  stalled: "Looking for people to download from",
+  error: "Stopped by a problem in qBittorrent",
+  completed: "Done",
+  unknown: "Unknown",
+};
+
 export function DownloadsRoute() {
   const { data: settings } = useSettings();
   const cache = useQueryClient();
-  const [urls, setUrls] = useState("");
-  const [adding, setAdding] = useState(false);
+  const [dialog, setDialog] = useState<"add" | "search" | null>(null);
   const enabled = settings?.downloads.qbittorrentEnabled === true;
   const transfers = useQuery({
     queryKey: ["torrents", settings?.downloads.category],
@@ -32,205 +43,317 @@ export function DownloadsRoute() {
     refetchIntervalInBackground: false,
     retry: false,
   });
-  const action = useMutation({
-    mutationFn: (run: () => Promise<unknown>) => run(),
+  const down = total(transfers.data, "downloadSpeed");
+  const up = total(transfers.data, "uploadSpeed");
+  return (
+    <div className="cine-page cine-controls downloads-page">
+      <header className="cine-heading">
+        <h1>Downloads</h1>
+        <div className="ui-actions">
+          <Link className="btn btn-ghost" to="/settings?section=torrents">
+            <Settings2 aria-hidden="true" />
+            Connection settings
+          </Link>
+          {enabled && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDialog("search")}
+              >
+                <Search aria-hidden="true" />
+                Find torrents
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setDialog("add")}
+              >
+                <Plus aria-hidden="true" />
+                Add transfer
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="downloads-body">
+        {enabled && (
+          <section className="ui-group" aria-labelledby="transfers-heading">
+            <header className="ui-group-head">
+              <div>
+                <h2 id="transfers-heading">Transfers</h2>
+                <p>
+                  {down || up
+                    ? `${fileSize(down)}/s down, ${fileSize(up)}/s up`
+                    : `From qBittorrent, in the ${settings.downloads.category} category`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="cine-tool"
+                aria-label="Refresh transfers"
+                title="Refresh transfers"
+                onClick={() => void transfers.refetch()}
+              >
+                <RefreshCw size={18} aria-hidden="true" />
+              </button>
+            </header>
+            {transfers.isPending && (
+              <div role="status" className="ui-panel ui-loading">
+                <span className="sr-only">Connecting to qBittorrent…</span>
+                <i />
+                <i />
+              </div>
+            )}
+            {transfers.error && (
+              <div role="alert" className="cine-notice">
+                Vestra could not reach qBittorrent. Make sure it is open, then
+                try again.
+                <button
+                  type="button"
+                  className="cine-link"
+                  onClick={() => void transfers.refetch()}
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+            {!transfers.error && transfers.data?.length === 0 && (
+              <p className="downloads-none">
+                Nothing is transferring. Find a torrent, or add a magnet link.
+              </p>
+            )}
+            {!!transfers.data?.length && (
+              <ul className="ui-panel downloads-list">
+                {transfers.data.map((torrent) => (
+                  <Transfer key={torrent.hash} torrent={torrent} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <OfflineDownloads />
+
+        {settings && !enabled && (
+          <section className="ui-panel downloads-connect">
+            <div className="ui-copy">
+              <h2 className="ui-label">Download torrents too</h2>
+              <p className="ui-hint">
+                Connect qBittorrent to add magnet links and follow transfers
+                here.
+              </p>
+            </div>
+            <Link className="btn" to="/settings?section=torrents">
+              Connect qBittorrent
+            </Link>
+          </section>
+        )}
+      </div>
+
+      {dialog === "add" && (
+        <AddTransfer
+          onClose={() => setDialog(null)}
+          onAdded={() => {
+            setDialog(null);
+            void cache.invalidateQueries({ queryKey: ["torrents"] });
+          }}
+        />
+      )}
+      {dialog === "search" && <TorrentSearch onClose={() => setDialog(null)} />}
+    </div>
+  );
+}
+
+function Transfer({ torrent }: { torrent: Torrent }) {
+  const cache = useQueryClient();
+  const offline = useOfflineDownloads();
+  const paused = torrent.state === "paused";
+  const done = torrent.progress === 1;
+  const saved = offline.data?.some(
+    (entry) => entry.hash === torrent.hash.toLowerCase(),
+  );
+  const toggle = useMutation({
+    mutationFn: () =>
+      paused
+        ? bridge.torrents.resume(torrent.hash)
+        : bridge.torrents.pause(torrent.hash),
     onSuccess: () => cache.invalidateQueries({ queryKey: ["torrents"] }),
   });
-  const add = useMutation({
-    mutationFn: bridge.torrents.add,
-    onSuccess: () => {
-      setUrls("");
-      setAdding(false);
-      void cache.invalidateQueries({ queryKey: ["torrents"] });
-    },
-  });
   const verify = useMutation({
-    mutationFn: bridge.torrents.verifyOffline,
+    mutationFn: () => bridge.torrents.verifyOffline(torrent.hash),
     onSuccess: () => {
       void cache.invalidateQueries({ queryKey: offlineDownloadsKey });
       void cache.invalidateQueries({ queryKey: ["manga", "sources"] });
     },
   });
+  const failure = toggle.error ?? verify.error;
+  const left = torrent.state === "downloading" && timeLeft(torrent.etaSeconds);
   return (
-    <Page>
-      <PageHeader
-        title="Downloads"
-        lead="Downloaded episodes, manga, and torrent transfers."
-        actions={
-          <Link
-            className="btn btn-ghost btn-sm"
-            to="/settings?section=torrents"
-          >
-            Connection settings
-          </Link>
-        }
-      />
-      <OfflineDownloads />
-      {!enabled ? (
-        <Notice
-          title="Connect your torrent client"
-          body="Enable qBittorrent in Settings to add magnets and manage downloads."
-        />
-      ) : (
-        <>
-          <TorrentSearch />
-          <div className="my-6 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-base-content/50">
-              Category: {settings?.downloads.category}
-            </p>
-            <div className="flex gap-2">
-              <button
-                className="btn btn-ghost btn-sm"
-                disabled={transfers.isFetching}
-                onClick={() => void transfers.refetch()}
-              >
-                Refresh
-              </button>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() => setAdding(!adding)}
-              >
-                <Download className="size-4" />
-                Add transfer
-              </button>
-            </div>
-          </div>
-          {adding && (
-            <form
-              className="mb-6 grid gap-3 rounded-box border rule p-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                add.mutate(
-                  urls
-                    .split(/\r?\n/)
-                    .map((v) => v.trim())
-                    .filter(Boolean),
-                );
-              }}
-            >
-              <label className="grid gap-2 text-sm">
-                Magnet links or torrent URLs
-                <textarea
-                  className="textarea min-h-24 w-full"
-                  required
-                  value={urls}
-                  onChange={(event) => setUrls(event.target.value)}
-                  placeholder="One magnet or http(s) torrent URL per line"
-                />
-              </label>
-              <div className="flex gap-2">
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={add.isPending || !urls.trim()}
-                >
-                  {add.isPending ? "Adding…" : "Add to qBittorrent"}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={add.isPending}
-                  onClick={() => setAdding(false)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+    <li className="download">
+      <div className="ui-copy">
+        <h3>{torrent.name}</h3>
+        <p
+          className={
+            torrent.state === "error"
+              ? "ui-warning downloads-facts"
+              : "ui-hint downloads-facts"
+          }
+        >
+          <span>{STATES[torrent.state] ?? torrent.state}</span>
+          <span>
+            {done
+              ? fileSize(torrent.sizeBytes)
+              : `${fileSize(torrent.downloadedBytes)} of ${fileSize(torrent.sizeBytes)}`}
+          </span>
+          {torrent.downloadSpeed > 0 && (
+            <span>{fileSize(torrent.downloadSpeed)}/s</span>
           )}
-          {(transfers.error || action.error || add.error) && (
-            <p role="alert" className="my-5 text-sm text-error">
-              The torrent client could not complete this request. Check the
-              connection in Settings and try again.
-            </p>
-          )}
-          {transfers.isPending && (
-            <p role="status">Connecting to qBittorrent…</p>
-          )}
-          {transfers.data?.length === 0 && (
-            <Notice
-              title="No transfers yet"
-              body="Add a magnet or torrent URL to start a download."
+          {left && <span>{left}</span>}
+        </p>
+        {!done && (
+          <div className="download-progress">
+            <progress
+              className="cine-progress"
+              aria-label={`${torrent.name} download progress`}
+              value={torrent.progress}
+              max={1}
             />
-          )}
-          <div className="divide-y divide-base-content/10">
-            {transfers.data?.map((torrent) => (
-              <article key={torrent.hash} className="py-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h2 className="break-words text-base font-medium">
-                      {torrent.name}
-                    </h2>
-                    <p className="mt-1 text-sm text-base-content/50">
-                      {torrent.state}, {bytes(torrent.downloadedBytes)} of{" "}
-                      {bytes(torrent.sizeBytes)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm shrink-0"
-                    aria-label={`${torrent.state === "paused" ? "Resume" : "Pause"} ${torrent.name}`}
-                    disabled={action.isPending}
-                    onClick={() =>
-                      action.mutate(() =>
-                        torrent.state === "paused"
-                          ? bridge.torrents.resume(torrent.hash)
-                          : bridge.torrents.pause(torrent.hash),
-                      )
-                    }
-                  >
-                    {torrent.state === "paused" ? (
-                      <Play className="size-4" />
-                    ) : (
-                      <Pause className="size-4" />
-                    )}
-                  </button>
-                </div>
-                <progress
-                  className="progress progress-primary mt-4 w-full"
-                  aria-label={`${torrent.name} download progress`}
-                  value={torrent.progress}
-                  max={1}
-                />
-                <div className="mt-2 flex justify-between text-xs text-base-content/50">
-                  <span>{Math.round(torrent.progress * 100)}%</span>
-                  <span>
-                    {bytes(torrent.downloadSpeed)}/s down,{" "}
-                    {bytes(torrent.uploadSpeed)}/s up
-                  </span>
-                </div>
-                {torrent.progress === 1 &&
-                  torrent.state !== "checking" &&
-                  torrent.state !== "error" && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm mt-2"
-                      disabled={verify.isPending}
-                      onClick={() => verify.mutate(torrent.hash)}
-                    >
-                      {verify.isPending && verify.variables === torrent.hash
-                        ? "Checking files…"
-                        : "Check for offline use"}
-                    </button>
-                  )}
-                {verify.variables === torrent.hash && verify.isSuccess && (
-                  <p role="status" className="mt-2 text-sm">
-                    {verify.data.available} ready offline
-                    {verify.data.unavailable > 0 &&
-                      ` · ${verify.data.unavailable} could not be verified`}
-                  </p>
-                )}
-                {verify.variables === torrent.hash && verify.isError && (
-                  <p role="alert" className="mt-2 text-sm text-error">
-                    {verify.error.message.replace(
-                      /^Error invoking remote method '[^']+': Error: /,
-                      "",
-                    )}
-                  </p>
-                )}
-              </article>
-            ))}
+            <span>{Math.floor(torrent.progress * 100)}%</span>
           </div>
-        </>
-      )}
-    </Page>
+        )}
+        {verify.data && (
+          <p role="status" className="ui-success">
+            {verify.data.available === 1
+              ? "1 file is ready offline."
+              : `${verify.data.available} files are ready offline.`}
+            {verify.data.unavailable > 0 &&
+              ` ${verify.data.unavailable} could not be checked.`}
+          </p>
+        )}
+        {failure && (
+          <p role="alert" className="ui-error">
+            {failure.message}
+          </p>
+        )}
+      </div>
+      <div className="ui-actions">
+        {done && torrent.state !== "checking" && torrent.state !== "error" && (
+          <button
+            type="button"
+            className="btn"
+            disabled={verify.isPending}
+            onClick={() => verify.mutate()}
+          >
+            {verify.isPending
+              ? "Checking files…"
+              : saved
+                ? "Check files again"
+                : "Make available offline"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="cine-tool"
+          aria-label={`${paused ? "Resume" : "Pause"} ${torrent.name}`}
+          title={paused ? "Resume" : "Pause"}
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate()}
+        >
+          {paused ? (
+            <Play size={19} aria-hidden="true" />
+          ) : (
+            <Pause size={19} aria-hidden="true" />
+          )}
+        </button>
+      </div>
+    </li>
   );
+}
+
+function AddTransfer({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const [urls, setUrls] = useState("");
+  const add = useMutation({
+    mutationFn: bridge.torrents.add,
+    onSuccess: onAdded,
+  });
+  return (
+    <Dialog
+      title="Add transfer"
+      subtitle="Only download what you have the right to."
+      busy={add.isPending}
+      onClose={onClose}
+      onSubmit={() =>
+        add.mutate(
+          urls
+            .split(/\r?\n/)
+            .map((value) => value.trim())
+            .filter(Boolean),
+        )
+      }
+      footer={
+        <>
+          {add.error && (
+            <p role="alert" className="ui-error">
+              {add.error.message}
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={add.isPending}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            className="btn btn-primary"
+            disabled={add.isPending || !urls.trim()}
+          >
+            {add.isPending ? "Adding…" : "Add to qBittorrent"}
+          </button>
+        </>
+      }
+    >
+      <div className="ui-form">
+        <label>
+          Magnet links or torrent addresses
+          <textarea
+            className="textarea"
+            required
+            rows={5}
+            value={urls}
+            onChange={(event) => setUrls(event.target.value)}
+            placeholder="magnet:?xt=…"
+          />
+          <span className="ui-hint">One per line.</span>
+        </label>
+      </div>
+    </Dialog>
+  );
+}
+
+function total(
+  transfers: Torrent[] | undefined,
+  key: "downloadSpeed" | "uploadSpeed",
+) {
+  return (transfers ?? []).reduce((sum, entry) => sum + entry[key], 0);
+}
+
+function timeLeft(seconds: number | null | undefined) {
+  if (!seconds) return null;
+  if (seconds < 60) return "less than a minute left";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min left`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48
+    ? `${hours} hr ${minutes % 60} min left`
+    : `${Math.round(hours / 24)} days left`;
 }
