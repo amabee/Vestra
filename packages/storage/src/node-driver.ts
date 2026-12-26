@@ -1,8 +1,45 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import {
+  constants,
+  copyFile,
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rename,
+  rm,
+} from "node:fs/promises";
 import path from "node:path";
 
-import { assertSafeKey, type StorageDriver } from "./driver";
+import { assertSafeKey, runInTurn, type StorageDriver } from "./driver";
+
+/**
+ * Queues shared by every driver in this process, by file. Two drivers opened on
+ * the same folder would otherwise each have a queue and still overwrite each
+ * other. Changes have their own, because a change writes while it holds its turn.
+ */
+const writes = new Map<string, Promise<unknown>>();
+const changes = new Map<string, Promise<unknown>>();
+
+/** Virus scanners and backup tools briefly hold files open on Windows. */
+const BUSY = new Set(["EBUSY", "EPERM", "EACCES", "EMFILE", "ENFILE"]);
+const RETRY_DELAYS_MS = [20, 60, 180];
+
+async function whenFree<T>(task: () => Promise<T>): Promise<T> {
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await task();
+    } catch (error) {
+      if (!BUSY.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+  return task();
+}
+
+/** Not a `.json` name, so a kept copy is never listed as a document. */
+const damagedName = (file: string) =>
+  `${file}.damaged-${Date.now()}-${randomUUID().slice(0, 8)}`;
 
 /**
  * Filesystem JSON driver.
@@ -12,8 +49,6 @@ import { assertSafeKey, type StorageDriver } from "./driver";
  */
 export class NodeDriver implements StorageDriver {
   private readonly baseDir: string;
-  /** One promise chain per key — the write queue that makes writes serial. */
-  private readonly locks = new Map<string, Promise<unknown>>();
 
   constructor(baseDir: string) {
     this.baseDir = path.resolve(baseDir);
@@ -27,53 +62,82 @@ export class NodeDriver implements StorageDriver {
     // stays inside the data directory before touching the filesystem.
     const resolved = path.resolve(target);
     if (resolved !== target || !resolved.startsWith(this.baseDir + path.sep)) {
-      throw new Error(`Refusing to access path outside the data directory: ${key}`);
+      throw new Error(
+        `Refusing to access path outside the data directory: ${key}`,
+      );
     }
 
     return resolved;
   }
 
-  /** Serialise operations on a key so concurrent writers don't interleave. */
-  private enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
-    const previous = this.locks.get(key) ?? Promise.resolve();
-    const next = previous.then(task, task);
-    this.locks.set(
-      key,
-      next.catch(() => undefined),
+  exclusive<T>(key: string, task: () => Promise<T>): Promise<T> {
+    return runInTurn(changes, this.pathFor(key), task);
+  }
+
+  async preserve(key: string): Promise<void> {
+    const file = this.pathFor(key);
+    await whenFree(() =>
+      copyFile(file, damagedName(file), constants.COPYFILE_EXCL),
     );
-    return next;
+  }
+
+  /** Move a file that is not JSON out of the way, unless it was just replaced. */
+  private setAside(file: string, seen: string): Promise<void> {
+    return runInTurn(writes, file, async () => {
+      const now = await whenFree(() => readFile(file, "utf8")).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return null;
+          throw error;
+        },
+      );
+      if (now === seen) await whenFree(() => rename(file, damagedName(file)));
+    });
   }
 
   async read(key: string): Promise<unknown | null> {
     const file = this.pathFor(key);
 
+    let raw: string;
     try {
-      const raw = await readFile(file, "utf8");
-      return JSON.parse(raw) as unknown;
+      raw = await whenFree(() => readFile(file, "utf8"));
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
       // A missing file is a normal empty state, not an error.
-      if (code === "ENOENT") return null;
-      // A corrupt file is recoverable — callers fall back to defaults.
-      if (error instanceof SyntaxError) return null;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
+    }
+
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      // Callers start again from empty and will write a new file here, so the
+      // damaged one is kept beside it. If that fails, so does the read.
+      await this.setAside(file, raw);
+      return null;
     }
   }
 
   async write(key: string, value: unknown): Promise<void> {
     const file = this.pathFor(key);
 
-    return this.enqueue(key, async () => {
+    return runInTurn(writes, file, async () => {
       await mkdir(this.baseDir, { recursive: true });
 
       const tempFile = `${file}.${randomUUID()}.tmp`;
       const contents = `${JSON.stringify(value, null, 2)}\n`;
 
       try {
-        await writeFile(tempFile, contents, "utf8");
+        // Flushed before the rename, or a power cut can leave the new name
+        // pointing at a file whose contents never reached the disk.
+        const handle = await open(tempFile, "w");
+        try {
+          await handle.writeFile(contents, "utf8");
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
         // rename is atomic on the same filesystem, so readers see either the
         // old document or the new one — never a partial write.
-        await rename(tempFile, file);
+        await whenFree(() => rename(tempFile, file));
       } catch (error) {
         await rm(tempFile, { force: true }).catch(() => undefined);
         throw error;
@@ -83,7 +147,7 @@ export class NodeDriver implements StorageDriver {
 
   async remove(key: string): Promise<void> {
     const file = this.pathFor(key);
-    return this.enqueue(key, async () => {
+    return runInTurn(writes, file, async () => {
       await rm(file, { force: true });
     });
   }
@@ -114,7 +178,7 @@ export function resolveDataDir(explicit?: string): string {
 
 let defaultDriver: NodeDriver | null = null;
 
-/** Process-wide driver, so the per-key write locks are actually shared. */
+/** Process-wide driver, so callers share one instance. */
 export function getNodeDriver(): NodeDriver {
   defaultDriver ??= new NodeDriver(resolveDataDir());
   return defaultDriver;

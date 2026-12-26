@@ -282,6 +282,37 @@ describe("store", () => {
     );
   });
 
+  it("leaves an extension working when its removal cannot be saved", async () => {
+    const driver = new MemoryDriver();
+    const { manifest, source } = await exampleFiles();
+    const transport = stubTransport({
+      [MANIFEST_URL]: manifest,
+      [PAYLOAD_URL]: source,
+    });
+    const plan = await prepareInstall(candidate(), transport);
+    const { record } = await completeInstall(plan, ["network"], transport);
+    // Two records share the code, and saving both at once keeps both.
+    const twin = { ...record, id: `${record.id}-twin` };
+    await Promise.all([
+      saveInstalled(driver, record, source),
+      saveInstalled(driver, twin, source),
+    ]);
+    expect(await listInstalled(driver)).toHaveLength(2);
+
+    await removeInstalled(driver, twin.id);
+    expect(await readSource(driver, record)).toBe(source);
+
+    const write = driver.write.bind(driver);
+    driver.write = () => Promise.reject(new Error("disk full"));
+    await expect(removeInstalled(driver, record.id)).rejects.toThrow("disk full");
+    expect(await listInstalled(driver)).toHaveLength(1);
+    expect(await readSource(driver, record)).toBe(source);
+
+    driver.write = write;
+    await removeInstalled(driver, record.id);
+    expect(await readSource(driver, record)).toBeNull();
+  });
+
   it("will not return code that was tampered with on disk", async () => {
     const driver = new MemoryDriver();
     const { manifest, source } = await exampleFiles();

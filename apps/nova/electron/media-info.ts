@@ -3,7 +3,11 @@ import { mkdir, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { app } from "electron";
-import { getLocalFiles, saveLocalFiles, type StorageDriver } from "@vestra/storage";
+import {
+  editLocalFiles,
+  getLocalFiles,
+  type StorageDriver,
+} from "@vestra/storage";
 import type { LocalMediaFile } from "@vestra/types";
 
 import { locateMpv } from "./mpv/session";
@@ -179,24 +183,23 @@ export async function backfillMediaInfo(
     if (info.durationSeconds === null && info.thumbnailPath === null) continue;
 
     /*
-      Re-read and re-save per file rather than batching.
+      Save per file rather than batching, onto the list as it is now.
 
       A backfill outlives most things the user is doing, and a scan or a
       re-match part way through would otherwise be overwritten wholesale by a
       stale copy held since the loop began.
     */
-    const current = await getLocalFiles(driver);
-    const updated = current.map((entry) =>
-      entry.id === file.id
-        ? {
-            ...entry,
-            durationSeconds: info.durationSeconds ?? entry.durationSeconds,
-            thumbnailPath: info.thumbnailPath ?? entry.thumbnailPath,
-          }
-        : entry,
+    await editLocalFiles(driver, (current) =>
+      current.map((entry) =>
+        entry.id === file.id
+          ? {
+              ...entry,
+              durationSeconds: info.durationSeconds ?? entry.durationSeconds,
+              thumbnailPath: info.thumbnailPath ?? entry.thumbnailPath,
+            }
+          : entry,
+      ),
     );
-
-    await saveLocalFiles(driver, updated);
     filled += 1;
     onProgress?.(index + 1, pending.length);
 
@@ -235,7 +238,9 @@ export async function pruneThumbnails(driver: StorageDriver): Promise<number> {
     return 0;
   }
 
-  const known = new Set((await getLocalFiles(driver)).map((file) => `${file.id}.jpg`));
+  const known = new Set(
+    (await getLocalFiles(driver)).map((file) => `${file.id}.jpg`),
+  );
   let removed = 0;
 
   for (const entry of entries) {
