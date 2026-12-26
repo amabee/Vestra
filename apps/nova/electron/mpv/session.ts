@@ -17,6 +17,9 @@ import {
   AUTO_HLS_BITRATE,
   RECOVERY_HLS_BITRATE,
   STALL_RECOVERY_MS,
+  OPEN_RETRY_MS,
+  OPEN_LIMIT_MS,
+  HEALTHY_BYTES_PER_SECOND,
 } from "./stream-policy";
 import { ExternalSubtitleLoader } from "./subtitles";
 import {
@@ -238,10 +241,55 @@ export class MpvSession {
     automatic: boolean;
     recovered: boolean;
     fallback?: () => Promise<PlaybackRecovery>;
+    startSeconds: number;
+    /** When opening has taken too long, over every server tried. */
+    openBy: number;
+    /** Set once there is a picture. */
+    started: boolean;
   } | null = null;
   #clearStall(): void {
     if (this.#stallTimer) clearTimeout(this.#stallTimer);
     this.#stallTimer = null;
+  }
+
+  #openTimer: ReturnType<typeof setTimeout> | null = null;
+  #clearOpening(): void {
+    if (this.#openTimer) clearTimeout(this.#openTimer);
+    this.#openTimer = null;
+  }
+  /** Give up on a server that never gets as far as a picture. */
+  #watchOpening(mayRetry = true): void {
+    this.#clearOpening();
+    const active = this.#activeRemote;
+    if (!active || active.started) return;
+    const left = Math.max(0, active.openBy - Date.now());
+    const retry =
+      mayRetry && active.automatic && !active.recovered && left > OPEN_RETRY_MS;
+    this.#openTimer = setTimeout(
+      () => {
+        this.#openTimer = null;
+        if (this.#activeRemote !== active || active.started) return;
+        if (!retry) {
+          this.#fail("The video server timed out before the video started.");
+          return;
+        }
+        // Finding another server takes time too, and counts towards the limit.
+        this.#watchOpening(false);
+        if (
+          (this.#state.downloadBytesPerSecond ?? 0) < HEALTHY_BYTES_PER_SECOND
+        )
+          this.#recoverStream("opening");
+      },
+      retry ? OPEN_RETRY_MS : left,
+    );
+  }
+  #fail(error: string): void {
+    void this.stop()
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.#activeRemote) return;
+        this.#emit({ loading: false, buffering: false, error });
+      });
   }
   #watchStall(): void {
     this.#clearStall();
@@ -288,13 +336,15 @@ export class MpvSession {
         return;
       }
       this.#recoverStream(
-        recurring && this.#rebuffer.remaining(Date.now()) <= 0,
+        recurring && this.#rebuffer.remaining(Date.now()) <= 0
+          ? "recurring"
+          : "stall",
       );
     }, wait);
   }
 
   #recovering: { active: object } | null = null;
-  #recoverStream(recurring = false): void {
+  #recoverStream(reason: "stall" | "recurring" | "opening" = "stall"): void {
     const active = this.#activeRemote;
     if (!active || this.#state.paused || this.#recovering?.active === active)
       return;
@@ -310,22 +360,32 @@ export class MpvSession {
           this.#activeRemote !== active ||
           this.#recovering !== attempt ||
           this.#state.paused ||
-          (recurring && this.#state.ended) ||
-          (!recurring && !this.#state.buffering)
+          (reason === "recurring" && this.#state.ended) ||
+          (reason === "stall" && !this.#state.buffering) ||
+          (reason === "opening" && active.started)
         )
           return;
         await this.load(
           next.playback.url,
-          this.#state.position,
+          // Before the first picture the position is still zero.
+          active.started || this.#state.position > 0
+            ? this.#state.position
+            : active.startSeconds,
           next.playback,
           true,
           next.lowerQuality,
           next.retry,
+          active.started ? undefined : active.openBy,
         );
       })()
         .catch(() => {
           if (this.#activeRemote !== active || this.#recovering !== attempt)
             return;
+          if (reason === "opening") {
+            this.#fail("The video server timed out before the video started.");
+            return;
+          }
+          this.#clearOpening();
           this.#emit({
             loading: false,
             buffering: false,
@@ -337,17 +397,9 @@ export class MpvSession {
           if (this.#recovering === attempt) this.#recovering = null;
         });
     } else {
-      void this.stop()
-        .catch(() => undefined)
-        .finally(() => {
-          if (this.#activeRemote) return;
-          this.#emit({
-            loading: false,
-            buffering: false,
-            error:
-              "This video server stopped delivering data. Choose another quality or extension.",
-          });
-        });
+      this.#fail(
+        "This video server stopped delivering data. Choose another quality or extension.",
+      );
     }
   }
 
@@ -446,6 +498,7 @@ export class MpvSession {
 
     child.on("exit", (code) => {
       this.#clearStall();
+      this.#clearOpening();
       this.#activeRemote = null;
       this.#process = null;
       this.#connection?.close();
@@ -612,7 +665,11 @@ export class MpvSession {
       case "playback-restart":
         // Also emitted after seeking and when starting paused. A time-pos
         // notification alone can arrive before the decoder is ready.
-        if (!this.#state.idle) this.#emit({ loading: false });
+        if (!this.#state.idle) {
+          if (this.#activeRemote) this.#activeRemote.started = true;
+          this.#clearOpening();
+          this.#emit({ loading: false });
+        }
         break;
       case "end-file":
         this.#clearStall();
@@ -638,6 +695,7 @@ export class MpvSession {
             this.#recoverStream();
             break;
           }
+          this.#clearOpening();
           this.#emit({
             error: `Playback stopped: ${event.reason}`,
             idle: true,
@@ -664,13 +722,24 @@ export class MpvSession {
     automatic = false,
     recovered = false,
     fallback?: () => Promise<PlaybackRecovery>,
+    openBy = Date.now() + OPEN_LIMIT_MS,
   ): Promise<void> {
     this.#clearStall();
     this.#rebuffer.reset();
     this.#recovering = null;
     this.#activeRemote = remote
-      ? { filePath, remote, automatic, recovered, fallback }
+      ? {
+          filePath,
+          remote,
+          automatic,
+          recovered,
+          fallback,
+          startSeconds,
+          openBy,
+          started: false,
+        }
       : null;
+    this.#watchOpening();
     const revision = this.#subtitles.begin(filePath, remote?.subtitles);
     return this.#media(async () => {
       if (!this.#subtitles.current(revision)) return;
@@ -901,6 +970,7 @@ export class MpvSession {
 
   async stop(): Promise<void> {
     this.#clearStall();
+    this.#clearOpening();
     this.#activeRemote = null;
     this.#recovering = null;
     this.#subtitles.cancel();
@@ -929,6 +999,7 @@ export class MpvSession {
   /** Shut mpv down. Safe to call when it was never started. */
   dispose(): void {
     this.#clearStall();
+    this.#clearOpening();
     this.#rebuffer.reset();
     this.#activeRemote = null;
     this.#recovering = null;

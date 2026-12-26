@@ -112,6 +112,9 @@ export function PlayerControls({
     providersOpen ||
     state.paused ||
     scrubbing ||
+    // Nothing to look at yet, so nothing for the controls to be in front of.
+    state.loading ||
+    nowPlaying?.loading ||
     Boolean(!providers?.movesOn && (nowPlaying?.playbackError ?? state.error));
 
   const wake = useCallback(() => {
@@ -336,6 +339,20 @@ export function PlayerControls({
         onClose={() => setProviderMenuSession(null)}
       />
     ) : null;
+  const sourceChoice = (
+    <div className="player-anchor">
+      <button
+        type="button"
+        data-player-menu
+        onClick={
+          hasProviders ? openProviders : () => onCommand("change-source")
+        }
+      >
+        Choose another source
+      </button>
+      {providerMenu}
+    </div>
+  );
 
   return (
     <div
@@ -357,8 +374,18 @@ export function PlayerControls({
     >
       {loading && !playbackError ? (
         <VideoLoader
+          key={nowPlaying?.sessionId}
           title={nowPlaying?.title}
           episodeLabel={nowPlaying?.episodeLabel}
+          movesOn={providers?.movesOn}
+          actions={
+            <>
+              {sourceChoice}
+              <button type="button" onClick={() => onCommand("close")}>
+                Go back
+              </button>
+            </>
+          }
           buffering={!!state.buffering}
           bufferedSeconds={state.bufferedSeconds}
           downloadBytesPerSecond={state.downloadBytesPerSecond}
@@ -377,20 +404,7 @@ export function PlayerControls({
               >
                 Try again
               </button>
-              <div className="player-anchor">
-                <button
-                  type="button"
-                  data-player-menu
-                  onClick={
-                    hasProviders
-                      ? openProviders
-                      : () => onCommand("change-source")
-                  }
-                >
-                  Choose another source
-                </button>
-                {providerMenu}
-              </div>
+              {sourceChoice}
               <button type="button" onClick={() => onCommand("close")}>
                 Close
               </button>

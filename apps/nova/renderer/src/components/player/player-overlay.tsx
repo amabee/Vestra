@@ -1238,6 +1238,27 @@ export function PlayerOverlay() {
   }
 
   const error = movesOn ? null : (failed ?? (usingMpv ? mpv.error : null));
+  const sourceChoice = (
+    <div className="player-anchor">
+      <button
+        type="button"
+        onClick={() => {
+          if (animeProviders.options.some(({ id }) => id !== activeProvider))
+            setFallbackProviderSession(sessionId);
+          else changeSource();
+        }}
+      >
+        Choose another source
+      </button>
+      {fallbackSourcesOpen ? (
+        <AnimeProviderMenu
+          providers={animeProviders}
+          onChoose={(id) => void choosePlaybackProvider({ id, sessionId })}
+          onClose={() => setFallbackProviderSession(null)}
+        />
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-black">
@@ -1302,13 +1323,25 @@ export function PlayerOverlay() {
       {usingMpv &&
       (opening || mpv.loading || mpv.buffering || (movesOn && stopped)) &&
       !error ? (
-        <VideoLoader
-          title={item.title}
-          episodeLabel={episodeLabel}
-          buffering={!!mpv.buffering}
-          bufferedSeconds={mpv.bufferedSeconds}
-          downloadBytesPerSecond={mpv.downloadBytesPerSecond}
-        />
+        <div className="player">
+          <VideoLoader
+            key={sessionId}
+            title={item.title}
+            movesOn={movesOn}
+            actions={
+              <>
+                {sourceChoice}
+                <button type="button" onClick={close}>
+                  Go back
+                </button>
+              </>
+            }
+            episodeLabel={episodeLabel}
+            buffering={!!mpv.buffering}
+            bufferedSeconds={mpv.bufferedSeconds}
+            downloadBytesPerSecond={mpv.downloadBytesPerSecond}
+          />
+        </div>
       ) : null}
 
       {error && !decision.needsMpv ? (
@@ -1319,31 +1352,7 @@ export function PlayerOverlay() {
               <button type="button" data-main onClick={retryPlayback}>
                 Try again
               </button>
-              <div className="player-anchor">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      animeProviders.options.some(
-                        ({ id }) => id !== activeProvider,
-                      )
-                    )
-                      setFallbackProviderSession(sessionId);
-                    else changeSource();
-                  }}
-                >
-                  Choose another source
-                </button>
-                {fallbackSourcesOpen ? (
-                  <AnimeProviderMenu
-                    providers={animeProviders}
-                    onChoose={(id) =>
-                      void choosePlaybackProvider({ id, sessionId })
-                    }
-                    onClose={() => setFallbackProviderSession(null)}
-                  />
-                ) : null}
-              </div>
+              {sourceChoice}
               <button type="button" onClick={close}>
                 Close player
               </button>

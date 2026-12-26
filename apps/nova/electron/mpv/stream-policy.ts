@@ -14,6 +14,17 @@ export const AUTO_HLS_BITRATE = 8_000_000;
 export const RECOVERY_HLS_BITRATE = 3_000_000;
 export const STALL_RECOVERY_MS = 12_000;
 
+/*
+  The network timeout only notices silence. A server that sends a trickle stays
+  within it for as long as it likes, so opening has limits of its own.
+*/
+/** How long one server gets to show the first picture before another is tried. */
+export const OPEN_RETRY_MS = 20_000;
+/** How long opening may take in all, whatever is tried. */
+export const OPEN_LIMIT_MS = 45_000;
+/** Arriving at this rate, a slow start is only a large file. */
+export const HEALTHY_BYTES_PER_SECOND = 256 * 1024;
+
 export const AUTO_HEIGHT = 1080;
 export const RECOVERY_HEIGHT = 720;
 

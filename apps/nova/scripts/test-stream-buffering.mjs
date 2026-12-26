@@ -780,3 +780,111 @@ test("aging pauses cannot trigger a stale short timer, while the continuous dead
   await settle();
   assert.equal(calls, 1);
 });
+
+const loads = (connection) =>
+  connection.writes.filter((row) => row[0] === "loadfile").map((row) => row[1]);
+async function openingFixture(t, automatic = true, fallback) {
+  // The clock is held from before the file opens, unlike in sessionFixture.
+  const session = new MpvSession();
+  await session.start(
+    { getNativeWindowHandle: () => Buffer.alloc(8) },
+    { mpvPath: process.execPath },
+  );
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  await session.load(remote.url, 300, remote, automatic, false, fallback);
+  const connection = globalThis.fixtureConnection;
+  connection.emit({ event: "property-change", name: "pause", data: false });
+  await settle();
+  t.after(() => session.stop());
+  return { session, connection };
+}
+const mirror = (n, retry) => ({
+  playback: { ...remote, url: `https://cdn.example/mirror-${n}.m3u8` },
+  lowerQuality: false,
+  retry,
+});
+test("a server that never gets to a picture is replaced once, keeps the resume point, then times out", async (t) => {
+  const { session, connection } = await openingFixture(t, true, async () =>
+    mirror(1, async () => mirror(2)),
+  );
+  connection.emit({
+    event: "property-change",
+    name: "cache-speed",
+    data: 4096,
+  });
+  t.mock.timers.tick(19_000);
+  await settle();
+  assert.equal(loads(connection).length, 1);
+  t.mock.timers.tick(1_500);
+  await settle();
+  assert.match(loads(connection).at(-1), /mirror-1/);
+  assert.deepEqual(
+    connection.writes.filter((row) => row[1] === "options/start").at(-1),
+    ["set", "options/start", "300"],
+  );
+  t.mock.timers.tick(20_100);
+  await settle();
+  assert.match(loads(connection).at(-1), /mirror-2/);
+  assert.equal(session.state.error, null);
+  t.mock.timers.tick(5_000);
+  await settle();
+  assert.match(session.state.error, /timed out/);
+  assert.equal(session.state.loading, false);
+  assert.equal(loads(connection).length, 3);
+  assert.ok(connection.writes.some((row) => row[0] === "stop"));
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(loads(connection).length, 3);
+});
+test("opening ends the wait once there is a picture, and a hand-picked quality is only timed out", async (t) => {
+  const { session, connection } = await openingFixture(t, false);
+  t.mock.timers.tick(44_000);
+  await settle();
+  assert.equal(session.state.loading, true);
+  t.mock.timers.tick(1_500);
+  await settle();
+  assert.match(session.state.error, /timed out/);
+  assert.equal(loads(connection).length, 1);
+  await session.load(remote.url, 0, remote, true, false);
+  connection.emit({ event: "playback-restart" });
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(session.state.error, null);
+  assert.equal(loads(connection).length, 2);
+  // Files on this computer have no limit.
+  await session.load("owned.mkv", 0);
+  t.mock.timers.tick(120_000);
+  await settle();
+  assert.equal(session.state.error, null);
+});
+test("a large file arriving quickly is not taken for a slow server", async (t) => {
+  const { session, connection } = await openingFixture(t, true, async () =>
+    mirror(1),
+  );
+  connection.emit({
+    event: "property-change",
+    name: "cache-speed",
+    data: 2_000_000,
+  });
+  t.mock.timers.tick(21_000);
+  await settle();
+  connection.emit({ event: "playback-restart" });
+  assert.equal(loads(connection).length, 1);
+  assert.equal(session.state.loading, false);
+});
+test("searching for another server counts towards the limit, and its late answer is dropped", async (t) => {
+  let answer;
+  const { session, connection } = await openingFixture(
+    t,
+    true,
+    () => new Promise((done) => (answer = done)),
+  );
+  t.mock.timers.tick(20_100);
+  await settle();
+  t.mock.timers.tick(25_000);
+  await settle();
+  assert.match(session.state.error, /timed out/);
+  answer(mirror(1));
+  await settle();
+  assert.equal(loads(connection).length, 1);
+});

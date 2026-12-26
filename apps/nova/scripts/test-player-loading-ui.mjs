@@ -63,6 +63,19 @@ try {
         assert.equal(await run('!!document.querySelector(".video-loader--opening")'),true);
         assert.equal(await run('!!document.querySelector(".video-loader [role=status]")'),true);
         await capture('opening');
+        // After a while, waiting is a choice. Only the wait itself is real here.
+        assert.equal(await run('[...document.querySelectorAll("button")].some(b=>b.textContent==="Choose another source")'),false);
+        await new Promise(r=>setTimeout(r,8100));
+        await until('document.querySelector(".video-loader")?.textContent.includes("This source is slow. You can keep waiting")');
+        assert.equal(await run('document.querySelector(".player").dataset.idle'),undefined,'The way back stays visible');
+        const press=async name=>{const at=await run('(()=>{const r=[...document.querySelectorAll(".video-loader button")].find(b=>b.textContent.trim().startsWith('+JSON.stringify(name)+')).getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()');for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,button:'left',clickCount:1,...at});};
+        await press('Go back');await until('fixture.commands.at(-1)==="close"');
+        await press('Choose another source');await until('fixture.commands.at(-1)==="change-source"');
+        await run('fixture.playing.animeProviders={options:[{id:"a",name:"First source"},{id:"b",name:"Second source"}],active:"a",pending:null,error:null,movesOn:true};fixture.playingChanged({...fixture.playing})');
+        await until('document.querySelector(".video-loader")?.textContent.includes("the next one is tried")');await capture('slow');
+        await press('Choose another source');await until('document.querySelector(".video-loader [data-player-panel]")');await capture('slow-source');
+        await press('Second source');await until('fixture.provider?.id==="b"');
+        await run('fixture.provider=undefined;delete fixture.playing.animeProviders;fixture.commands=[];fixture.playing={...fixture.playing,sessionId:1};fixture.playingChanged(fixture.playing)');
         await run('fixture.playing={...fixture.playing,loading:false};fixture.playingChanged(fixture.playing)');
         await until('!document.querySelector(".video-loader")');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("Skip opening"))');
