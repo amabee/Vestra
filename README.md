@@ -1,225 +1,126 @@
-# Vestra
+<p align="center">
+  <img src=".github/images/banner.webp" alt="Vestra: anime, manga, films and TV in one desktop app" width="100%">
+</p>
 
-A unified entertainment platform. Anime, movies, TV, YouTube and your own local
-media in one place, with a dark, cinematic interface.
+<p align="center">
+  <a href="https://github.com/amabee/Vestra/releases/latest"><img src="https://img.shields.io/github/v/release/amabee/Vestra?label=version&color=f0702c" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20and%2011-2f3a37" alt="For Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2f3a37" alt="MIT license"></a>
+</p>
 
-Vestra is a monorepo (one folder holding several related apps and shared code):
+<p align="center">
+  <a href="https://github.com/amabee/Vestra/releases/latest"><b>Download for Windows</b></a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="#getting-started">Getting started</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="docs/extension-quickstart.md">Make an extension</a>
+  &nbsp;&nbsp;|&nbsp;&nbsp;
+  <a href="https://github.com/amabee/Vestra/issues">Report a problem</a>
+</p>
 
-| App                         | Location                                                     | Stack                 | Status        |
-| --------------------------- | ------------------------------------------------------------ | --------------------- | ------------- |
-| **Vestra Nova** — desktop   | `apps/nova`                                                  | Electron 43, React 19 | Working       |
-| **Vestra Server** — backend | `apps/server`                                                | C# (.NET)             | Working       |
-| **Vestra Pulse** — mobile   | [Separate Pulse repository](https://github.com/amabee/Pulse) | Expo planned          | Scaffold only |
+Vestra keeps everything you watch and read in one place. Follow anime, read manga, watch films and TV shows, play the videos already on your computer, and pick up exactly where you left off.
 
-**Vestra Nova** stays in this repository with its backend and shared runtime so desktop releases and updater URLs remain unchanged. **Vestra Server** is the C# backend, with its own provider tests. The mobile planning scaffold is now maintained independently in [Vestra Pulse](https://github.com/amabee/Pulse); it is not an implemented mobile app yet. The existing documentation project remains unchanged.
+<img src=".github/images/home.webp" alt="Vestra's home screen, with a film ready to resume and a row of other titles in progress">
 
-## Quick start
+## What you can do
 
-You need Node 22 or newer and pnpm 11.
+**Press Play and it plays.** Vestra picks a source from the ones you have installed and tries the next if it does not start. You can switch source, quality, audio and subtitles while you watch.
 
-```bash
+**Find anything with Ctrl+K.** One search covers titles, pages and settings, wherever you are in the app.
+
+**Keep one library.** What you are watching, planning and have finished sits together, across anime, manga, films and TV.
+
+**Read comfortably.** Choose single pages, double pages, a long strip or webtoon mode. Vestra remembers your page and your layout for each series.
+
+**Never miss an episode.** The schedule shows when the anime on your lists air, in your own time zone. Up next takes you into the following episode.
+
+**Sync with AniList.** Sign in if you like, and your anime and manga lists stay up to date in both directions.
+
+**Save it for later.** Download videos and chapters from sources that allow it, or connect your own qBittorrent.
+
+**Make it yours.** Use the dark or light theme, pick your own colors and background, and change the text size.
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/images/episodes.webp" alt="An anime's page, with its episodes and their pictures"></td>
+    <td width="50%"><img src=".github/images/search.webp" alt="The Ctrl+K search, showing matching anime and manga with a preview"></td>
+  </tr>
+  <tr>
+    <td>Every episode, with its picture and details</td>
+    <td>One search for titles, pages and settings</td>
+  </tr>
+  <tr>
+    <td><img src=".github/images/library.webp" alt="The library, showing titles in progress with how much is left"></td>
+    <td><img src=".github/images/light.webp" alt="The home screen in the light theme"></td>
+  </tr>
+  <tr>
+    <td>Your library, with what is left to watch</td>
+    <td>The light theme</td>
+  </tr>
+</table>
+
+## Getting started
+
+1. **Download** the installer (`Vestra-Nova-…-Setup-x64.exe`) from the [latest release](https://github.com/amabee/Vestra/releases/latest) and run it. You need 64-bit Windows 10 or 11.
+2. **Follow the short setup.** Tell Vestra what you want to watch or read, and it suggests extensions for it.
+3. **Press Play.**
+
+> [!NOTE]
+> The installer is not code-signed yet, so Windows may warn you before it runs. Only download Vestra from this page.
+
+**Playing your own videos?** Add their folder in **Settings → Library**. No extension needed.
+
+**Browsing films and TV shows?** Some catalogues and extensions need a free [TMDb key](https://www.themoviedb.org/settings/api). Add yours in **Settings → Accounts**.
+
+**Updating.** Vestra tells you when a new version is ready. You choose when to download it and when to restart.
+
+## Extensions
+
+Extensions connect Vestra to the places you watch and read. None are installed at first: you choose them during setup or on the **Extensions** page. Each one lists the websites it wants to reach before you approve it, then runs in a sandbox with access to only those.
+
+A good first choice is [Internet Archive](extensions/internet-archive/README.md), which plays classic films with no account or key.
+
+Want to make your own? Start with the [extension quickstart](docs/extension-quickstart.md). The published extensions live in [Vestra Foundry](https://github.com/amabee/Foundry).
+
+## Player shortcuts
+
+| Key                              | What it does                                             |
+| -------------------------------- | -------------------------------------------------------- |
+| <kbd>Space</kbd> or <kbd>K</kbd> | Play or pause                                            |
+| <kbd>←</kbd> <kbd>→</kbd>        | Back or forward 5 seconds                                |
+| <kbd>J</kbd> <kbd>L</kbd>        | Back or forward by your chosen step, 10 seconds at first |
+| <kbd>↑</kbd> <kbd>↓</kbd>        | Volume                                                   |
+| <kbd>M</kbd>                     | Mute                                                     |
+| <kbd>F</kbd>                     | Full screen                                              |
+| <kbd>V</kbd>                     | Subtitles on or off                                      |
+| <kbd>S</kbd>                     | Skip the opening or ending                               |
+| <kbd>P</kbd> <kbd>N</kbd>        | Previous or next episode                                 |
+| <kbd>[</kbd> <kbd>]</kbd>        | Slower or faster                                         |
+| <kbd>0</kbd> to <kbd>9</kbd>     | Jump to that part of the video                           |
+
+## Your data
+
+Your lists, history, progress and settings are stored on your computer. If you connect AniList, your lists are also synced with your AniList account. Sign-in details are encrypted with Windows' own secure storage.
+
+## Building from source
+
+You need [Node.js](https://nodejs.org) 22 or newer, [pnpm](https://pnpm.io) 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+
+```sh
+git clone https://github.com/amabee/Vestra.git
+cd Vestra
 pnpm install
-pnpm dev:nova            # opens the desktop app in development mode
+pnpm build:server
+pnpm --filter @vestra/nova fetch:mpv
+pnpm dev:nova
 ```
 
-To start the built app without development mode:
+The [contributing guide](CONTRIBUTING.md) covers how the project is laid out, how to run the tests and how releases are made. The [desktop app's own guide](apps/nova/README.md) goes into packaging and security.
 
-```bash
-pnpm --filter @vestra/nova build
-pnpm --filter @vestra/nova start
-```
+## Good to know
 
-## Optional Vyla server — try later
+Vestra does not host or upload any videos or manga. Extensions connect to websites run by other people, which Vestra does not control. Please use sources you have the right to use where you live.
 
-Vyla is a separate self-hosted Movies/TV service. Its Nova connector is disabled
-until configured; it is not required for other extensions. Live upstream
-playback has not yet been verified with this connector.
+Artwork and titles in the screenshots belong to their owners. This product uses the TMDB API but is not endorsed or certified by TMDB. Vestra is not affiliated with AniList or any source.
 
-In one PowerShell terminal, install and start your own server:
-
-```powershell
-cd C:\Users\Angelzm\Documents\PROJECTS
-git clone https://gitlab.com/vyla-entertainment/stream-api
-cd stream-api
-npm install
-
-$env:TMDB_API_KEY = 'YOUR_TMDB_V3_API_KEY'
-$env:PROXY_STREAMS = 'false'
-node server.js
-```
-
-Leave that terminal open. Visit <http://127.0.0.1:7860/health> to check the service.
-If already cloned, use the existing folder instead of cloning again.
-
-In a second PowerShell terminal, connect Nova:
-
-```powershell
-cd C:\Users\Angelzm\Documents\PROJECTS\Vestra
-$env:VESTRA_VYLA_URL = 'http://127.0.0.1:7860'
-$env:TMDB_API_KEY = 'YOUR_TMDB_V3_API_KEY'
-pnpm --filter @vestra/nova build
-pnpm --filter @vestra/nova start
-```
-
-Use your own key in both terminals. Nova then shows **Vyla · self-hosted** among
-Movies/TV sources. Media URLs must be public HTTPS; local HTTP proxy media URLs
-are not supported. Clear `VESTRA_VYLA_URL` and restart Nova to disable it.
-See the [connector setup and limits](docs/website/vyla.md) and
-[upstream hosting instructions](https://vyla.cc/stream-api/deployment/self-hosting.md).
-
-## Nova features
-
-- **Classics without setup.** Install the native
-  [Internet Archive source](extensions/internet-archive/README.md) from its folder
-  for archival feature films. No account, extra server or TMDb key is required.
-
-- **Anime search and details.** Search a title, see its artwork, synopsis and
-  episode list, and pick where to watch it from the **Playback source** dropdown.
-- **Local files.** Your own video files show up as **Local files** in the same
-  dropdown and in the same episode list.
-- **Extensions.** Vestra has its own extension SDK. Existing anime and manga
-  provider scripts can be imported through the optional **Compatibility** tab.
-  See the [extension direction](docs/extension-direction.md) and
-  [authoring guide](packages/extension-host/README.md).
-- **Player.** Playback runs in mpv. The gear menu holds subtitles, audio and
-  **Quality** choices, and switching quality keeps your place when possible.
-- **Loading.** Search results and episode lists are kept for a short time, so
-  repeat searches are quick. Failed requests can be retried from the page.
-
-## How the parts connect
-
-```mermaid
-flowchart TD
-  A("Nova window") --> B("Preload bridge")
-  B --> C("Main process")
-  C --> D("Extension sandbox")
-  D --> E("Request relay")
-  E --> F("Internet sources")
-  C --> G("mpv player")
-```
-
-The window only talks to the main process through a small, allow-listed
-bridge. Extension code never gets direct network access: its requests go
-through the main process, which checks them against the host allow-list.
-
-## Structure
-
-```
-vestra/
-├─ apps/
-│  ├─ nova/          Electron desktop app (main, preload, renderer)
-│  ├─ server/        C# backend and provider tests
-│  └─ docs/          Existing Astro documentation site
-├─ packages/
-│  ├─ types/         Shared data shapes (Zod schemas)
-│  ├─ config/        Settings, constants, navigation
-│  ├─ api/           Outside service clients
-│  ├─ providers/     Anime and media source providers
-│  ├─ server-providers/  Provider code used by the server
-│  ├─ extension-host/    Runs extensions in a sandbox
-│  ├─ provider-sdk/  Tools for writing extensions
-│  ├─ storage/       Saves data to disk safely
-│  ├─ core/          Search, discovery, filename parsing
-│  └─ ui/            Shared React components
-├─ tests/            Server provider tests
-└─ tooling/          Shared TypeScript, ESLint and Tailwind config
-```
-
-## Commands
-
-```bash
-pnpm dev:nova            # desktop app in development mode
-pnpm build               # build everything
-pnpm build:server        # build the C# server only
-pnpm typecheck           # type-check the workspace
-pnpm test:anime          # anime service tests
-pnpm test:playback       # playback tests
-pnpm test:server         # server provider tests
-pnpm format              # format the code
-```
-
-Many more `test:*` scripts live in the root `package.json`. The live ones
-(`*:live`) contact real websites, so they can fail when a site is down.
-
-## Data
-
-Watchlist, history, progress, settings and the local library index are stored as
-JSON files with safe, all-or-nothing writes, so a crash cannot corrupt them.
-
-## Working in this repo
-
-### Branches
-
-`main` is the trunk and is always releasable. Work happens on short-lived
-branches prefixed with the app or package they target, for example
-`nova/<topic>`, `server/<topic>` or `core/<topic>`.
-
-> **Why not a permanent branch per app?** The `packages/*` folder is shared by
-> every app, so long-lived app branches would need every shared change merged
-> several times. Keep the work on `main` and use the prefixes for tracking.
-
-### Commits
-
-Conventional Commits, scoped to the package so `git log --grep` stays useful:
-
-```
-feat(nova): add quality page to player menu
-fix(ui): keep switch knob inside its track
-build(deps): pin typescript to 6.x for eslint compatibility
-```
-
-Scopes: `nova` `server` · `types` `config` `api` `storage` `core` `ui` ·
-`eslint` `tsconfig` `tailwind` · `deps` `ci` `release`.
-
-A template is wired up through `commit.template`. Run `git commit` with no `-m`
-to see the full list.
-
-### Tags
-
-| Pattern           | Meaning                                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------------------------- |
-| `v<x.y.z>`        | Repository-wide milestone                                                                             |
-| `nova-v<x.y.z>`   | Vestra Nova release                                                                                   |
-| `server-v<x.y.z>` | Vestra Server release                                                                                 |
-| `pulse-v<x.y.z>`  | Pulse releases belong in [Pulse](https://github.com/amabee/Pulse); historical tags here are preserved |
-
-Tags are annotated and record what actually shipped, including what did not:
-`git tag -n20 nova-v0.1.0`.
-
-## Toolchain
-
-Node 22+, pnpm 11, Turborepo 2, TypeScript 6, Tailwind CSS v4, React 19,
-Electron 43, .NET for the server.
-
-> TypeScript is pinned to 6.x. TypeScript 7 (the native rewrite) is released, but
-> `typescript-eslint@8` declares `typescript: <6.1.0`, so upgrading breaks lint.
-
-### Configure TMDb in Nova
-
-Open **Settings → Connections → TMDb connection** and enter your own **API Read Access Token** (recommended) or **v3 API key** from [TMDb account settings](https://www.themoviedb.org/settings/api). Save the connection; catalogue configuration updates immediately, without restarting. Saving does not validate the credential against TMDb.
-
-Nova encrypts the saved credential using the operating system's secure storage, separately from ordinary settings. It is never returned by the settings status API or passed into extension isolates. Saved credentials override environment configuration. **Remove saved credentials** restores `TMDB_ACCESS_TOKEN` / `TMDB_API_KEY` from the environment, if present. Hosts without secure storage can keep using environment variables.
-
-New source research: [Nuvio provider review](docs/nuvio-provider-review.md).
-
-### Bundled native source ports
-
-A rebuilt Nova lists MovieBox, KissKH, Internet Archive, VixSrc, StreamFlix, Vidlink and DesiFlix in **Extensions → Available**, including without a configured registry. Install/review is optional and uses the existing sandbox permissions. StreamFlix and Vidlink are **experimental**: their upstream playback endpoints currently fail live checks. StreamFlix installation is held pending verification and a sandbox cleanup fix. See the [port review and availability notes](docs/nuvio-provider-review.md). VixSrc and Vidlink use your TMDb connection from Settings; StreamFlix currently supports Movies only.
-
-[DesiFlix](extensions/desiflix/README.md) supports native Movies/Series playback with no extra key/server; movie and TV samples passed native-player verification. It currently offers title search, with availability checked on Play. Audio languages and embedded subtitle tracks vary by title.
-
-### App updates
-
-Installed Windows builds check for stable app updates automatically. **Settings → Updates** provides manual checking, download progress, release notes and **Restart and install**. Source runs do not self-update. See the [release guide](docs/app-updates.md) for patch/minor/major version bumps, draft releases and validation.
-
-### App and interface settings
-
-Settings opens to **User Interface**: theme, accent color, text size, navigation labels, glass effects and reduced motion. **App** controls the next launch destination and status bar. Changes persist on this computer.
-
-**Settings → Diagnostics** shows source runtime availability and recent playback failures, with a redacted copyable report. **Settings → Torrents** configures your own qBittorrent Web UI; **Downloads** lists and controls only the chosen category. This does not install a torrent client or provide an embedded torrent-streaming engine. See the [settings and torrent setup guide](docs/settings-and-source-health.md).
-
-## Extension development
-
-[**Vestra Foundry**](https://github.com/amabee/Foundry) owns the native extension sources and registry. The SDK and sandbox remain here. New profiles use `https://raw.githubusercontent.com/amabee/Foundry/main/extensions/registry.json`; the former Vestra registry path remains a compatibility mirror for older clients. Updated clients fetch Foundry for that saved official URL while retaining its stored origin; custom URLs and empty registry lists are unchanged.
-
-`extensions/` is a pinned offline snapshot, verified against SHA-256 entries in `extensions.snapshot.json`. Do source development in Foundry. After reviewing a Foundry commit, run `pnpm extensions:update <full-commit-sha>`, review the source/lock diff, and run `pnpm test:foundry` and SDK tests. `pnpm extensions:verify` works offline; `pnpm extensions:sync` restores the already-pinned upstream files when the snapshot is clean. Packaging refuses unreviewed snapshot drift. Existing installed extension IDs, permission grants and custom registries are retained.
+Vestra is built with [Electron](https://www.electronjs.org), [React](https://react.dev) and [mpv](https://mpv.io), and is available under the [MIT license](LICENSE).
