@@ -11,6 +11,7 @@
   "scripts": {
     "test:downloads": "vitest run apps/nova/electron/episode-download.test.ts apps/nova/electron/manga-download.test.ts apps/nova/electron/offline-downloads.test.ts apps/nova/electron/torrent-extensions.test.ts",
     "test:storage": "vitest run packages/storage/src/safe-saves.test.ts packages/providers/src/library-changes.test.ts",
+    "test:backups": "vitest run apps/nova/electron/backups.test.ts apps/nova/electron/backups-anilist.test.ts",
     "test:continue": "vitest run apps/nova/electron/continue-shelf.test.ts",
     "test:startup": "node apps/nova/scripts/test-startup.mjs",
     "test:startup:ui": "node apps/nova/scripts/test-startup-ui.mjs",

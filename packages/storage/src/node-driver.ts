@@ -25,7 +25,8 @@ const changes = new Map<string, Promise<unknown>>();
 const BUSY = new Set(["EBUSY", "EPERM", "EACCES", "EMFILE", "ENFILE"]);
 const RETRY_DELAYS_MS = [20, 60, 180];
 
-async function whenFree<T>(task: () => Promise<T>): Promise<T> {
+/** Retry while something else briefly holds the file. */
+export async function whenFree<T>(task: () => Promise<T>): Promise<T> {
   for (const delay of RETRY_DELAYS_MS) {
     try {
       return await task();
@@ -35,6 +36,32 @@ async function whenFree<T>(task: () => Promise<T>): Promise<T> {
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
   return task();
+}
+
+/** Replace a file in one step, so it is always either the old or the new one. */
+export async function replaceFile(
+  file: string,
+  contents: string | Uint8Array,
+): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true });
+  const tempFile = `${file}.${randomUUID()}.tmp`;
+  try {
+    // Flushed before the rename, or a power cut can leave the new name
+    // pointing at a file whose contents never reached the disk.
+    const handle = await open(tempFile, "w");
+    try {
+      await handle.writeFile(contents, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    // rename is atomic on the same filesystem, so readers see either the
+    // old file or the new one, never a partial write.
+    await whenFree(() => rename(tempFile, file));
+  } catch (error) {
+    await rm(tempFile, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Not a `.json` name, so a kept copy is never listed as a document. */
@@ -120,28 +147,7 @@ export class NodeDriver implements StorageDriver {
     const file = this.pathFor(key);
 
     return runInTurn(writes, file, async () => {
-      await mkdir(this.baseDir, { recursive: true });
-
-      const tempFile = `${file}.${randomUUID()}.tmp`;
-      const contents = `${JSON.stringify(value, null, 2)}\n`;
-
-      try {
-        // Flushed before the rename, or a power cut can leave the new name
-        // pointing at a file whose contents never reached the disk.
-        const handle = await open(tempFile, "w");
-        try {
-          await handle.writeFile(contents, "utf8");
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-        // rename is atomic on the same filesystem, so readers see either the
-        // old document or the new one — never a partial write.
-        await whenFree(() => rename(tempFile, file));
-      } catch (error) {
-        await rm(tempFile, { force: true }).catch(() => undefined);
-        throw error;
-      }
+      await replaceFile(file, `${JSON.stringify(value, null, 2)}\n`);
     });
   }
 

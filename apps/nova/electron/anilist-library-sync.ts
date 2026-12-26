@@ -17,6 +17,7 @@ import {
   type AniListRemoteEntry,
 } from "../shared/anilist-sync";
 import { changeKey } from "./anilist-sync";
+import { restoredTitles } from "./backups";
 import { OFFLINE_MANGA_SOURCE } from "../shared/offline-downloads";
 
 export const toAniListStatus = {
@@ -259,6 +260,7 @@ export class AniListLibrarySync implements AniListSyncEvents {
   private bootstrap() {
     return (this.bootstrapWork ??= (async () => {
       if (!this.account.status().connected) return;
+      const restored = await restoredTitles(this.driver);
       let budget = Math.min(
         100,
         1000 - this.account.listSyncState().pending.length,
@@ -271,6 +273,8 @@ export class AniListLibrarySync implements AniListSyncEvents {
         if (budget <= 0) return false;
         const sync = this.account.listSyncState();
         const key = changeKey({ type, source, sourceId });
+        // Brought back from a copy, not added by the person just now.
+        if (restored.has(key)) return false;
         const mediaId =
           source === "anilist"
             ? Number(sourceId)
