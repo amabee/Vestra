@@ -420,6 +420,32 @@ test("loader waits for playback readiness rather than metadata or a position not
     false,
     "a decoded paused frame is ready too",
   );
+
+  // A pause belongs to what was on screen, not to whatever opens next.
+  const unpauses = async (load) => {
+    connection.writes.length = 0;
+    await load();
+    return connection.writes.some(
+      (write) => write.includes("pause") && write.includes(false),
+    );
+  };
+  assert.equal(
+    await unpauses(() => session.load("other-quality.mkv")),
+    false,
+    "the viewer's own pause survives a change of stream",
+  );
+  connection.emit({ event: "file-loaded" });
+  connection.emit({ event: "property-change", name: "pause", data: true });
+  connection.emit({
+    event: "property-change",
+    name: "eof-reached",
+    data: true,
+  });
+  assert.equal(
+    await unpauses(() => session.load("next-episode.mkv")),
+    true,
+    "the next episode plays after one ends",
+  );
   connection.emit({ event: "end-file", reason: "error" });
   assert.equal(session.state.loading, false);
 });

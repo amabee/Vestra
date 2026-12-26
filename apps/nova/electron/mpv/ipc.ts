@@ -542,10 +542,24 @@ const nowPlayingSchema = z.object({
       movesOn: z.boolean().optional(),
     })
     .optional(),
+  next: z
+    .object({
+      label: z.string().max(200),
+      name: z.string().max(300).nullable(),
+      image: z
+        .string()
+        .max(300_000)
+        .startsWith("data:image/jpeg;base64,")
+        .nullable(),
+      autoplay: z.boolean(),
+    })
+    .nullable()
+    .optional(),
 });
 
 const commandSchema = z.enum([
   "retry",
+  "stay",
   "next",
   "previous",
   "close",

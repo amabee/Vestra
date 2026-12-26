@@ -514,9 +514,20 @@ export interface NowPlaying {
   /** The stream playing now: the source itself, or the chosen quality. */
   activeStream: string | null;
   animeProviders?: AnimePlayerProviders;
+  /** The episode after this one, once this one is nearly over. */
+  next?: {
+    label: string;
+    name: string | null;
+    /** A small picture, as data. */
+    image: string | null;
+    /** It starts by itself when this one ends. */
+    autoplay: boolean;
+  } | null;
 }
 
 export type PlayerCommand =
+  /** Do not go on to the next episode after this one. */
+  | "stay"
   | "retry"
   | "next"
   | "previous"

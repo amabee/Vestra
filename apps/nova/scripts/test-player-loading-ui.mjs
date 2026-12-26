@@ -102,6 +102,27 @@ try {
         await run('fixture.playingChanged({...fixture.playing,playbackError:"Playback stopped",'+sources+',movesOn:false}})');
         await until('byText("Try again")');
         await run('fixture.playingChanged(fixture.playing)');await until('!byText("Try again")');
+        // Near the end, the next episode is offered with a countdown.
+        const nextUp='next:{label:"Episode 2",name:"A title of its own",image:null,autoplay:true}';
+        await run('fixture.playingChanged({...fixture.playing,'+nextUp+'})');await new Promise(r=>setTimeout(r,60));
+        assert.equal(await run('!!document.querySelector(".player-next")'),false,'Not while the episode is running');
+        await run('fixture.stateChanged({...fixture.state,position:1428})');
+        await until('document.querySelector(".player-next")?.textContent.includes("Up next in 12 seconds")');await capture('up-next');
+        assert.match(await run('document.querySelector(".player-next").textContent'),/A title of its own/);
+        await run('byText("Play now").click()');assert.equal(await run('fixture.commands.at(-1)'),'next');
+        await run('byText("Cancel").click()');assert.equal(await run('fixture.commands.at(-1)'),'stay');
+        await run('click('+label('Settings')+')');await until('!document.querySelector(".player-next")');
+        await run('click('+label('Settings')+')');await until('document.querySelector(".player-next")');
+        // Credits count as the end only when nothing comes after them.
+        const credits=end=>'fixture.playingChanged({...fixture.playing,skips:[{kind:"ending",startSeconds:1300,endSeconds:'+end+',skipId:null}],'+nextUp+'})';
+        await run(credits(1390)+';fixture.stateChanged({...fixture.state,position:1310})');
+        await until('byText("Skip ending")');assert.equal(await run('!!document.querySelector(".player-next")'),false);
+        await run(credits(1438));await until('document.querySelector(".player-next")?.textContent.includes("Up next when this ends")');
+        assert.equal(await run('!!byText("Skip ending")'),false);
+        // With autoplay off it waits to be asked.
+        await run('fixture.playingChanged({...fixture.playing,next:{label:"Episode 2",name:null,image:null,autoplay:false}});fixture.stateChanged({...fixture.state,position:1440,ended:true,paused:true})');
+        await until('byText("Not now")');assert.equal(await run('document.querySelector(".player-next p").textContent'),'Up next');
+        await run('fixture.playingChanged(fixture.playing);fixture.stateChanged(fixture.state)');await until('!document.querySelector(".player-next")');
         // The controls fade while playing, and come back for a key press.
         await until('document.querySelector(".player").dataset.idle');await until('fixture.height===100');
         await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"l"}))');await until('!document.querySelector(".player").dataset.idle');

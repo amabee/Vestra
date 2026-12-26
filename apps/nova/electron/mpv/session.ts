@@ -675,6 +675,12 @@ export class MpvSession {
     return this.#media(async () => {
       if (!this.#subtitles.current(revision)) return;
       const connection = this.#require();
+      // A pause outlives the file it was made in, and mpv makes one itself on
+      // the last frame (keep-open). It only carries over to another version of
+      // what is on screen, not to the next thing opened.
+      const held =
+        this.#state.paused &&
+        (this.#state.ended || (this.#state.idle && !recovered));
       this.#emit({
         loading: true,
         buffering: false,
@@ -723,6 +729,7 @@ export class MpvSession {
       );
       await connection.setProperty("options/sub-files", []);
       await connection.command("loadfile", filePath, "replace");
+      if (held) await connection.setProperty("pause", false);
     });
   }
 

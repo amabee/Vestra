@@ -37,6 +37,7 @@ import { AnimeProviderMenu } from "./anime-provider-menu";
 import { PlayerMessage } from "./player-message";
 import { SettingsMenu } from "./settings-menu";
 import { SongMarker } from "./song-marker";
+import { UpNext, upNextDue } from "./up-next";
 import { usePlayerShortcuts } from "./use-player-shortcuts";
 import type { Transport } from "./use-video-element";
 import { VideoLoader } from "./video-loader";
@@ -209,6 +210,15 @@ export function PlayerControls({
       state.position >= skip.startSeconds &&
       state.position < skip.endSeconds - 1,
   );
+
+  const upNext =
+    nowPlaying?.next &&
+    !loading &&
+    !menuOpen &&
+    !providersOpen &&
+    upNextDue(state, nowPlaying.skips)
+      ? nowPlaying.next
+      : null;
 
   /**
    * Auto-skip, once per range.
@@ -393,7 +403,14 @@ export function PlayerControls({
         <>
           {/* Skip sits outside the fading controls: it is offered for a fixed
               stretch of the episode and should not vanish with them. */}
-          {activeSkip && !nowPlaying?.autoSkip ? (
+          {upNext ? (
+            <UpNext
+              next={upNext}
+              state={state}
+              onPlay={() => onCommand("next")}
+              onStay={() => onCommand("stay")}
+            />
+          ) : activeSkip && !nowPlaying?.autoSkip ? (
             <button
               type="button"
               className="player-skip"

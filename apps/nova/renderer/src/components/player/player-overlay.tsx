@@ -22,6 +22,7 @@ import type {
 import { PlayerControls } from "./player-controls";
 import { PlayerMessage } from "./player-message";
 import { VideoLoader } from "./video-loader";
+import { useUpNext } from "./use-up-next";
 import { useVideoElement } from "./use-video-element";
 import { getSubtitleColor, getSubtitleFont } from "./subtitle-style";
 import { bridge, type NowPlaying, type PlayerCommand } from "@/lib/bridge";
@@ -282,6 +283,9 @@ export function PlayerOverlay() {
   );
 
   const hasNext = index + 1 < queue.length;
+  // Asked to stop here, for this playback only.
+  const [stayed, setStayed] = useState<number | null>(null);
+  const staying = stayed === sessionId;
 
   /**
    * A short episode designation.
@@ -692,6 +696,22 @@ export function PlayerOverlay() {
     });
   }, [item, streamSourceLocator, positionRef]);
 
+  // Early enough for the next episode's name and picture to be ready.
+  const secondsLeft = usingMpv
+    ? playbackCurrent && !mpv.loading && mpv.duration > 0
+      ? mpv.duration - mpv.position
+      : Infinity
+    : currentDuration > 0
+      ? currentDuration - builtinClock.position
+      : Infinity;
+  const upNext = useUpNext({
+    item,
+    queue,
+    index,
+    nearEnd: hasNext && !staying && !opening && secondsLeft <= 180,
+    autoplay: autoplayNext,
+  });
+
   const nowPlaying = useMemo<NowPlaying | null>(
     () =>
       item
@@ -718,6 +738,7 @@ export function PlayerOverlay() {
             streamSource: streamSourceLocator,
             activeStream: streamLocator ?? null,
             animeProviders: canSwitchProvider ? animeProviders : undefined,
+            next: upNext,
           }
         : null,
     [
@@ -740,6 +761,7 @@ export function PlayerOverlay() {
       streamLocator,
       canSwitchProvider,
       animeProviders,
+      upNext,
     ],
   );
 
@@ -762,6 +784,9 @@ export function PlayerOverlay() {
           break;
         case "change-source":
           changeSource();
+          break;
+        case "stay":
+          setStayed(usePlayer.getState().sessionId);
           break;
         case "next":
           next();
@@ -1156,6 +1181,7 @@ export function PlayerOverlay() {
       !playbackCurrent ||
       !mpv.ended ||
       !hasNext ||
+      staying ||
       !autoplayNext
     )
       return;
@@ -1166,6 +1192,7 @@ export function PlayerOverlay() {
     playbackCurrent,
     mpv.ended,
     hasNext,
+    staying,
     autoplayNext,
     persist,
     next,
@@ -1244,7 +1271,7 @@ export function PlayerOverlay() {
           }
           onEnded={() => {
             persist();
-            if (hasNext && autoplayNext) next();
+            if (hasNext && autoplayNext && !staying) next();
           }}
           onError={() => {
             if (decision.reasons.length > 0 && !decision.needsMpv) {
