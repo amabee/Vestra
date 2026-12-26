@@ -28,6 +28,7 @@ if (process.isMainFrame)
       selectTrack: mpv.selectTrack,
       setSubtitleDelay: mpv.setSubtitleDelay,
       setSubtitleScale: mpv.setSubtitleScale,
+      setSubtitlePosition: mpv.setSubtitlePosition,
       setSubtitleFont: mpv.setSubtitleFont,
       setSubtitleColor: mpv.setSubtitleColor,
       setSubtitleVisible: mpv.setSubtitleVisible,

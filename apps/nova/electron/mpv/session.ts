@@ -833,6 +833,11 @@ export class MpvSession {
     await this.#require().setProperty("sub-scale", clamped);
   }
 
+  /** How far down the picture subtitles sit, 100 being the usual place. */
+  async setSubtitlePosition(position: number): Promise<void> {
+    await this.#require().setProperty("sub-pos", position);
+  }
+
   /** Subtitle font family. `null` puts back the default sans-serif font. */
   async setSubtitleFont(family: string | null): Promise<void> {
     const revision = subtitleFontRevision();

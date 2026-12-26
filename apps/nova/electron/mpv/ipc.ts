@@ -280,6 +280,11 @@ export function registerMpvIpc(): void {
     return session.setSubtitleDelay(seconds).then(() => null);
   });
 
+  handle("mpv:set-subtitle-position", (_event, raw) => {
+    const position = parse(z.number().min(50).max(100), raw, "subtitle height");
+    return session.setSubtitlePosition(position).then(() => null);
+  });
+
   handle("mpv:set-subtitle-scale", (_event, raw) => {
     const scale = parse(z.number().min(0.5).max(2.5), raw, "subtitle scale");
     return session.setSubtitleScale(scale).then(() => null);

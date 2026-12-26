@@ -319,6 +319,7 @@ interface RawBridge {
     setSpeed: (speed: number) => Promise<unknown>;
     setSubtitleDelay: (seconds: number) => Promise<unknown>;
     setSubtitleScale: (scale: number) => Promise<unknown>;
+    setSubtitlePosition: (position: number) => Promise<unknown>;
     setSubtitleStyleOverride: (enabled: boolean) => Promise<unknown>;
     setSubtitleFont: (family: string | null) => Promise<unknown>;
     setSubtitleColor: (color: string | null) => Promise<unknown>;
@@ -1215,6 +1216,9 @@ export const bridge = {
       await raw().mpv.setSubtitleDelay(seconds);
     },
 
+    setSubtitlePosition: async (position: number): Promise<void> => {
+      await raw().mpv.setSubtitlePosition(position);
+    },
     setSubtitleScale: async (scale: number): Promise<void> => {
       await raw().mpv.setSubtitleScale(scale);
     },

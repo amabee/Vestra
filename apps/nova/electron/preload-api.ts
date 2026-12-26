@@ -247,6 +247,8 @@ export const api = {
       invoke("mpv:set-speed", speed),
     setSubtitleDelay: (seconds: number): Promise<unknown> =>
       invoke("mpv:set-subtitle-delay", seconds),
+    setSubtitlePosition: (position: number): Promise<unknown> =>
+      invoke("mpv:set-subtitle-position", position),
     setSubtitleScale: (scale: number): Promise<unknown> =>
       invoke("mpv:set-subtitle-scale", scale),
     setSubtitleStyleOverride: (enabled: boolean): Promise<unknown> =>

@@ -42,7 +42,7 @@ try {
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra"><head>${theme ? `<link rel="stylesheet" href="${pathToFileURL(join(nova, "dist-renderer/assets", theme)).href}">` : ""}<link rel="stylesheet" href="fixture.css"></head><body><div id="root"></div><script>
     window.fixture={commands:[],seeks:[],state:{running:true,idle:false,paused:false,position:40,duration:1440,volume:1,muted:false,speed:1,subtitleDelay:0,subtitleScale:1,tracks:[],chapters:[],subtitleVisible:true,error:null},playing:{title:'Fixture',episodeLabel:'Ep 1',index:0,total:2,sessionId:1,autoSkip:false,loading:true,skips:[{kind:'opening',startSeconds:30,endSeconds:120}]}};
-    window.fixtureBridge={subtitleFonts:{installed:async()=>[],search:async q=>{if(fixture.rejectSearch)throw Error("fixture search failure");return ["Roboto"]},install:async family=>{fixture.installedFont=family;return family}},mpv:{onState:fn=>{fixture.stateChanged=fn;return ()=>{};},subscribe:async()=>fixture.state,setSubtitleFont:async n=>{if(fixture.rejectStyle)throw Error("fixture rejection");fixture.font=n},setSubtitleColor:async n=>{if(fixture.rejectStyle)throw Error("fixture rejection");fixture.color=n},seek:async n=>fixture.seeks.push(n)},player:{onNowPlaying:fn=>{fixture.playingChanged=fn;return ()=>{};},getNowPlaying:async()=>fixture.playing,setInteractive:async()=>{},send:async n=>fixture.commands.push(n),focus:async()=>{}},window:{isFullscreen:async()=>false}};
+    window.fixtureBridge={subtitleFonts:{installed:async()=>[],search:async q=>{if(fixture.rejectSearch)throw Error("fixture search failure");return ["Roboto"]},install:async family=>{fixture.installedFont=family;return family}},mpv:{onState:fn=>{fixture.stateChanged=fn;return ()=>{};},subscribe:async()=>fixture.state,setSubtitlePosition:async n=>{fixture.height=n},setSubtitleFont:async n=>{if(fixture.rejectStyle)throw Error("fixture rejection");fixture.font=n},setSpeed:async n=>fixture.speed=n,seekBy:async n=>(fixture.steps??=[]).push(n),setSubtitleColor:async n=>{if(fixture.rejectStyle)throw Error("fixture rejection");fixture.color=n},seek:async n=>fixture.seeks.push(n)},player:{onNowPlaying:fn=>{fixture.playingChanged=fn;return ()=>{};},getNowPlaying:async()=>fixture.playing,setInteractive:async()=>{},setAnimeProvider:async n=>fixture.provider=n,send:async n=>fixture.commands.push(n),focus:async()=>{}},window:{isFullscreen:async()=>false,setFullscreen:async n=>fixture.fullscreen=n}};
   </script><script src="fixture.js"></script></body></html>`,
   );
   await writeFile(
@@ -57,15 +57,44 @@ try {
       try {
         await win.loadFile(${JSON.stringify(join(scratch, "index.html"))});
         await until('document.querySelector(".video-loader")');
-        assert.equal(await run('getComputedStyle(document.querySelector(".video-loader-frame")).animationName'),'video-loader-frame');
+        assert.equal(await run('getComputedStyle(document.querySelector(".video-loader-track span")).animationName'),'video-loader-sweep');
         assert.equal(await run('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("Skip opening"))'),false);
-        assert.equal(await run('document.querySelector(".video-loader-title").textContent'),'Fixture · Ep 1');
+        assert.equal(await run('document.querySelector(".video-loader-title").textContent+"|"+document.querySelector(".video-loader-episode").textContent'),'Fixture|Ep 1');
         assert.equal(await run('!!document.querySelector(".video-loader--opening")'),true);
-        assert.equal(await run('document.querySelector(".video-loader-copy").getAttribute("role")'),'status');
+        assert.equal(await run('!!document.querySelector(".video-loader [role=status]")'),true);
         await capture('opening');
         await run('fixture.playing={...fixture.playing,loading:false};fixture.playingChanged(fixture.playing)');
         await until('!document.querySelector(".video-loader")');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("Skip opening"))');
+        const label=name=>'document.querySelector("[aria-label="+JSON.stringify("'+name+'")+"]")';
+        await run('window.press=(el,type="pointerdown")=>el.dispatchEvent(new PointerEvent(type,{bubbles:true}));window.click=el=>{press(el);el.click()};window.byText=t=>[...document.querySelectorAll("button")].find(b=>b.textContent.trim()===t);0');
+        await capture('controls');
+        await until('fixture.height<100');
+        // The button that opens a menu also closes it; pressing the picture does too.
+        await run('click('+label('Settings')+')');await until('document.querySelector("[data-player-panel]")');
+        await run('click('+label('Settings')+')');await until('!document.querySelector("[data-player-panel]")');
+        await run('click('+label('Settings')+')');await until('document.querySelector("[data-player-panel]")');
+        await capture('menu');
+        await run('press(document.querySelector(".player"))');await until('!document.querySelector("[data-player-panel]")');
+        // Pressing a control twice quickly is not a request for fullscreen.
+        await run(label('Forward 10 seconds')+'.dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))');assert.equal(await run('fixture.fullscreen'),undefined);
+        await run('document.querySelector(".player").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))');await until('fixture.fullscreen===true');
+        await run(label('Exit fullscreen')+'.click()');await until('fixture.fullscreen===false');
+        await run(label('Back 10 seconds')+'.click();'+label('Forward 10 seconds')+'.click()');assert.deepEqual(await run('fixture.steps'),[-10,10]);
+        assert.equal(await run(label('Previous episode')+'.disabled'),true);
+        await run(label('Next episode')+'.click()');assert.equal(await run('fixture.commands.at(-1)'),'next');
+        await run('byText("Skip opening").click()');assert.equal(await run('fixture.seeks.at(-1)'),120);
+        assert.equal(await run(label('Seek')+'.getAttribute("aria-valuetext")'),'0:40 of 24:00');
+        // Choosing another source.
+        await run('fixture.playingChanged({...fixture.playing,animeProviders:{options:[{id:"a",name:"First source"},{id:"b",name:"Second source"}],active:"a",pending:null,error:null}})');
+        await until('byText("Source")');await run('click(byText("Source"))');await until('byText("Second source")');await capture('source');
+        await run('click(byText("Second source"))');assert.deepEqual(await run('fixture.provider'),{id:'b',sessionId:1});
+        await run(label('Done')+'.click()');await until('!document.querySelector("[data-player-panel]")');
+        // The controls fade while playing, and come back for a key press.
+        await until('document.querySelector(".player").dataset.idle');await until('fixture.height===100');
+        await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"l"}))');await until('!document.querySelector(".player").dataset.idle');
+        await run('fixture.playingChanged(fixture.playing)');
+        console.log('PASS controls: menus, double presses, seeking, episodes, skipping, sources, fading and subtitle height');
         await run('localStorage.setItem("vestra.subtitleFont","invalid; font");localStorage.setItem("vestra.subtitleColor","invalid-color");document.querySelector("button[aria-label=Settings]").click()');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.startsWith("Subtitles"))');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent.startsWith("Subtitles")).click()');
@@ -101,21 +130,21 @@ try {
         console.log('PASS subtitle menu navigation, validated preferences, font/colour apply and failed command recovery');
         await run('fixture.stateChanged({...fixture.state,buffering:true,bufferedSeconds:2.5,downloadBytesPerSecond:1048576})');
         await until('document.querySelector(".video-loader")?.textContent.includes("Buffering")');
-        assert.ok(await run('document.querySelector(".video-loader-health")?.textContent.includes("2.5s buffered")'));
+        assert.ok(await run('document.querySelector(".video-loader-health")?.textContent.includes("2.5 s ready")'));
         assert.equal(await run('!!document.querySelector(".video-loader--buffering")'),true);
-        assert.equal(await run('document.querySelector(".video-loader-health").getAttribute("aria-live")'),'off');
+        assert.equal(await run('!!document.querySelector(".video-loader-health").closest("[role=status]")'),false);
         await capture('buffering');
-        assert.ok(await run('document.querySelector(".video-loader-health")?.textContent.includes("1.00 MiB/s")'));
+        assert.ok(await run('document.querySelector(".video-loader-health")?.textContent.includes("1.0 MB/s")'));
         win.webContents.debugger.attach('1.3');
         await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-        assert.equal(await run('getComputedStyle(document.querySelector(".video-loader-frame")).animationName'),'none');
-        assert.equal(await run('getComputedStyle(document.querySelector(".video-loader-track span")).animationName'),'none');
+        assert.equal(await run('getComputedStyle(document.querySelector(".video-loader-ring")).animationName'),'none');
         win.webContents.debugger.detach();
         await run('fixture.stateChanged({...fixture.state,buffering:true,bufferedSeconds:NaN,downloadBytesPerSecond:-1})');
         await until('!document.querySelector(".video-loader-health")');
         await run('fixture.playingChanged({...fixture.playing,playbackError:"No playable mirror was available. Sub: C# provider worker stopped. https://secret.example/private-token"})');
         await until('document.querySelector("[role=alert]")?.textContent.includes("Playback was interrupted")');
         assert.equal(await run('!!document.querySelector(".video-loader")'),false);
+        await capture('error');
         await run('Array.from(document.querySelectorAll("button")).find(b=>b.textContent==="Try again").click()');
         assert.equal(await run('fixture.commands.at(-1)'),'retry');
         assert.equal(await run('document.querySelector("[role=alert]").textContent.includes("C#")'),false);
