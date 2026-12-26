@@ -1,22 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  FolderOpen,
-  Plus,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Trash2,
-  TriangleAlert,
-  X,
-} from "lucide-react";
-import { Link } from "react-router";
+import { FolderOpen, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
 import { PERMISSION_DESCRIPTORS } from "@vestra/extension-host/permissions";
-import {
-  extensionSupport,
-  extensionTypeSchema,
-  healthOf,
-} from "@vestra/provider-sdk/marketplace";
+import { extensionSupport, healthOf } from "@vestra/provider-sdk/marketplace";
 import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
 import {
   PlaybackFailure,
@@ -33,6 +20,12 @@ import {
   ExtensionRowsLoading,
 } from "@/components/extensions/extension-row";
 import { ProviderExtensions } from "@/components/extensions/provider-extensions";
+import {
+  InstallReview,
+  LOCAL_UNPACKED,
+  canInstall,
+  installCandidate,
+} from "@/components/extensions/install-review";
 import { RemoteSourceReview } from "@/components/sources/remote-source";
 import { Dialog } from "@/components/ui/dialog";
 import { MoreMenu } from "@/components/ui/more-menu";
@@ -49,9 +42,6 @@ import {
 } from "@/lib/extension-category";
 import "@/styles/controls.css";
 import "./extensions.css";
-
-/** Matches the marker the main process puts on a folder install. */
-const LOCAL_UNPACKED = "local:unpacked";
 
 /** The folder a manifest path sits in, for either path separator. */
 function folderOf(manifestPath: string): string {
@@ -113,7 +103,15 @@ export function ExtensionsRoute() {
   const queryClient = useQueryClient();
   const [manifestUrl, setManifestUrl] = useState("");
   const [search, setSearch] = useState("");
-  const [kind, setKind] = useState("all");
+  // Quick search and other links can ask for one kind of source.
+  const add = useSearchParams()[0].get("add");
+  const wanted =
+    add === "anime"
+      ? "onlinestream-provider"
+      : add === "manga"
+        ? "manga-provider"
+        : null;
+  const [kind, setKind] = useState(wanted ?? "all");
   const [installedMessage, setInstalledMessage] = useState("");
   const [updateReview, setUpdateReview] =
     useState<ExtensionUpdateReview | null>(null);
@@ -122,7 +120,9 @@ export function ExtensionsRoute() {
     null,
   );
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<ExtensionTab>("installed");
+  const [tab, setTab] = useState<ExtensionTab>(
+    wanted ? "available" : "installed",
+  );
   const managed = useQuery({
     queryKey: ["managed-sources"],
     queryFn: bridge.sources.list,
@@ -318,7 +318,16 @@ export function ExtensionsRoute() {
     install.isPending ||
     installUnpacked.isPending;
   // The filter pills belong to one list; a kind it lacks would show nothing.
-  useEffect(() => setKind("all"), [tab]);
+  const firstTab = useRef(tab);
+  useEffect(() => {
+    // The kind asked for by a link only suits the tab it opened.
+    if (tab !== firstTab.current || !wanted) setKind("all");
+  }, [tab, wanted]);
+  useEffect(() => {
+    if (!wanted) return;
+    setTab("available");
+    setKind(wanted);
+  }, [wanted]);
 
   return (
     <div className="cine-page cine-controls extensions-page">
@@ -730,17 +739,7 @@ export function ExtensionsRoute() {
                       prepare.variables.id === entry.id &&
                       prepare.variables.registryUrl === entry.registryUrl
                     }
-                    onReview={() =>
-                      prepare.mutate({
-                        id: entry.id,
-                        name: entry.name,
-                        version: entry.version,
-                        type: extensionTypeSchema.parse(entry.type),
-                        manifestURI: entry.manifestURI,
-                        payloadURI: entry.payloadURI,
-                        registryUrl: entry.registryUrl,
-                      })
-                    }
+                    onReview={() => prepare.mutate(installCandidate(entry))}
                   />
                 ))}
               </div>
@@ -874,7 +873,7 @@ export function ExtensionsRoute() {
         />
       )}
       {updateReview && (
-        <ReviewDialog
+        <InstallReview
           key={updateReview.token}
           plan={updateReview.plan}
           heading="Update"
@@ -889,7 +888,7 @@ export function ExtensionsRoute() {
         />
       )}
       {reviewing && (
-        <ReviewDialog
+        <InstallReview
           plan={reviewing}
           busy={install.isPending || installUnpacked.isPending}
           error={(install.error ?? installUnpacked.error) as Error | null}
@@ -1107,10 +1106,7 @@ function ExtensionCard({
 }) {
   const support = extensionSupport(entry);
   const health = healthOf(entry);
-  const installable =
-    support.supported &&
-    entry.manifestURI.length > 0 &&
-    !entry.tags.includes("installation-blocked");
+  const installable = canInstall(entry);
   const caution = !support.supported
     ? support.reason
     : !installable
@@ -1154,163 +1150,5 @@ function ExtensionCard({
         )}
       </footer>
     </article>
-  );
-}
-
-/**
- * The consent step.
- *
- * New installations start unchecked. Updates retain previously granted
- * permissions; newly requested permissions still need explicit consent.
- */
-function ReviewDialog({
-  plan,
-  heading = "Install",
-  currentVersion,
-  initialGranted = [],
-  busy,
-  error,
-  onCancel,
-  onInstall,
-}: {
-  plan: InstallPlan;
-  heading?: "Install" | "Update";
-  currentVersion?: string;
-  initialGranted?: string[];
-  busy: boolean;
-  error: Error | null;
-  onCancel: () => void;
-  onInstall: (granted: string[]) => void;
-}) {
-  const [granted, setGranted] = useState<string[]>(initialGranted);
-  const toggle = (permission: string) =>
-    setGranted((current) =>
-      current.includes(permission)
-        ? current.filter((entry) => entry !== permission)
-        : [...current, permission],
-    );
-  const { manifest } = plan;
-  return (
-    <Dialog
-      title={`${heading} ${manifest.name}`}
-      art={<ExtensionArtwork name={manifest.name} icon={manifest.icon} />}
-      subtitle={
-        currentVersion
-          ? `Version ${currentVersion} to ${manifest.version}`
-          : `Version ${manifest.version}${manifest.author ? `, by ${manifest.author}` : ""}`
-      }
-      busy={busy}
-      onClose={onCancel}
-      footer={
-        <>
-          {error && (
-            <p role="alert" className="ui-error">
-              {error.message}
-            </p>
-          )}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={onCancel}
-            disabled={busy}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => onInstall(granted)}
-          >
-            {busy
-              ? heading === "Update"
-                ? "Updating…"
-                : "Installing…"
-              : granted.length === 0 && plan.requested.length > 0
-                ? `${heading} with no permissions`
-                : heading}
-          </button>
-        </>
-      }
-    >
-      <section>
-        <h3>
-          {plan.requested.length ? "Choose what it may do" : "Permissions"}
-        </h3>
-        {plan.requested.length === 0 ? (
-          <p className="ui-hint">
-            It asks for nothing. It cannot reach the internet or read your
-            library.
-          </p>
-        ) : (
-          <div className="extension-permissions">
-            {plan.requested.map((permission) => {
-              const descriptor = PERMISSION_DESCRIPTORS[permission];
-              return (
-                <label key={permission}>
-                  <input
-                    type="checkbox"
-                    checked={granted.includes(permission)}
-                    onChange={() => toggle(permission)}
-                  />
-                  <span className="ui-copy">
-                    <span className="ui-label">{descriptor.title}</span>
-                    <span className="ui-hint">{descriptor.risk}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-        {manifest.catalogueSource === "tmdb" && (
-          <p className="ui-hint">
-            It uses Vestra's TMDb connection for search and episode details.
-            Your TMDb key stays in Vestra.
-          </p>
-        )}
-      </section>
-      {plan.hosts.length > 0 && (
-        <section>
-          <h3>Websites it can reach</h3>
-          <p className="ui-hint" data-selectable>
-            {plan.hosts.join(", ")}
-          </p>
-        </section>
-      )}
-      {plan.warnings.length > 0 && (
-        <section>
-          <h3>Worth knowing</h3>
-          <ul className="extension-warnings">
-            {plan.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <p className="extension-pin" data-pinned={plan.pinned || undefined}>
-        {plan.pinned ? (
-          <ShieldCheck size={18} aria-hidden="true" />
-        ) : (
-          <TriangleAlert size={18} aria-hidden="true" />
-        )}
-        {plan.pinned
-          ? "Its code is locked to one version, so it cannot change on you."
-          : "Its author can change the code behind this link at any time."}
-      </p>
-      <details className="ui-more">
-        <summary>Where this comes from</summary>
-        <dl className="extension-facts">
-          <ExtensionFact label="ID">{manifest.id}</ExtensionFact>
-          <ExtensionFact label="Registry">
-            {plan.candidate.registryUrl === LOCAL_UNPACKED
-              ? "A folder on this computer"
-              : plan.candidate.registryUrl}
-          </ExtensionFact>
-          <ExtensionFact label="Manifest">
-            {plan.candidate.manifestURI}
-          </ExtensionFact>
-        </dl>
-      </details>
-    </Dialog>
   );
 }

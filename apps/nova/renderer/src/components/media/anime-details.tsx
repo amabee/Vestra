@@ -6,14 +6,21 @@ import { ListMenu } from "./list-menu";
 import { CineHero, CineTitle } from "./cine-hero";
 import "@/styles/nova-glass.css";
 import {
-  preferredAnimeSource,
-  rememberAnimeSource,
-} from "./anime-source-preference";
+  EpisodeSection,
+  episodeLabel,
+  nextEpisode,
+  viewEpisode,
+  type EpisodeView,
+} from "./episode-section";
+import { useEpisodePlayback } from "./use-episode-playback";
+import { useEpisodeSource } from "./use-episode-source";
+import { useEpisodeStatus } from "./use-episode-status";
+import { episodeRows, sourceOrder } from "../../../../shared/episodes";
+import type { AnimeSourceEpisodes } from "../../../../shared/anime";
 import { PluginToolDialog } from "../plugins/PluginToolDialog";
-import { animeDetailsHref } from "./anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 import { PlaylistPicker } from "./playlist-picker";
 import { AniListListControl } from "./anilist-list-control";
-import { sourceRecoveryResume } from "@/lib/playback-recovery";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDuration } from "@vestra/core/format";
 import {
@@ -22,66 +29,33 @@ import {
   mediaDetailsSchema,
   type MediaItem,
   type PlaybackSource,
-  type WatchProgress,
   type WatchlistStatus,
 } from "@vestra/types";
 import {
   ArrowLeft,
-  Bookmark,
-  BookmarkCheck,
-  Check,
-  CheckCheck,
-  Download,
   ExternalLink,
   Film,
-  LayoutGrid,
-  List,
   ListPlus,
   MessageSquareText,
   Music2,
   Play,
-  Plus,
-  RotateCcw,
-  Search,
   Sparkles,
-  Trash2,
   Users,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { bridge } from "@/lib/bridge";
 import {
   rememberedShowProvider,
   rememberShowProvider,
 } from "@/lib/show-provider";
-import {
-  keys,
-  useSettings,
-  useBookmarks,
-  useProgress,
-  useWatchlist,
-} from "@/lib/queries";
+import { keys, useSettings, useWatchlist } from "@/lib/queries";
 import { usePlayer } from "@/lib/player-store";
 import "./anime-details.css";
 import "@/styles/cinema.css";
 
-/** Dropdown value for the owned local files of this anime. */
+/** The person's own files, as a source beside the installed ones. */
 const LOCAL_SOURCE = "local";
-
-/** Dropdown value for the deep links to the provider's own pages. */
-const LINK_SOURCE = "links";
-
-/** Tiles shown at once; longer series get a row of ranges. */
-const RANGE = 100;
-
-const viewKey = "vestra-episode-view";
-function savedView(): "tiles" | "list" {
-  try {
-    return localStorage.getItem(viewKey) === "list" ? "list" : "tiles";
-  } catch {
-    return "tiles";
-  }
-}
 
 const airingStatus: Record<string, string> = {
   airing: "Airing now",
@@ -167,145 +141,53 @@ export function AnimeDetails() {
   const linkList = (localFiles.data ?? []).filter(
     (entry) => entry.kind === "external",
   );
-  const hasLocal = localList.length > 0;
-  const hasLinks = linkList.length > 0;
-  const selected =
-    (params.get("source") || undefined) ??
-    (ref ? rememberedShowProvider(ref) : undefined) ??
-    (settings?.playback.defaultEpisodeSource &&
-    (extensions.data?.some(
-      (s) => s.id === settings.playback.defaultEpisodeSource,
-    ) ||
-      (settings.playback.defaultEpisodeSource === "local" && hasLocal))
-      ? settings.playback.defaultEpisodeSource
-      : preferredAnimeSource(extensions.data, hasLocal));
-  const localMode = selected === LOCAL_SOURCE;
-  const linkMode = selected === LINK_SOURCE;
-  const available = extensions.data?.find((row) => row.id === selected);
-  useEffect(() => {
-    if (available || localMode) rememberAnimeSource(selected);
-  }, [selected, available, localMode]);
-  useEffect(() => {
-    if (!params.get("source") && selected)
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          next.set("source", selected);
-          return next;
-        },
-        { replace: true },
-      );
-  }, [params, selected, setParams]);
+  const orderOf = (installed: { id: string }[] | undefined) =>
+    sourceOrder(installed ?? [], localList.length ? LOCAL_SOURCE : null, [
+      ref && rememberedShowProvider(ref),
+      params.get("source"),
+      settings?.playback.defaultEpisodeSource,
+    ]);
+  const order = orderOf(extensions.data);
+  const chosen = useEpisodeSource<AnimeSourceEpisodes>({
+    title: identity,
+    order: localFiles.isPending && !!ref ? [] : order,
+    query: (id) =>
+      id === LOCAL_SOURCE
+        ? {
+            queryKey: [
+              "anime-local-episodes",
+              identity,
+              localFiles.dataUpdatedAt,
+            ],
+            queryFn: async () => ({ item: ref as MediaItem, queue: localList }),
+          }
+        : {
+            queryKey: ["anime-source-details", identity, id],
+            queryFn: () => bridge.anime.resolve(id, ref!),
+            gcTime: 0,
+          },
+    queueOf: (found) => found?.queue ?? [],
+  });
   const details = useQuery({
     queryKey: ["details", source, kind, id],
     queryFn: () => bridge.media.details(ref! as MediaItem),
     enabled: !!ref,
   });
-  const choosingSource = params.get("chooseSource") === "1";
-  useEffect(() => {
-    if (!choosingSource || extensions.isPending || details.isPending) return;
-    const picker = document.getElementById("anime-playback-source");
-    picker?.scrollIntoView({ block: "center" });
-    picker?.focus({ preventScroll: true });
-  }, [choosingSource, extensions.isPending, details.isPending]);
-  const episodes = useQuery({
-    queryKey: ["anime-source-details", identity, selected],
-    queryFn: () => bridge.anime.resolve(selected, ref!),
-    enabled: !!ref && !!available,
-    staleTime: 30000,
-    gcTime: 0,
-    retry: false,
-  });
-  const progress = useProgress();
-  const bookmarks = useBookmarks();
   const watchlist = useWatchlist();
   const player = usePlayer();
-  const [limit, setLimit] = useState(50);
-  const [view, setView] = useState(savedView);
-  const [range, setRange] = useState<number | null>(null);
-  const [findOpen, setFindOpen] = useState(false);
   const [failedCovers, setFailedCovers] = useState<string[]>([]);
   const [saveDialog, setSaveDialog] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const found = chosen.data;
   const data =
     details.data ??
-    (episodes.data?.item ? mediaDetailsSchema.parse(episodes.data.item) : null);
-  const queue = localMode ? localList : (episodes.data?.queue ?? []);
+    (found?.item?.title ? mediaDetailsSchema.parse(found.item) : null);
+  const queue = chosen.queue;
   useEffect(() => {
-    if (episodes.data || localFiles.data)
+    if (found)
       void cache.invalidateQueries({ queryKey: ["anime-episode-inventories"] });
-  }, [episodes.data, localFiles.data, cache]);
-  const query = params.get("episode") ?? "";
-  const filter = params.get("filter") ?? "all";
-  const descending = params.get("order") === "newest";
-  const seasonNumbers = [
-    ...new Set(queue.map((entry) => entry.season ?? 1)),
-  ].sort((a, b) => a - b);
-  const requestedSeason = Number(params.get("season") ?? NaN);
-  const season = seasonNumbers.includes(requestedSeason)
-    ? String(requestedSeason)
-    : "all";
-  const patch = (key: string, value: string) => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        if (value) next.set(key, value);
-        else next.delete(key);
-        return next;
-      },
-      { replace: true },
-    );
-    setLimit(50);
-    setRange(null);
-  };
-  const episodeId = (entry: PlaybackSource) =>
-    entry.progressId ?? entry.fileId ?? null;
-  const keyFor = (entry: PlaybackSource) => {
-    const id = episodeId(entry);
-    return id ? `${identity}#${id}` : identity;
-  };
-  const saved = (entry: PlaybackSource): WatchProgress | undefined =>
-    progress.data?.[keyFor(entry)];
-  const markAll = useMutation({
-    mutationFn: (entries: PlaybackSource[]) =>
-      Promise.all(
-        entries.map((entry) =>
-          bridge.progress.save({
-            ref: ref!,
-            episodeId: episodeId(entry),
-            episodeNumber: entry.episode ?? null,
-            positionSeconds: saved(entry)?.durationSeconds || 1,
-            durationSeconds: saved(entry)?.durationSeconds || 1,
-          }),
-        ),
-      ),
-    onSuccess: () => cache.invalidateQueries({ queryKey: keys.progress }),
-  });
-  const mark = useMutation({
-    mutationFn: ({
-      entry,
-      watched,
-    }: {
-      entry: PlaybackSource;
-      watched: boolean;
-    }) =>
-      bridge.progress.save({
-        ref: ref!,
-        episodeId: episodeId(entry),
-        episodeNumber: entry.episode ?? null,
-        positionSeconds: watched ? saved(entry)?.durationSeconds || 1 : 0,
-        durationSeconds: saved(entry)?.durationSeconds || 1,
-      }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: keys.progress }),
-  });
-  const bookmark = useMutation({
-    mutationFn: (entry: PlaybackSource) =>
-      bridge.bookmarks.toggle({
-        ref: ref!,
-        episodeId: episodeId(entry),
-      }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: keys.bookmarks }),
-  });
+  }, [found, cache]);
+
   const listed = watchlist.data?.find((row) => mediaKey(row.ref) === identity);
   const library = useMutation({
     mutationFn: (status: WatchlistStatus | null) =>
@@ -314,231 +196,197 @@ export function AnimeDetails() {
         : bridge.watchlist.add(data!, status),
     onSuccess: () => cache.invalidateQueries({ queryKey: keys.watchlist }),
   });
+
+  const catalogue = useMemo(
+    () => (details.data?.seasons ?? []).flatMap((entry) => entry.episodes),
+    [details.data],
+  );
+  const allRows = useMemo(
+    () => episodeRows(catalogue, queue, true),
+    [catalogue, queue],
+  );
+  const seasons = [...new Set(allRows.map((row) => row.season))];
+  const status = useEpisodeStatus(ref, seasons.length <= 1);
   // Only saved titles are in the broadcast schedule.
   const airing = useAiringWeek(!!listed && data?.status === "airing");
-  const play = (index: number, quality?: string, startAt?: number) => {
-    const entry = queue[index];
-    const item = localMode ? (data ?? ref) : episodes.data?.item;
-    if (!item || !entry) return;
-    if (ref && selected) rememberShowProvider(ref, selected);
-    player.open(
-      item as MediaItem,
-      queue,
-      index,
-      startAt ?? null,
-      quality ? { [entry.locator]: quality } : {},
-    );
-    if (params.has("resumeEpisode") || choosingSource) {
-      const next = new URLSearchParams(params);
-      for (const key of [
-        "resumeEpisode",
-        "resumeSeason",
-        "resumeAt",
-        "chooseSource",
-      ])
-        next.delete(key);
-      setParams(next, { replace: true });
-    }
-  };
-  const resumeIndex =
-    queue
-      .map((entry, index) => ({ index, watch: saved(entry) }))
-      .filter(
-        (row) => row.watch && !row.watch.completed && row.watch.percent >= 0.01,
-      )
-      .sort((a, b) => (b.watch?.updatedAt ?? 0) - (a.watch?.updatedAt ?? 0))[0]
-      ?.index ?? -1;
-  const recovery = sourceRecoveryResume(params, queue);
-  const first =
-    recovery?.index ??
-    (resumeIndex >= 0
-      ? resumeIndex
-      : Math.max(
-          0,
-          queue.findIndex((entry) => !saved(entry)?.completed),
-        ));
-  // Minutes left in the episode to resume, shown next to the play button.
-  const resumeWatch = resumeIndex >= 0 ? saved(queue[resumeIndex]!) : undefined;
-  const resumeLeft = resumeWatch?.durationSeconds
-    ? Math.max(
-        0,
-        Math.round(
-          (resumeWatch.durationSeconds - resumeWatch.positionSeconds) / 60,
-        ),
-      )
+  const spoilers = settings?.privacy.hideAnimeSpoilers === true;
+  const viewOf = (row: (typeof allRows)[number], airs?: string) =>
+    viewEpisode(row, {
+      watch: status.watchOf(row),
+      bookmarked: status.isBookmarked(row),
+      spoilers,
+      hideFileName: settings?.appearance.hideEpisodeFilename,
+      hideSummary: settings?.appearance.hideEpisodeSummary,
+      typicalSeconds: data?.durationSeconds,
+      airs,
+    });
+  const everything = allRows.map((row) => viewOf(row));
+  // Coming back from a playback problem, with the episode that had it.
+  const wanted = params.has("resumeEpisode")
+    ? {
+        number: Number(params.get("resumeEpisode")),
+        season: Number(params.get("resumeSeason") ?? 1),
+        at: Math.max(0, Number(params.get("resumeAt") ?? 0) || 0),
+      }
     : null;
-  const selectedEntry =
+  const recovered = wanted
+    ? everything.find(
+        (view) =>
+          view.number === wanted.number &&
+          (seasons.length <= 1 || view.season === wanted.season),
+      )
+    : undefined;
+  const upNext = recovered ?? nextEpisode(everything, status.watchOf);
+  const requestedSeason = Number(params.get("season") ?? NaN);
+  const season = seasons.includes(requestedSeason)
+    ? requestedSeason
+    : (upNext?.season ?? 1);
+  const inSeason = everything.filter((view) => view.season === season);
+  const last = Math.max(0, ...inSeason.map((view) => view.number ?? 0));
+  const views = [
+    ...inSeason,
+    ...(airing.data?.events ?? [])
+      .filter(
+        (event) =>
+          mediaKey(event.item) === identity &&
+          event.airingAt * 1000 > Date.now() &&
+          event.episode > last,
+      )
+      .map((event) =>
+        viewOf(
+          {
+            key: `airing-${event.episode}`,
+            season,
+            number: event.episode,
+            info: null,
+            entry: null,
+            index: -1,
+          },
+          airingLabel(event.airingAt),
+        ),
+      ),
+  ];
+  const next =
+    upNext?.season === season
+      ? (views.find((view) => view.key === upNext.key) ?? null)
+      : nextEpisode(views, status.watchOf);
+
+  const playingEntry =
     player.item && mediaKey(player.item) === identity
       ? player.queue[player.index]
       : null;
-  const visible = queue
-    .map((entry, index) => ({ entry, index }))
-    .filter(
-      ({ entry }) =>
-        `${entry.episode ?? ""} ${entry.label ?? ""}`
-          .toLowerCase()
-          .includes(query.toLowerCase()) &&
-        (season === "all" || (entry.season ?? 1) === Number(season)) &&
-        (filter === "unwatched"
-          ? !saved(entry)?.completed
-          : filter === "bookmarked"
-            ? !!bookmarks.data?.[keyFor(entry)]
-            : true),
-    );
-  if (descending) visible.reverse();
-  const usableArt = (urls: (string | null | undefined)[]) =>
-    urls.find((url): url is string => !!url && !failedCovers.includes(url)) ??
-    null;
-  const cover = usableArt([
-    episodes.data?.item.images.poster,
-    data?.images.poster,
-  ]);
-  const wide = usableArt([
-    episodes.data?.item.images.backdrop,
-    data?.images.backdrop,
-  ]);
-  const backdrop = wide ?? cover;
-  const banner = settings
-    ? mediaBannerPresentation(settings.appearance, !!wide)
+  const playing = playingEntry
+    ? (everything.find(
+        (view) =>
+          view.number === (playingEntry.episode ?? null) &&
+          (seasons.length <= 1 || view.season === (playingEntry.season ?? 1)) &&
+          (view.number !== null ||
+            view.entry?.progressId === playingEntry.progressId),
+      )?.key ?? null)
     : null;
-  const busy = !localMode && episodes.isFetching;
-  const watchedCount = queue.filter((entry) => saved(entry)?.completed).length;
-  const episodeMetadata = new Map(
-    (data?.seasons ?? []).flatMap((season) =>
-      season.episodes.map(
-        (episode) =>
-          [
-            `${episode.seasonNumber}:${episode.episodeNumber}`,
-            episode,
-          ] as const,
-      ),
-    ),
-  );
-  const describe = (entry: PlaybackSource, index: number) => {
-    const saves = saved(entry);
-    const percent = Math.round((saves?.percent ?? 0) * 100);
-    const watched = !!saves?.completed;
-    const metadata =
-      entry.episode != null
-        ? episodeMetadata.get(`${entry.season ?? 1}:${entry.episode}`)
-        : undefined;
-    return {
-      saves,
-      percent,
-      watched,
-      partial: !watched && percent >= 1,
-      current:
-        !!episodeId(entry) &&
-        !!selectedEntry &&
-        episodeId(selectedEntry) === episodeId(entry),
-      isBookmarked: !!bookmarks.data?.[keyFor(entry)],
-      number: entry.episode ?? index + 1,
-      metadata,
-      // A tile marked watched by hand is saved as one second long.
-      duration:
-        metadata?.durationSeconds ??
-        (saves && saves.durationSeconds > 60 ? saves.durationSeconds : null) ??
-        data?.durationSeconds ??
+  const nameOf = (id: string) =>
+    id === LOCAL_SOURCE
+      ? "Your files"
+      : (extensions.data?.find((entry) => entry.id === id)?.name ??
+        "That source");
+  const playback = useEpisodePlayback<AnimeSourceEpisodes>({
+    title: identity,
+    kind: "anime",
+    current: chosen.current ? { id: chosen.current, data: found, queue } : null,
+    order,
+    names: nameOf,
+    onlyOne: catalogue.length === 1,
+    find: chosen.find,
+    reload: async () => {
+      await cache.invalidateQueries({ queryKey: ["anime-sources"] });
+      return orderOf(await bridge.anime.sources());
+    },
+    open: (request) => {
+      if (ref) rememberShowProvider(ref, request.id);
+      const item = data ?? request.data?.item ?? (ref as MediaItem);
+      player.open(
+        item,
+        request.queue,
+        request.index,
+        request.startAt,
+        {},
         null,
-      name:
-        (settings?.privacy.hideAnimeSpoilers ? null : metadata?.title) ??
-        (settings?.appearance.hideEpisodeFilename ||
-        settings?.privacy.hideAnimeSpoilers
-          ? null
-          : entry.label),
-    };
-  };
-  const last = Math.max(0, ...queue.map((entry) => entry.episode ?? 0));
-  const upcoming =
-    query || filter !== "all"
-      ? []
-      : (airing.data?.events ?? []).filter(
-          (event) =>
-            mediaKey(event.item) === identity &&
-            event.airingAt * 1000 > Date.now() &&
-            event.episode > last,
+        request.rest,
+        request.notice,
+      );
+      if (params.has("resumeEpisode") || params.has("chooseSource"))
+        setParams(
+          (current) => {
+            const left = new URLSearchParams(current);
+            for (const key of [
+              "resumeEpisode",
+              "resumeSeason",
+              "resumeAt",
+              "chooseSource",
+            ])
+              left.delete(key);
+            return left;
+          },
+          { replace: true },
         );
-  const allWatched = queue.length > 0 && watchedCount === queue.length;
-  const ranges = Array.from(
-    { length: Math.ceil(visible.length / RANGE) },
-    (_, index) => visible.slice(index * RANGE, (index + 1) * RANGE),
-  );
-  const activeRange = Math.min(
-    range ??
-      Math.max(
-        0,
-        ranges.findIndex((rows) => rows.some(({ index }) => index === first)),
-      ),
-    Math.max(0, ranges.length - 1),
-  );
-  const filtering = !!query || filter !== "all" || descending;
-  const focusSource = () => {
-    const picker = document.getElementById("anime-playback-source");
-    picker?.scrollIntoView({ block: "center" });
-    picker?.focus({ preventScroll: true });
-  };
-  const chooseView = (next: "tiles" | "list") => {
-    setView(next);
-    try {
-      localStorage.setItem(viewKey, next);
-    } catch {
-      // The choice still applies until the app closes.
-    }
-  };
-  const canPlay =
-    queue.length > 0 &&
-    !busy &&
-    (localMode || !!available) &&
-    !(params.has("resumeEpisode") && !recovery);
-  const searching =
-    busy || (!localMode && extensions.isPending) || localFiles.isLoading;
-  const episodeActions = (entry: PlaybackSource, index: number) => {
-    const { number, watched, isBookmarked } = describe(entry, index);
-    return {
-      bookmark: {
-        "aria-label": `${isBookmarked ? "Remove bookmark for" : "Bookmark"} episode ${number}`,
-        "aria-pressed": isBookmarked,
-        disabled:
-          bookmark.isPending || bookmarks.isPending || !!bookmarks.error,
-        onClick: () => bookmark.mutate(entry),
-      },
-      watched: {
-        "aria-label": `Mark episode ${number} ${watched ? "unwatched" : "watched"}`,
-        "aria-pressed": watched,
-        disabled: mark.isPending || progress.isPending || !!progress.error,
-        onClick: () => mark.mutate({ entry, watched: !watched }),
-      },
-    };
-  };
-  /** The download action for one episode, or null when it cannot be saved. */
-  const downloadAction = (entry: PlaybackSource, index: number) => {
+    },
+  });
+  const play = (view: EpisodeView, startAt: number) =>
+    playback.play(
+      view,
+      wanted && view.key === recovered?.key && startAt === view.startAt
+        ? wanted.at
+        : startAt,
+    );
+  const downloadOf = (view: EpisodeView) => {
+    const entry = view.entry;
     if (
-      entry.kind !== "stream" ||
+      entry?.kind !== "stream" ||
       !entry.locator.startsWith("vestra-stream://")
     )
       return null;
-    const { number } = describe(entry, index);
-    const downloading =
-      downloadEpisode.isPending &&
-      downloadEpisode.variables?.locator === entry.locator;
     return {
-      "aria-label": `${downloading ? "Downloading" : "Download"} episode ${number}`,
+      busy:
+        downloadEpisode.isPending &&
+        downloadEpisode.variables?.locator === entry.locator,
       disabled: downloadEpisode.isPending,
-      onClick: () =>
+      start: () =>
         downloadEpisode.mutate({
           locator: entry.locator,
-          title: `${(data?.title ?? "Anime").slice(0, 70)} - S${entry.season ?? 1}E${number}`,
-          identity: `${identity}:${keyFor(entry)}`.slice(0, 800),
+          title: `${(data?.title ?? "Anime").slice(0, 70)} - S${entry.season ?? 1}E${view.number ?? view.index + 1}`,
+          identity:
+            `${identity}:${identity}#${entry.progressId ?? entry.fileId ?? ""}`.slice(
+              0,
+              800,
+            ),
         }),
     };
   };
+
+  const usableArt = (urls: (string | null | undefined)[]) =>
+    urls.find((url): url is string => !!url && !failedCovers.includes(url)) ??
+    null;
+  const cover = usableArt([found?.item?.images?.poster, data?.images.poster]);
+  const wide = usableArt([
+    found?.item?.images?.backdrop,
+    data?.images.backdrop,
+  ]);
+  const banner = settings
+    ? mediaBannerPresentation(settings.appearance, !!wide)
+    : null;
+  // The list only waits when there is nothing at all to show yet.
+  const loading =
+    details.isPending ||
+    chosen.searching ||
+    extensions.isPending ||
+    localFiles.isLoading;
   const canShow = (item: MediaItem) =>
     !item.isAdult || settings?.privacy.showAdultContent === true;
   const related = (data?.related ?? []).filter(canShow);
   const recommended = (data?.recommendations ?? [])
     .filter(canShow)
     .slice(0, 12);
-  const cast = settings?.privacy.hideAnimeSpoilers ? [] : (data?.cast ?? []);
+  const cast = spoilers ? [] : (data?.cast ?? []);
   const warmStream = (entry: PlaybackSource) => {
     if (entry.locator.startsWith("vestra-stream://"))
       void bridge.media.streamQualities(entry.locator).catch(() => undefined);
@@ -570,7 +418,7 @@ export function AnimeDetails() {
       {saveDialog && data && (
         <PlaylistPicker
           item={data}
-          provider={selected}
+          provider={chosen.current ?? order[0] ?? ""}
           onClose={() => setSaveDialog(false)}
         />
       )}
@@ -644,41 +492,28 @@ export function AnimeDetails() {
 
         <div className="cine-hero-foot">
           <div className="cine-actions">
-            {searching ? (
-              <button type="button" className="cine-pill" disabled>
-                Finding episodes…
-              </button>
-            ) : canPlay ? (
-              <button
-                type="button"
-                className="cine-pill"
-                onPointerEnter={() => warmStream(queue[first]!)}
-                onClick={() =>
-                  play(
-                    first,
-                    undefined,
-                    recovery?.startAt ??
-                      (resumeIndex >= 0
-                        ? Math.floor(saved(queue[first]!)?.positionSeconds ?? 0)
-                        : 0),
-                  )
-                }
-              >
+            <button
+              type="button"
+              className="cine-pill"
+              disabled={!next || !!next.airs || playback.finding !== null}
+              onPointerEnter={() => {
+                if (next?.entry) warmStream(next.entry);
+              }}
+              onClick={() => next && play(next, next.startAt)}
+            >
+              {next && !next.airs && playback.finding === null && (
                 <Play size={20} className="fill-current" aria-hidden="true" />
-                {recovery || resumeIndex >= 0
-                  ? `Resume episode ${queue[first]?.episode ?? first + 1}`
-                  : `Play episode ${queue[first]?.episode ?? 1}`}
-              </button>
-            ) : extensions.data?.length || hasLocal ? (
-              <button type="button" className="cine-pill" onClick={focusSource}>
-                Choose another source
-              </button>
-            ) : (
-              <Link className="cine-pill" to="/extensions">
-                <Plus size={20} aria-hidden="true" />
-                Add an anime source
-              </Link>
-            )}
+              )}
+              {playback.finding !== null
+                ? "Finding a source…"
+                : !next
+                  ? loading
+                    ? "Finding episodes…"
+                    : "No episodes yet"
+                  : next.airs
+                    ? "Not out yet"
+                    : `${next.partial || (wanted && next.key === recovered?.key) ? "Resume" : next.watched ? "Rewatch" : "Play"} ${episodeLabel(next).replace(/^E/, "e")}`}
+            </button>
             {data && (
               <ListMenu
                 status={listed?.status}
@@ -758,13 +593,6 @@ export function AnimeDetails() {
             </div>
           )}
         </div>
-        {params.has("resumeEpisode") && !recovery && !busy && (
-          <p role="status" className="cine-lead">
-            The interrupted episode is not available from this source. Choose
-            another source or select an episode below. Your saved progress is
-            retained.
-          </p>
-        )}
         {library.error && (
           <p role="alert" className="cine-hero-error">
             {library.error.message}
@@ -773,258 +601,38 @@ export function AnimeDetails() {
       </CineHero>
 
       <div className="cine-sections">
-        <section
-          className="anime-episodes cine-section"
+        <EpisodeSection
+          key={identity}
           id="anime-episodes"
-          aria-labelledby="anime-episodes-title"
-        >
-          <div className="cine-section-head">
-            <h2 id="anime-episodes-title">Episodes</h2>
-            {queue.length > 0 && (
-              <p className="cine-quiet">
-                {watchedCount} of {queue.length} watched
-              </p>
-            )}
-            <div className="cine-section-tools">
-              {(hasLocal || hasLinks || !!extensions.data?.length) && (
-                <label className="cine-source">
-                  Playing from
-                  <select
-                    id="anime-playback-source"
-                    aria-label="Playback source"
-                    value={selected}
-                    onChange={(event) => patch("source", event.target.value)}
-                  >
-                    {!selected && (
-                      <option value="">No sources available</option>
-                    )}
-                    {selected && !available && !localMode && !linkMode && (
-                      <option value={selected} disabled>
-                        Selected source unavailable
-                      </option>
-                    )}
-                    {extensions.data?.map((extension) => (
-                      <option key={extension.id} value={extension.id}>
-                        {extension.name}
-                      </option>
-                    ))}
-                    {hasLocal && (
-                      <option value={LOCAL_SOURCE}>Local files</option>
-                    )}
-                    {hasLinks && (
-                      <option value={LINK_SOURCE}>Other links</option>
-                    )}
-                  </select>
-                </label>
-              )}
-              {queue.length > 0 && !linkMode && (
-                <>
-                  <button
-                    type="button"
-                    className="cine-tool"
-                    aria-label="Find or filter episodes"
-                    title="Find or filter episodes"
-                    aria-expanded={findOpen || filtering}
-                    onClick={() => setFindOpen((value) => !value)}
-                  >
-                    <Search size={18} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="cine-tool"
-                    aria-label="Show episodes as tiles"
-                    title="Show as tiles"
-                    aria-pressed={view === "tiles"}
-                    onClick={() => chooseView("tiles")}
-                  >
-                    <LayoutGrid size={18} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="cine-tool"
-                    aria-label="Show episodes as a list"
-                    title="Show as a list"
-                    aria-pressed={view === "list"}
-                    onClick={() => chooseView("list")}
-                  >
-                    <List size={18} aria-hidden="true" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {linkMode ? (
-            <LinkList links={linkList} />
-          ) : !localMode && extensions.isPending ? (
-            <EpisodeSkeleton />
-          ) : !localMode && extensions.error ? (
-            <div className="anime-message" role="alert">
-              <p>Extensions could not be loaded. {extensions.error.message}</p>
-              <button type="button" onClick={() => void extensions.refetch()}>
-                Retry extensions
-              </button>
-            </div>
-          ) : !localMode && !extensions.data?.length ? (
-            <div className="anime-message">
-              <h3>No anime extensions enabled</h3>
-              <p>Install or enable an anime extension to load episodes.</p>
-              <Link to="/extensions">Open Extensions</Link>
-            </div>
-          ) : !localMode && !available ? (
-            <div className="anime-message" role="alert">
-              <p>
-                This extension was disabled or removed. Select an available
-                extension above.
-              </p>
-              <Link to="/extensions">Manage extensions</Link>
-            </div>
-          ) : !localMode && (episodes.isPending || busy) ? (
-            <EpisodeSkeleton />
-          ) : !localMode && episodes.error ? (
-            <div className="anime-message" role="alert">
-              <h3>Episodes could not be loaded</h3>
-              <p>{episodes.error.message}</p>
-              <button type="button" onClick={() => void episodes.refetch()}>
-                Retry episodes
-              </button>
-            </div>
-          ) : !localMode && !episodes.data ? (
-            <div className="anime-message">
-              <h3>
-                No matching title on {available?.name ?? "this extension"}
-              </h3>
-              <p>
-                This extension did not return a unique match for this anime.
-                Choose another extension or search its titles.
-              </p>
-              <Link to={`/anime?${new URLSearchParams({ source: selected })}`}>
-                Search this extension
-              </Link>
-            </div>
-          ) : !queue.length ? (
-            <div className="anime-message">
-              <h3>
-                {localMode
-                  ? "No local files for this anime"
-                  : "No episodes published by this extension"}
-              </h3>
-              <button
-                type="button"
-                onClick={() =>
-                  void (localMode ? localFiles : episodes).refetch()
-                }
-              >
-                {localMode ? "Refresh files" : "Refresh episodes"}
-              </button>
-            </div>
-          ) : (
+          views={views}
+          next={next}
+          loading={loading}
+          artwork={wide ?? cover}
+          blurredArtwork={
+            data?.isAdult === true && settings?.privacy.blurAdultContent
+          }
+          season={{
+            value: season,
+            options: seasons,
+            onChange: (value) =>
+              setParams(
+                (current) => {
+                  const changed = new URLSearchParams(current);
+                  changed.set("season", String(value));
+                  return changed;
+                },
+                { replace: true },
+              ),
+          }}
+          playing={playing}
+          finding={playback.finding}
+          status={status}
+          onPlay={play}
+          onWarm={warmStream}
+          downloadOf={downloadOf}
+          notice={
             <>
-              {(findOpen || filtering || seasonNumbers.length > 1) && (
-                <div className="cine-filters">
-                  {seasonNumbers.length > 1 && (
-                    <select
-                      aria-label="Season"
-                      value={season}
-                      onChange={(event) =>
-                        patch(
-                          "season",
-                          event.target.value === "all"
-                            ? ""
-                            : event.target.value,
-                        )
-                      }
-                    >
-                      <option value="all">All seasons</option>
-                      {seasonNumbers.map((number) => (
-                        <option key={number} value={number}>
-                          Season {number}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                  {(findOpen || filtering) && (
-                    <>
-                      <input
-                        type="search"
-                        aria-label="Find episode"
-                        value={query}
-                        placeholder="Episode number or title"
-                        onChange={(event) =>
-                          patch("episode", event.target.value)
-                        }
-                      />
-                      <select
-                        aria-label="Show"
-                        value={filter}
-                        onChange={(event) =>
-                          patch(
-                            "filter",
-                            event.target.value === "all"
-                              ? ""
-                              : event.target.value,
-                          )
-                        }
-                      >
-                        <option value="all">All episodes</option>
-                        <option value="unwatched">Unwatched</option>
-                        <option value="bookmarked">Bookmarked</option>
-                      </select>
-                      <select
-                        aria-label="Order"
-                        value={descending ? "newest" : "oldest"}
-                        onChange={(event) =>
-                          patch(
-                            "order",
-                            event.target.value === "newest" ? "newest" : "",
-                          )
-                        }
-                      >
-                        <option value="oldest">First to last</option>
-                        <option value="newest">Last to first</option>
-                      </select>
-                      <button
-                        type="button"
-                        className="cine-link"
-                        aria-label="Mark shown episodes as completed"
-                        disabled={
-                          markAll.isPending || busy || visible.length === 0
-                        }
-                        onClick={() =>
-                          markAll.mutate(visible.map(({ entry }) => entry))
-                        }
-                      >
-                        <CheckCheck
-                          size={17}
-                          className="mr-1.5 inline"
-                          aria-hidden="true"
-                        />
-                        Mark {visible.length} watched
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {(mark.error || markAll.error || bookmark.error) && (
-                <p role="alert" className="anime-error">
-                  {(mark.error ?? markAll.error ?? bookmark.error)?.message}
-                </p>
-              )}
-              {(progress.error || bookmarks.error) && (
-                <div className="anime-message" role="alert">
-                  <p>Saved episode status is unavailable.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void progress.refetch();
-                      void bookmarks.refetch();
-                    }}
-                  >
-                    Retry saved status
-                  </button>
-                </div>
-              )}
+              {playback.notice}
               {downloadEpisode.isPending && (
                 <p role="status" className="cine-notice">
                   Saving {downloadEpisode.variables.title}…
@@ -1032,7 +640,7 @@ export function AnimeDetails() {
               )}
               {downloadEpisode.isSuccess && (
                 <p role="status" className="cine-notice">
-                  Episode saved.{" "}
+                  Episode saved.
                   <Link className="cine-link" to="/downloads">
                     Open Downloads
                   </Link>
@@ -1043,7 +651,7 @@ export function AnimeDetails() {
                   {downloadEpisode.error.message.replace(
                     /^Error invoking remote method '[^']+': Error: /,
                     "",
-                  )}{" "}
+                  )}
                   <button
                     type="button"
                     className="cine-link"
@@ -1051,348 +659,78 @@ export function AnimeDetails() {
                       downloadEpisode.mutate(downloadEpisode.variables)
                     }
                   >
-                    Retry download
+                    Try the download again
                   </button>
                 </p>
               )}
-              {visible.length === 0 ? (
-                <div className="anime-message">
-                  <h3>No episodes match these filters</h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = new URLSearchParams(params);
-                      next.delete("episode");
-                      next.delete("filter");
-                      next.delete("season");
-                      setParams(next, { replace: true });
-                      setLimit(50);
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                </div>
-              ) : view === "tiles" ? (
-                <>
-                  {ranges.length > 1 && (
-                    <div
-                      className="cine-ranges"
-                      role="group"
-                      aria-label="Episode range"
-                    >
-                      {ranges.map((rows, position) => {
-                        const from = rows[0]!;
-                        const to = rows.at(-1)!;
-                        const text = `${from.entry.episode ?? from.index + 1} to ${to.entry.episode ?? to.index + 1}`;
-                        return (
-                          <button
-                            key={position}
-                            type="button"
-                            aria-pressed={position === activeRange}
-                            onClick={() => setRange(position)}
-                          >
-                            {text}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <ol className="cine-episodes">
-                    {ranges[activeRange]!.map(({ entry, index }) => {
-                      const row = describe(entry, index);
-                      const actions = episodeActions(entry, index);
-                      const download = downloadAction(entry, index);
-                      const minutes = row.saves
-                        ? Math.max(
-                            1,
-                            Math.round(
-                              (row.saves.durationSeconds -
-                                row.saves.positionSeconds) /
-                                60,
-                            ),
-                          )
-                        : 0;
-                      const state = `episode-state-${index}`;
-                      return (
-                        <li
-                          key={entry.locator}
-                          className="cine-episode"
-                          data-state={
-                            row.watched
-                              ? "watched"
-                              : row.partial
-                                ? "partial"
-                                : "ready"
-                          }
-                          data-next={
-                            row.current ||
-                            (!selectedEntry && index === first && !allWatched)
-                              ? ""
-                              : undefined
-                          }
-                          aria-current={row.current ? "true" : undefined}
-                        >
-                          <button
-                            type="button"
-                            className="cine-episode-play"
-                            aria-label={`Play episode ${row.number}`}
-                            aria-describedby={state}
-                            title={row.name ?? undefined}
-                            onPointerEnter={() => warmStream(entry)}
-                            onFocus={() => warmStream(entry)}
-                            onClick={() => play(index)}
-                          >
-                            <strong>{row.number}</strong>
-                            <span id={state}>
-                              {row.current
-                                ? "Playing now"
-                                : row.watched
-                                  ? "Watched"
-                                  : row.partial
-                                    ? `${minutes} min left`
-                                    : row.duration
-                                      ? `${Math.max(1, Math.round(row.duration / 60))} min`
-                                      : "Not watched"}
-                            </span>
-                          </button>
-                          {row.partial && (
-                            <progress
-                              max={1}
-                              value={row.saves?.percent}
-                              aria-label={`Progress in episode ${row.number}`}
-                            />
-                          )}
-                          {row.isBookmarked && (
-                            <Bookmark
-                              size={15}
-                              className="cine-episode-mark fill-current"
-                              aria-hidden="true"
-                            />
-                          )}
-                          <MoreMenu
-                            label={`More for episode ${row.number}`}
-                            className="cine-episode-more"
-                          >
-                            <button
-                              type="button"
-                              data-close
-                              {...actions.watched}
-                            >
-                              {row.watched ? (
-                                <RotateCcw size={16} aria-hidden="true" />
-                              ) : (
-                                <Check size={16} aria-hidden="true" />
-                              )}
-                              {row.watched
-                                ? "Mark as not watched"
-                                : "Mark as watched"}
-                            </button>
-                            <button
-                              type="button"
-                              data-close
-                              {...actions.bookmark}
-                            >
-                              {row.isBookmarked ? (
-                                <BookmarkCheck size={16} aria-hidden="true" />
-                              ) : (
-                                <Bookmark size={16} aria-hidden="true" />
-                              )}
-                              {row.isBookmarked
-                                ? "Remove bookmark"
-                                : "Bookmark"}
-                            </button>
-                            {download && (
-                              <button type="button" data-close {...download}>
-                                <Download size={16} aria-hidden="true" />
-                                Download
-                              </button>
-                            )}
-                          </MoreMenu>
-                        </li>
-                      );
-                    })}
-                    {activeRange === ranges.length - 1 &&
-                      !descending &&
-                      upcoming.map((event) => (
-                        <li
-                          key={event.id}
-                          className="cine-episode"
-                          data-state="soon"
-                        >
-                          <div className="cine-episode-play">
-                            <strong>{event.episode}</strong>
-                            <span>{airingLabel(event.airingAt)}</span>
-                          </div>
-                        </li>
-                      ))}
-                  </ol>
-                </>
-              ) : (
-                <ol className="anime-episode-list">
-                  {visible.slice(0, limit).map(({ entry, index }) => {
-                    const {
-                      percent,
-                      watched,
-                      partial,
-                      current,
-                      isBookmarked,
-                      number,
-                      metadata,
-                      duration,
-                      name,
-                    } = describe(entry, index);
-                    const actions = episodeActions(entry, index);
-                    const download = downloadAction(entry, index);
-                    const still =
-                      metadata?.still && !failedCovers.includes(metadata.still)
-                        ? metadata.still
-                        : null;
-                    const rowArtwork = settings?.privacy.hideAnimeSpoilers
-                      ? null
-                      : (still ?? backdrop);
-                    const runtime = duration ? formatDuration(duration) : "";
-                    return (
-                      <li
-                        key={entry.locator}
-                        className={current ? "anime-episode-current" : ""}
-                        aria-current={current ? "true" : undefined}
-                      >
-                        <button
-                          type="button"
-                          className="anime-episode-thumb"
-                          aria-label={`Watch episode ${number}`}
-                          onClick={() => play(index)}
-                        >
-                          {rowArtwork && (
-                            <img
-                              className={still ? undefined : "anime-series-art"}
-                              src={rowArtwork}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              onError={() =>
-                                setFailedCovers((values) => [
-                                  ...values,
-                                  rowArtwork,
-                                ])
-                              }
-                            />
-                          )}
-                          <Play
-                            size={20}
-                            className="anime-thumb-play fill-current"
-                          />
-                          {runtime && (
-                            <span className="anime-card-runtime">
-                              {runtime}
-                            </span>
-                          )}
-                          {partial && (
-                            <span
-                              className="anime-episode-progress"
-                              style={{ width: `${percent}%` }}
-                            />
-                          )}
-                        </button>
-                        <div className="anime-episode-name">
-                          <h3>{name ?? `Episode ${number}`}</h3>
-                          <span>
-                            {[
-                              name && `Episode ${number}`,
-                              current
-                                ? "Playing now"
-                                : watched
-                                  ? "Watched"
-                                  : partial
-                                    ? `In progress, ${percent}%`
-                                    : "Not watched",
-                              metadata?.airDate &&
-                                `aired ${metadata.airDate.slice(0, 10)}`,
-                            ]
-                              .filter(Boolean)
-                              .join(", ")}
-                          </span>
-                          {metadata?.overview &&
-                            !settings?.privacy.hideAnimeSpoilers &&
-                            !settings?.appearance.hideEpisodeSummary && (
-                              <p className="anime-episode-description">
-                                {metadata.overview}
-                              </p>
-                            )}
-                        </div>
-                        <div className="anime-row-actions">
-                          {download && (
-                            <button
-                              type="button"
-                              title="Download for offline playback"
-                              {...download}
-                            >
-                              <Download size={17} aria-hidden="true" />
-                            </button>
-                          )}
-                          <button type="button" {...actions.bookmark}>
-                            {isBookmarked ? (
-                              <BookmarkCheck size={17} />
-                            ) : (
-                              <Bookmark size={17} />
-                            )}
-                          </button>
-                          <button type="button" {...actions.watched}>
-                            {watched ? (
-                              <RotateCcw size={17} />
-                            ) : (
-                              <Check size={17} />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            className="anime-play-episode"
-                            aria-label={`Play episode ${number}`}
-                            onPointerEnter={() => warmStream(entry)}
-                            onFocus={() => warmStream(entry)}
-                            onClick={() => play(index)}
-                          >
-                            <Play size={15} className="fill-current" />
-                            <span>Play</span>
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-              {view === "list" && visible.length > limit && (
-                <button
-                  type="button"
-                  className="anime-load-more"
-                  onClick={() => setLimit((value) => value + 50)}
-                >
-                  Show more episodes ({visible.length - limit} remaining)
-                </button>
-              )}
-              {episodes.data?.providerTitle &&
-                episodes.data.providerTitle !== data?.title && (
-                  <p className="cine-quiet mt-4 text-sm">
-                    This source lists it as {episodes.data.providerTitle}
-                  </p>
-                )}
             </>
+          }
+          empty={
+            data?.status === "upcoming" ? (
+              <div className="anime-message">
+                <h3>Nothing has aired yet</h3>
+                <p>Episodes show up here as they come out.</p>
+              </div>
+            ) : (
+              <div className="anime-message" role="status">
+                <h3>
+                  {chosen.error
+                    ? "Episodes could not be loaded"
+                    : "No episodes found"}
+                </h3>
+                <p>
+                  {chosen.error?.message ??
+                    (order.length
+                      ? "None of your sources have this title under the same name."
+                      : "Add a source and its episodes will show up here.")}
+                </p>
+                {order.length ? (
+                  <button type="button" onClick={chosen.retry}>
+                    Try again
+                  </button>
+                ) : (
+                  <Link to="/extensions">Browse sources</Link>
+                )}
+              </div>
+            )
+          }
+        >
+          {linkList.length > 0 && (
+            <div className="episode-links">
+              <h3>Official sites</h3>
+              <ul className="screen-links">
+                {linkList.map((link) => (
+                  <li key={link.locator}>
+                    <button
+                      type="button"
+                      className="anime-subtle-button"
+                      onClick={() =>
+                        void bridge.shell.openExternal(link.locator)
+                      }
+                    >
+                      <ExternalLink size={16} aria-hidden="true" />
+                      Open {link.label ?? "in your browser"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-        </section>
+        </EpisodeSection>
+        {playback.dialogs}
 
         <TitleShelf
           id="anime-related"
           title="Related anime"
           items={related}
-          source={selected}
+          source={chosen.current ?? ""}
           blurAdult={settings?.privacy.blurAdultContent !== false}
         />
         <TitleShelf
           id="anime-recommended"
           title="You may also like"
           items={recommended}
-          source={selected}
+          source={chosen.current ?? ""}
           blurAdult={settings?.privacy.blurAdultContent !== false}
         />
 
@@ -1445,7 +783,7 @@ export function AnimeDetails() {
                   airingStatus[data.status] ?? data.status.replaceAll("-", " "),
                 ],
                 ["Year", data.year],
-                ["Episodes", data.external?.episodes || queue.length],
+                ["Episodes", data.external?.episodes || allRows.length],
                 ["Genres", data.genres.map((genre) => genre.name).join(", ")],
                 [
                   "Episode length",
@@ -1537,43 +875,5 @@ function TitleShelf({
         })}
       </ul>
     </section>
-  );
-}
-
-function LinkList({ links }: { links: PlaybackSource[] }) {
-  return (
-    <ol className="anime-episode-list">
-      {links.map((link) => (
-        <li key={link.locator}>
-          <div className="anime-episode-thumb" aria-hidden="true">
-            <ExternalLink size={13} />
-          </div>
-          <div className="anime-episode-name">
-            <h3>{link.label ?? link.kind}</h3>
-            <span>{link.kind}</span>
-          </div>
-          <div className="anime-row-actions">
-            <button
-              type="button"
-              className="anime-play-episode"
-              onClick={() => void bridge.shell.openExternal(link.locator)}
-            >
-              <ExternalLink size={15} />
-              <span>Open</span>
-            </button>
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function EpisodeSkeleton() {
-  return (
-    <div className="cine-episodes" role="status" aria-label="Loading episodes">
-      {Array.from({ length: 12 }, (_, index) => (
-        <div className="cine-episode-skeleton" key={index} />
-      ))}
-    </div>
   );
 }

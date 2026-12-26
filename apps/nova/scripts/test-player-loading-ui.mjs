@@ -63,6 +63,19 @@ try {
         assert.equal(await run('!!document.querySelector(".video-loader--opening")'),true);
         assert.equal(await run('!!document.querySelector(".video-loader [role=status]")'),true);
         await capture('opening');
+        // After a while, waiting is a choice. Only the wait itself is real here.
+        assert.equal(await run('[...document.querySelectorAll("button")].some(b=>b.textContent==="Choose another source")'),false);
+        await new Promise(r=>setTimeout(r,8100));
+        await until('document.querySelector(".video-loader")?.textContent.includes("This source is slow. You can keep waiting")');
+        assert.equal(await run('document.querySelector(".player").dataset.idle'),undefined,'The way back stays visible');
+        const press=async name=>{const at=await run('(()=>{const r=[...document.querySelectorAll(".video-loader button")].find(b=>b.textContent.trim().startsWith('+JSON.stringify(name)+')).getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()');for(const type of ['mouseDown','mouseUp'])win.webContents.sendInputEvent({type,button:'left',clickCount:1,...at});};
+        await press('Go back');await until('fixture.commands.at(-1)==="close"');
+        await press('Choose another source');await until('fixture.commands.at(-1)==="change-source"');
+        await run('fixture.playing.animeProviders={options:[{id:"a",name:"First source"},{id:"b",name:"Second source"}],active:"a",pending:null,error:null,movesOn:true};fixture.playingChanged({...fixture.playing})');
+        await until('document.querySelector(".video-loader")?.textContent.includes("the next one is tried")');await capture('slow');
+        await press('Choose another source');await until('document.querySelector(".video-loader [data-player-panel]")');await capture('slow-source');
+        await press('Second source');await until('fixture.provider?.id==="b"');
+        await run('fixture.provider=undefined;delete fixture.playing.animeProviders;fixture.commands=[];fixture.playing={...fixture.playing,sessionId:1};fixture.playingChanged(fixture.playing)');
         await run('fixture.playing={...fixture.playing,loading:false};fixture.playingChanged(fixture.playing)');
         await until('!document.querySelector(".video-loader")');
         await until('Array.from(document.querySelectorAll("button")).some(b=>b.textContent.includes("Skip opening"))');
@@ -86,10 +99,43 @@ try {
         await run('byText("Skip opening").click()');assert.equal(await run('fixture.seeks.at(-1)'),120);
         assert.equal(await run(label('Seek')+'.getAttribute("aria-valuetext")'),'0:40 of 24:00');
         // Choosing another source.
-        await run('fixture.playingChanged({...fixture.playing,animeProviders:{options:[{id:"a",name:"First source"},{id:"b",name:"Second source"}],active:"a",pending:null,error:null}})');
-        await until('byText("Source")');await run('click(byText("Source"))');await until('byText("Second source")');await capture('source');
-        await run('click(byText("Second source"))');assert.deepEqual(await run('fixture.provider'),{id:'b',sessionId:1});
-        await run(label('Done')+'.click()');await until('!document.querySelector("[data-player-panel]")');
+        const sources='animeProviders:{options:[{id:"a",name:"First source"},{id:"b",name:"Second source"},{id:"c",name:"Third source"}],active:"a",pending:null,error:null';
+        const row=t=>'[...document.querySelectorAll("[data-player-panel] button")].find(b=>b.textContent.trim().startsWith("'+t+'"))';
+        await run('fixture.playingChanged({...fixture.playing,'+sources+',unavailable:["c"],notice:"Now playing from First source."}})');
+        await until('document.querySelector(".player-notice")?.textContent==="Now playing from First source."');
+        await run('click('+label('Settings')+')');await until(row('Source'));assert.match(await run(row('Source')+'.textContent'),/First source/);
+        await run('click('+row('Source')+')');await until(row('Second source'));await capture('source');
+        assert.equal(await run(row('First source')+'.getAttribute("aria-pressed")'),'true');
+        assert.deepEqual(await run('['+row('Third source')+'.disabled,'+row('Third source')+'.textContent.includes("Not available")]'),[true,true]);
+        await run('click('+row('Second source')+')');assert.deepEqual(await run('fixture.provider'),{id:'b',sessionId:1});
+        await run('click('+label('Settings')+')');await until('!document.querySelector("[data-player-panel]")');
+        // With another source left to try, a failure is only a longer wait.
+        await run('fixture.playingChanged({...fixture.playing,playbackError:"Playback stopped",'+sources+',movesOn:true}})');
+        await until('document.querySelector(".video-loader")');assert.equal(await run('!!byText("Try again")'),false);
+        await run('fixture.playingChanged({...fixture.playing,playbackError:"Playback stopped",'+sources+',movesOn:false}})');
+        await until('byText("Try again")');
+        await run('fixture.playingChanged(fixture.playing)');await until('!byText("Try again")');
+        // Near the end, the next episode is offered with a countdown.
+        const nextUp='next:{label:"Episode 2",name:"A title of its own",image:null,autoplay:true}';
+        await run('fixture.playingChanged({...fixture.playing,'+nextUp+'})');await new Promise(r=>setTimeout(r,60));
+        assert.equal(await run('!!document.querySelector(".player-next")'),false,'Not while the episode is running');
+        await run('fixture.stateChanged({...fixture.state,position:1428})');
+        await until('document.querySelector(".player-next")?.textContent.includes("Up next in 12 seconds")');await capture('up-next');
+        assert.match(await run('document.querySelector(".player-next").textContent'),/A title of its own/);
+        await run('byText("Play now").click()');assert.equal(await run('fixture.commands.at(-1)'),'next');
+        await run('byText("Cancel").click()');assert.equal(await run('fixture.commands.at(-1)'),'stay');
+        await run('click('+label('Settings')+')');await until('!document.querySelector(".player-next")');
+        await run('click('+label('Settings')+')');await until('document.querySelector(".player-next")');
+        // Credits count as the end only when nothing comes after them.
+        const credits=end=>'fixture.playingChanged({...fixture.playing,skips:[{kind:"ending",startSeconds:1300,endSeconds:'+end+',skipId:null}],'+nextUp+'})';
+        await run(credits(1390)+';fixture.stateChanged({...fixture.state,position:1310})');
+        await until('byText("Skip ending")');assert.equal(await run('!!document.querySelector(".player-next")'),false);
+        await run(credits(1438));await until('document.querySelector(".player-next")?.textContent.includes("Up next when this ends")');
+        assert.equal(await run('!!byText("Skip ending")'),false);
+        // With autoplay off it waits to be asked.
+        await run('fixture.playingChanged({...fixture.playing,next:{label:"Episode 2",name:null,image:null,autoplay:false}});fixture.stateChanged({...fixture.state,position:1440,ended:true,paused:true})');
+        await until('byText("Not now")');assert.equal(await run('document.querySelector(".player-next p").textContent'),'Up next');
+        await run('fixture.playingChanged(fixture.playing);fixture.stateChanged(fixture.state)');await until('!document.querySelector(".player-next")');
         // The controls fade while playing, and come back for a key press.
         await until('document.querySelector(".player").dataset.idle');await until('fixture.height===100');
         await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"l"}))');await until('!document.querySelector(".player").dataset.idle');

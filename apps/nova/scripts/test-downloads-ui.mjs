@@ -29,6 +29,7 @@ function installFixture() {
     kind,
     available,
     sizeBytes: 1048576,
+    bytesOnDisk: available ? 1048576 : 0,
   });
   const f = (window.fixture = {
     calls: [],
@@ -45,11 +46,13 @@ function installFixture() {
       {
         hash: hash("c"),
         title: "Film",
+        torrent: true,
         files: [file("v1", "Folder/Film.mkv", "video")],
       },
       {
         hash: hash("d"),
         title: "Manga book",
+        torrent: false,
         files: [
           file("m1", "Chapter 1", "manga"),
           file("m2", "Chapter 2", "manga", false),
@@ -91,6 +94,33 @@ function installFixture() {
       offlineList: async () => structuredClone(f.offline),
       offlineVideo: log("offlineVideo", () => {
         throw Error("The file is gone.");
+      }),
+      offlineRemove: log("offlineRemove", ({ hash, files, keepFiles }) => {
+        if (f.locked)
+          return {
+            removed: 0,
+            freedBytes: 0,
+            failed: [{ name: "Folder/Film.mkv", reason: "It is open." }],
+          };
+        let freedBytes = 0;
+        f.offline = f.offline.flatMap((entry) => {
+          if (entry.hash !== hash) return [entry];
+          const gone = entry.files.filter(
+            (x) => !files || files.includes(x.id),
+          );
+          if (!keepFiles)
+            freedBytes = gone.reduce((sum, x) => sum + x.bytesOnDisk, 0);
+          const left = entry.files.filter((x) => !gone.includes(x));
+          return left.length ? [{ ...entry, files: left }] : [];
+        });
+        return { removed: 1, freedBytes, failed: [] };
+      }),
+      offlineClearMissing: log("offlineClearMissing", () => {
+        f.offline = f.offline.map((entry) => ({
+          ...entry,
+          files: entry.files.filter((x) => x.bytesOnDisk),
+        }));
+        return 1;
       }),
       pause: log("pause", state("paused")),
       resume: log("resume", state("downloading")),
@@ -175,13 +205,50 @@ async function runner(win, assert) {
   await click("Play Folder/Film.mkv offline");
   await says("The file is gone.");
   assert.deepEqual(await last("offlineVideo"), ["offlineVideo", "v1"]);
-  await says("1 missing or incomplete.");
+  await says("1 missing.");
+  await says("They take up 2.0 MB.");
   const href = await run(
     "button('Read Chapter 1 offline').getAttribute('href')",
   );
   assert.equal(new URLSearchParams(href.split("?")[1]).get("chapter"), "m1");
   assert.equal(await run("!!button('Read Chapter 2 offline')"), false);
   assert.equal(await run("!!button('Read or resume Manga book')"), true);
+
+  // Clearing what is gone, then deleting with a confirmation.
+  const dialog = "document.querySelector('dialog[open]')";
+  await says("1 saved file is not on this computer any more.");
+  await click("Clear it from the list");
+  await says("Cleared 1 from the list.");
+  assert.equal(await run("text().includes('any more')"), false);
+  await click("Delete Film");
+  await wait(`${dialog}?.innerText.includes("This frees 1.0 MB")`);
+  assert.match(await run(`${dialog}.innerText`), /goes from qBittorrent too/);
+  assert.equal(await run("document.activeElement.textContent"), "Cancel");
+  await click("Cancel");
+  await wait(`!${dialog}`);
+  assert.equal(await last("offlineRemove"), undefined);
+  await run("fixture.locked=true");
+  await click("Delete Film");
+  await click("Delete");
+  await wait(
+    `${dialog}?.innerText.includes("Film.mkv could not be deleted. It is open.")`,
+  );
+  assert.equal(await run("!!button('Try again')"), true);
+  await run("fixture.locked=false");
+  await click("Keep files, remove from list");
+  await says("Film is off the list.");
+  assert.equal((await last("offlineRemove"))[1].keepFiles, true);
+  await click("Delete Manga book");
+  await wait(dialog);
+  assert.equal(
+    await run("!!button('Keep files, remove from list')"),
+    false,
+    "Vestra's own files have no reason to be left behind",
+  );
+  await click("Delete");
+  await says("Deleted Manga book. 1.0 MB freed.");
+  await says("Nothing saved yet");
+  await wait("document.activeElement.id==='offline-downloads-heading'");
 
   // Adding links.
   await click("Add transfer");

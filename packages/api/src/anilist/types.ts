@@ -65,6 +65,7 @@ export interface AnilistMedia {
         }[]
       | null;
   } | null;
+  nextAiringEpisode?: { episode?: number | null } | null;
   streamingEpisodes?:
     | {
         title?: string | null;

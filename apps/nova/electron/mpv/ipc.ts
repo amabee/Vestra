@@ -537,12 +537,29 @@ const nowPlayingSchema = z.object({
       active: animeProviderId.nullable(),
       pending: animeProviderId.nullable(),
       error: z.string().max(250).nullable(),
+      unavailable: z.array(animeProviderId).max(100).optional(),
+      notice: z.string().max(250).nullable().optional(),
+      movesOn: z.boolean().optional(),
     })
+    .optional(),
+  next: z
+    .object({
+      label: z.string().max(200),
+      name: z.string().max(300).nullable(),
+      image: z
+        .string()
+        .max(300_000)
+        .startsWith("data:image/jpeg;base64,")
+        .nullable(),
+      autoplay: z.boolean(),
+    })
+    .nullable()
     .optional(),
 });
 
 const commandSchema = z.enum([
   "retry",
+  "stay",
   "next",
   "previous",
   "close",

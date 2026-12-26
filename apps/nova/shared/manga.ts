@@ -31,6 +31,8 @@ export interface MangaDiscoveryQuery {
   genre: string;
   status: "all" | "RELEASING" | "FINISHED";
   page: number;
+  /** A title to look for, best match first. */
+  search?: string;
 }
 export interface MangaDiscoveryTitle {
   id: number;

@@ -16,7 +16,7 @@ import {
   ContinueShelfNotice,
   useContinueShelf,
 } from "@/lib/use-continue-shelf";
-import { screenDetailsHref } from "./anime-command";
+import { screenDetailsHref } from "@/lib/title-links";
 import { AnimeCarousel, AnimePoster } from "./anime-hub-cards";
 import { screenPosterUrl } from "./screen-artwork";
 import { ScreenCard } from "./screen-card";

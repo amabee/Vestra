@@ -49,9 +49,13 @@ export function registerOfflineManga(
       await work;
     },
     async recent() {
-      const entries = Object.entries(await read()).sort(([, a], [, b]) =>
-        b.progress.updatedAt.localeCompare(a.progress.updatedAt),
-      );
+      // Deleted books keep their place, but have nothing to continue.
+      const saved = new Set((await library.list()).map((row) => row.hash));
+      const entries = Object.entries(await read())
+        .filter(([id]) => saved.has(id))
+        .sort(([, a], [, b]) =>
+          b.progress.updatedAt.localeCompare(a.progress.updatedAt),
+        );
       return {
         entries: entries.slice(0, 12).map(([id, row]) => ({
           book: { id, title: row.title },

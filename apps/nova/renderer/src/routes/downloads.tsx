@@ -13,6 +13,7 @@ import { TorrentSearch } from "@/components/media/torrent-search";
 import { Dialog } from "@/components/ui/dialog";
 import { bridge } from "@/lib/bridge";
 import { useSettings } from "@/lib/queries";
+import { timeLeft } from "@/lib/time-left";
 import "@/styles/controls.css";
 import "./downloads.css";
 
@@ -345,15 +346,4 @@ function total(
   key: "downloadSpeed" | "uploadSpeed",
 ) {
   return (transfers ?? []).reduce((sum, entry) => sum + entry[key], 0);
-}
-
-function timeLeft(seconds: number | null | undefined) {
-  if (!seconds) return null;
-  if (seconds < 60) return "less than a minute left";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min left`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 48
-    ? `${hours} hr ${minutes % 60} min left`
-    : `${Math.round(hours / 24)} days left`;
 }

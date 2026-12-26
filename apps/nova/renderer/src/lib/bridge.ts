@@ -86,6 +86,7 @@ interface RawBridge {
   screen: {
     sources: (kind: string) => Promise<unknown>;
     browse: (query: unknown) => Promise<unknown>;
+    season: (ref: unknown, season: number) => Promise<unknown>;
   };
   playlists: {
     list: () => Promise<unknown>;
@@ -192,6 +193,8 @@ interface RawBridge {
     downloadEpisode: (value: unknown) => Promise<unknown>;
     offlineList: () => Promise<unknown>;
     offlineVideo: (id: string) => Promise<unknown>;
+    offlineRemove: (value: unknown) => Promise<unknown>;
+    offlineClearMissing: () => Promise<unknown>;
     searchPlugins: () => Promise<unknown>;
     search: (value: unknown) => Promise<unknown>;
     verifyOffline: (hash: string) => Promise<unknown>;
@@ -513,9 +516,20 @@ export interface NowPlaying {
   /** The stream playing now: the source itself, or the chosen quality. */
   activeStream: string | null;
   animeProviders?: AnimePlayerProviders;
+  /** The episode after this one, once this one is nearly over. */
+  next?: {
+    label: string;
+    name: string | null;
+    /** A small picture, as data. */
+    image: string | null;
+    /** It starts by itself when this one ends. */
+    autoplay: boolean;
+  } | null;
 }
 
 export type PlayerCommand =
+  /** Do not go on to the next episode after this one. */
+  | "stay"
   | "retry"
   | "next"
   | "previous"
@@ -550,6 +564,11 @@ export const bridge = {
       raw().screen.sources(kind) as Promise<
         import("../../../shared/screen").ScreenSource[]
       >,
+    season: (ref: MediaRef, season: number) =>
+      raw().screen.season(
+        { source: ref.source, kind: ref.kind, sourceId: ref.sourceId },
+        season,
+      ) as Promise<import("@vestra/types").Season | null>,
     browse: (query: {
       kind: import("../../../shared/screen").ScreenKind;
       source: string;
@@ -814,6 +833,14 @@ export const bridge = {
       (await raw().torrents.offlineVideo(
         id,
       )) as import("../../../shared/offline-downloads").OfflineVideo,
+    offlineRemove: async (
+      value: import("../../../shared/offline-downloads").OfflineRemoval,
+    ) =>
+      (await raw().torrents.offlineRemove(
+        value,
+      )) as import("../../../shared/offline-downloads").OfflineRemoved,
+    offlineClearMissing: async () =>
+      (await raw().torrents.offlineClearMissing()) as number,
     searchPlugins: async () =>
       (await raw().torrents.searchPlugins()) as { id: string; name: string }[],
     search: async (value: { query: string; plugin: string }) =>
@@ -991,6 +1018,7 @@ export const bridge = {
       ref: MediaRef;
       episodeId?: string | null;
       episodeNumber?: number | null;
+      seasonNumber?: number | null;
       positionSeconds: number;
       durationSeconds: number;
     }): Promise<WatchProgress> =>

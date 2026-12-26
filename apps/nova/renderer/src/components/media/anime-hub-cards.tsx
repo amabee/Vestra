@@ -2,7 +2,7 @@ import { useSettings } from "@/lib/queries";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Film } from "lucide-react";
 import type { MediaItem } from "@vestra/types";
-import { animeDetailsHref } from "./anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 
 export function animeDetailLink(item: MediaItem, provider: string) {
   return animeDetailsHref(item, provider);

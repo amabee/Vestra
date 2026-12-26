@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Captions,
   CaptionsOff,
-  Layers,
   Maximize,
   Minimize,
   Pause,
@@ -38,6 +37,7 @@ import { AnimeProviderMenu } from "./anime-provider-menu";
 import { PlayerMessage } from "./player-message";
 import { SettingsMenu } from "./settings-menu";
 import { SongMarker } from "./song-marker";
+import { UpNext, upNextDue } from "./up-next";
 import { usePlayerShortcuts } from "./use-player-shortcuts";
 import type { Transport } from "./use-video-element";
 import { VideoLoader } from "./video-loader";
@@ -112,7 +112,10 @@ export function PlayerControls({
     providersOpen ||
     state.paused ||
     scrubbing ||
-    Boolean(nowPlaying?.playbackError ?? state.error);
+    // Nothing to look at yet, so nothing for the controls to be in front of.
+    state.loading ||
+    nowPlaying?.loading ||
+    Boolean(!providers?.movesOn && (nowPlaying?.playbackError ?? state.error));
 
   const wake = useCallback(() => {
     setVisible(true);
@@ -196,9 +199,12 @@ export function PlayerControls({
    * Skipping openings and endings
    * ---------------------------------------------------------------------- */
 
-  const playbackError = nowPlaying?.playbackError ?? state.error;
+  // While another source is about to be tried, a failure is only a longer wait.
+  const problem = nowPlaying?.playbackError ?? state.error;
+  const movingOn = Boolean(problem && providers?.movesOn);
+  const playbackError = movingOn ? null : problem;
   const loading = Boolean(
-    nowPlaying?.loading || state.loading || state.buffering,
+    movingOn || nowPlaying?.loading || state.loading || state.buffering,
   );
   /** Nothing to show yet, as opposed to a stall part way through. */
   const opening = loading && !state.buffering;
@@ -207,6 +213,15 @@ export function PlayerControls({
       state.position >= skip.startSeconds &&
       state.position < skip.endSeconds - 1,
   );
+
+  const upNext =
+    nowPlaying?.next &&
+    !loading &&
+    !menuOpen &&
+    !providersOpen &&
+    upNextDue(state, nowPlaying.skips)
+      ? nowPlaying.next
+      : null;
 
   /**
    * Auto-skip, once per range.
@@ -295,6 +310,16 @@ export function PlayerControls({
     void bridge.mpv.setSubtitlePosition(height).catch(() => undefined);
   }, [lift, shown]);
 
+  // Said once the picture is there, for long enough to read.
+  const notice = opening ? null : (providers?.notice ?? null);
+  const [noticeShown, setNoticeShown] = useState(false);
+  useEffect(() => {
+    setNoticeShown(!!notice);
+    if (!notice) return;
+    const timer = setTimeout(() => setNoticeShown(false), 7000);
+    return () => clearTimeout(timer);
+  }, [notice, nowPlaying?.sessionId]);
+
   const headerDrag = useHeaderDrag();
   const VolumeIcon =
     state.muted || state.volume === 0
@@ -314,6 +339,20 @@ export function PlayerControls({
         onClose={() => setProviderMenuSession(null)}
       />
     ) : null;
+  const sourceChoice = (
+    <div className="player-anchor">
+      <button
+        type="button"
+        data-player-menu
+        onClick={
+          hasProviders ? openProviders : () => onCommand("change-source")
+        }
+      >
+        Choose another source
+      </button>
+      {providerMenu}
+    </div>
+  );
 
   return (
     <div
@@ -335,8 +374,18 @@ export function PlayerControls({
     >
       {loading && !playbackError ? (
         <VideoLoader
+          key={nowPlaying?.sessionId}
           title={nowPlaying?.title}
           episodeLabel={nowPlaying?.episodeLabel}
+          movesOn={providers?.movesOn}
+          actions={
+            <>
+              {sourceChoice}
+              <button type="button" onClick={() => onCommand("close")}>
+                Go back
+              </button>
+            </>
+          }
           buffering={!!state.buffering}
           bufferedSeconds={state.bufferedSeconds}
           downloadBytesPerSecond={state.downloadBytesPerSecond}
@@ -355,20 +404,7 @@ export function PlayerControls({
               >
                 Try again
               </button>
-              <div className="player-anchor">
-                <button
-                  type="button"
-                  data-player-menu
-                  onClick={
-                    hasProviders
-                      ? openProviders
-                      : () => onCommand("change-source")
-                  }
-                >
-                  Choose another source
-                </button>
-                {providerMenu}
-              </div>
+              {sourceChoice}
               <button type="button" onClick={() => onCommand("close")}>
                 Close
               </button>
@@ -381,7 +417,14 @@ export function PlayerControls({
         <>
           {/* Skip sits outside the fading controls: it is offered for a fixed
               stretch of the episode and should not vanish with them. */}
-          {activeSkip && !nowPlaying?.autoSkip ? (
+          {upNext ? (
+            <UpNext
+              next={upNext}
+              state={state}
+              onPlay={() => onCommand("next")}
+              onStay={() => onCommand("stay")}
+            />
+          ) : activeSkip && !nowPlaying?.autoSkip ? (
             <button
               type="button"
               className="player-skip"
@@ -390,6 +433,12 @@ export function PlayerControls({
               <SongMarker kind={activeSkip.kind} />
               Skip {activeSkip.kind}
             </button>
+          ) : null}
+
+          {notice && noticeShown ? (
+            <p role="status" className="player-notice">
+              {notice}
+            </p>
           ) : null}
 
           <div className="player-chrome">
@@ -500,25 +549,6 @@ export function PlayerControls({
                 </div>
 
                 <div>
-                  {hasProviders ? (
-                    <div className="player-anchor">
-                      <button
-                        type="button"
-                        className="player-source"
-                        data-player-menu
-                        aria-expanded={providersOpen}
-                        onClick={() =>
-                          providersOpen
-                            ? setProviderMenuSession(null)
-                            : openProviders()
-                        }
-                      >
-                        <Layers aria-hidden="true" />
-                        Source
-                      </button>
-                      {providerMenu}
-                    </div>
-                  ) : null}
                   {separateWindow ? (
                     <IconButton
                       label={
@@ -566,6 +596,14 @@ export function PlayerControls({
                           .filter((id): id is string => Boolean(id))}
                         streamSource={nowPlaying?.streamSource ?? null}
                         activeStream={nowPlaying?.activeStream ?? null}
+                        sources={providers ?? null}
+                        onChooseSource={(id) => {
+                          if (nowPlaying)
+                            onChooseProvider({
+                              id,
+                              sessionId: nowPlaying.sessionId,
+                            });
+                        }}
                         onOpenAppSettings={() => {
                           setMenuOpen(false);
                           onCommand("open-settings");

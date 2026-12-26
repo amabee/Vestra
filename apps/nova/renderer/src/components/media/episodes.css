@@ -1,0 +1,377 @@
+/* Episodes on a details page: one in detail, beside the list of all. */
+.episodes {
+  scroll-margin-top: 5rem;
+}
+.episodes .cine-notice {
+  margin-top: 1rem;
+}
+.episodes .cine-filters .cine-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.episodes-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: start;
+  gap: 2.25rem;
+  margin-top: 1.1rem;
+}
+.episode-preview {
+  position: sticky;
+  top: 5.25rem;
+}
+.episode-still {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 1.1rem;
+  overflow: hidden;
+  background: var(--cine-tile);
+  box-shadow: var(--cine-lift);
+  color: #fff;
+}
+.anime-details button.episode-still:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.episode-still img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.episode-still img[data-blurred] {
+  filter: blur(22px);
+  transform: scale(1.15);
+}
+.episode-still::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #ffffff1c;
+  pointer-events: none;
+}
+.episode-still-number {
+  color: var(--color-base-content);
+  font-size: 4rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.episode-still-play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 50%;
+  background: #0009;
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 160ms ease,
+    transform 160ms var(--cine-ease);
+}
+.episode-still:hover:not(:disabled) .episode-still-play {
+  opacity: 1;
+  transform: none;
+}
+:is(.episode-still, .episode-thumb) progress {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.9rem;
+  left: 1rem;
+  width: auto;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  appearance: none;
+}
+.episode-thumb progress {
+  right: 0.5rem;
+  bottom: 0.45rem;
+  left: 0.5rem;
+  height: 3px;
+}
+:is(.episode-still, .episode-thumb) progress::-webkit-progress-bar {
+  background: #ffffff66;
+}
+:is(.episode-still, .episode-thumb) progress::-webkit-progress-value {
+  background: #fff;
+}
+/* A number tile has no picture behind the bar to stand out from. */
+.episode-thumb:not(:has(img)) progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--color-base-content) 24%, transparent);
+}
+.episode-thumb:not(:has(img)) progress::-webkit-progress-value {
+  background: var(--color-base-content);
+}
+
+/* Keeps the picture's shadow behind the words under it. */
+.episode-preview > :not(.episode-still) {
+  position: relative;
+}
+.cine-page .episode-preview h3 {
+  margin-top: 1.15rem;
+  font-family: inherit;
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.cine-page .episode-facts {
+  margin-top: 0.35rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+}
+.cine-page .episode-text {
+  max-width: 62ch;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.episode-text[data-clamped] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.episode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.15rem;
+}
+.episode-actions .cine-pill {
+  min-height: 3rem;
+  padding-inline: 1.35rem;
+}
+.episode-action {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--cine-ease);
+}
+.episode-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-base-content) 20%, transparent);
+}
+.episode-action:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.episode-action[aria-pressed="true"] {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+
+.anime-details .episodes-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.episode-row {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  width: 100%;
+  padding: 0.55rem;
+  border-radius: 0.95rem;
+  text-align: start;
+  transition: background-color 140ms ease;
+}
+.episode-row > svg {
+  flex: none;
+  margin-inline-end: 0.5rem;
+}
+.episode-row:hover {
+  background: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+}
+.episode-row[aria-current] {
+  background: color-mix(in srgb, var(--color-base-content) 12%, transparent);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+}
+.episode-thumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 9.75rem;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  background: var(--cine-tile);
+  font-size: 2.1rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.episode-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.episode-row[data-watched] .episode-thumb > :is(img, span) {
+  opacity: 0.5;
+}
+.episode-copy {
+  flex: 1;
+  min-width: 0;
+}
+.episode-copy strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.975rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.episode-copy small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--cine-quiet);
+  font-size: 0.8125rem;
+}
+.episode-row[data-watched]:not([aria-current]) strong {
+  color: var(--cine-quiet);
+}
+.episodes-watched {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.95rem;
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: start;
+}
+.episodes-watched:hover {
+  background: color-mix(in srgb, var(--color-base-content) 7%, transparent);
+  color: var(--color-base-content);
+}
+.episodes-loading i {
+  display: block;
+  background: var(--cine-tile);
+  box-shadow: none;
+  animation: hub-loading 1.2s ease-in-out infinite alternate;
+}
+.episodes-loading .episodes-list i {
+  height: 6.6rem;
+  border-radius: 0.95rem;
+}
+
+.episode-thumb:has(img) > span {
+  display: none;
+}
+:root[data-episode-cards="off"] .episode-row .episode-thumb {
+  width: 3.5rem;
+  aspect-ratio: 1;
+  font-size: 1.25rem;
+}
+:root[data-episode-cards="off"] .episode-thumb img {
+  display: none;
+}
+:root[data-episode-cards="off"] .episode-thumb > span {
+  display: block;
+}
+:root[data-smaller-episode-cards="on"] .episode-thumb {
+  width: 6.5rem;
+  font-size: 1.4rem;
+}
+:root[data-smaller-episode-cards="on"] .episode-row {
+  padding-block: 0.35rem;
+}
+
+@media (max-width: 1100px) {
+  .episodes-grid {
+    gap: 1.5rem;
+  }
+  .episode-thumb {
+    width: 7.5rem;
+    font-size: 1.7rem;
+  }
+  .episode-row {
+    gap: 0.85rem;
+  }
+}
+@media (max-width: 760px) {
+  .episodes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .episode-preview {
+    position: static;
+  }
+}
+@media (max-height: 760px) {
+  .episode-text[data-clamped] {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* Offers and choices that stand between Play and the player. */
+.source-offers {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.source-offers li {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding-block: 0.8rem;
+}
+.source-offers li + li {
+  border-top: 1px solid var(--cine-edge);
+}
+.source-offers li > .ui-copy {
+  flex: 1;
+}
+.episode-choices {
+  display: grid;
+  gap: 0.25rem;
+  max-height: min(24rem, 50vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.episode-choices button {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  text-align: start;
+}
+.episode-choices button:hover {
+  background: var(--cine-tile);
+}
+.cine-page .episode-links h3 {
+  margin-top: 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.film-version-wait {
+  height: 7.5rem;
+  margin-top: 0.75rem;
+  border-radius: 0.95rem;
+  background: var(--cine-tile);
+  animation: hub-loading 1.2s ease-in-out infinite alternate;
+}

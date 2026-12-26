@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   Download,
@@ -150,6 +150,24 @@ export function SettingsRoute() {
   });
   const update = (patch: SettingsPatch) => save.mutate(patch);
   const shown = query ? SECTIONS : [active];
+  // Quick search opens the page at one setting.
+  const setting = params.get("setting");
+  const content = useRef<HTMLDivElement>(null);
+  const loaded = !!settings;
+  useEffect(() => {
+    if (!setting || !loaded) return;
+    const label = [
+      ...(content.current?.querySelectorAll(".ui-label") ?? []),
+    ].find((node) => node.textContent === setting);
+    const row = label?.closest<HTMLElement>(".settings-row");
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.dataset.found = "true";
+    row
+      .querySelector<HTMLElement>("input, select, button, a")
+      ?.focus({ preventScroll: true });
+    return () => void delete row.dataset.found;
+  }, [setting, loaded, location.key]);
 
   return (
     <div className="cine-page cine-controls settings-page">
@@ -207,6 +225,7 @@ export function SettingsRoute() {
           ))}
         </nav>
         <div
+          ref={content}
           className="settings-content"
           data-searching={!!query}
           key={query ? "search" : active.id}

@@ -9,6 +9,7 @@ export function usePlaybackPersistence(input: {
   item: MediaItem | null;
   episodeId: string | null;
   episodeNumber: number | null;
+  seasonNumber?: number | null;
   sessionId: number;
   position: number;
   duration: number;
@@ -21,6 +22,7 @@ export function usePlaybackPersistence(input: {
     item,
     episodeId,
     episodeNumber,
+    seasonNumber,
     sessionId,
     position,
     duration,
@@ -31,6 +33,7 @@ export function usePlaybackPersistence(input: {
       item,
       episodeId,
       episodeNumber,
+      seasonNumber,
       position: input.carriedProgress?.position ?? 0,
       duration: input.carriedProgress?.duration ?? 0,
       checkedList: false,
@@ -53,6 +56,7 @@ export function usePlaybackPersistence(input: {
       duration: total,
       episodeId,
       episodeNumber,
+      seasonNumber,
     } = snapshot;
     if (!current || total <= 0 || at <= 0) return;
     const progress = {
@@ -66,6 +70,7 @@ export function usePlaybackPersistence(input: {
             ref: current,
             episodeId,
             episodeNumber,
+            seasonNumber,
             positionSeconds: at,
             durationSeconds: total,
           })

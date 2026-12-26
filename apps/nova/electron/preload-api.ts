@@ -50,6 +50,8 @@ export const api = {
   screen: {
     sources: (kind: string) => invoke("screen:sources", kind),
     browse: (query: unknown) => invoke("screen:browse", query),
+    season: (ref: unknown, season: number) =>
+      invoke("screen:season", ref, season),
   },
   playlists: {
     list: () => invoke("anime:playlists"),
@@ -156,6 +158,8 @@ export const api = {
     downloadEpisode: (value: unknown) => invoke("downloads:episode", value),
     offlineList: () => invoke("torrents:offline-list"),
     offlineVideo: (id: string) => invoke("torrents:offline-video", id),
+    offlineRemove: (value: unknown) => invoke("torrents:offline-remove", value),
+    offlineClearMissing: () => invoke("torrents:offline-clear-missing"),
     searchPlugins: () => invoke("torrents:search-plugins"),
     search: (value: unknown) => invoke("torrents:search", value),
     verifyOffline: (hash: string) => invoke("torrents:verify-offline", hash),

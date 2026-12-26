@@ -23,6 +23,7 @@ import {
   StatusField,
 } from "@/components/home/home-shelves";
 import type { ContinueEntry } from "@/components/home/use-continue-entries";
+import { SetupCard } from "@/components/first-run/home-card";
 import { useMyMedia } from "@/components/home/use-my-media";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { useScreenReturn } from "@/components/media/use-screen-return";
@@ -103,6 +104,14 @@ export function HomeRoute() {
   const source = hub.provider
     ? `?source=${encodeURIComponent(hub.provider)}`
     : "";
+  // Only where it is certain to start from the beginning.
+  const startable =
+    !!suggestion &&
+    !hub.sources.isPending &&
+    canPlay(suggestion.item) &&
+    !Object.values(progress.data ?? {}).some(
+      (row) => mediaKey(row.ref) === mediaKey(suggestion.item),
+    );
   const heroArt = {
     opacity: settings?.appearance.bannerOpacity,
     position: settings?.appearance.bannerPosition,
@@ -222,7 +231,7 @@ export function HomeRoute() {
               >
                 <Plus size={20} aria-hidden="true" />
                 {hub.sources.data?.length
-                  ? "Choose a source"
+                  ? "Open to resume"
                   : "Add an anime source"}
               </Link>
             ) : (
@@ -309,13 +318,41 @@ export function HomeRoute() {
           <div className="cine-actions">
             {suggestion ? (
               <>
-                <Link
-                  className="cine-pill"
-                  to={animeDetailLink(suggestion.item, hub.provider)}
-                >
-                  View episodes
-                </Link>
+                {startable ? (
+                  <button
+                    type="button"
+                    className="cine-pill"
+                    disabled={playing(suggestion.item)}
+                    onClick={() => play(suggestion.item)}
+                  >
+                    <Play
+                      size={20}
+                      className="fill-current"
+                      aria-hidden="true"
+                    />
+                    {playing(suggestion.item)
+                      ? "Opening…"
+                      : suggestion.item.isSeries
+                        ? "Watch episode 1"
+                        : "Watch now"}
+                  </button>
+                ) : (
+                  <Link
+                    className="cine-pill"
+                    to={animeDetailLink(suggestion.item, hub.provider)}
+                  >
+                    View episodes
+                  </Link>
+                )}
                 <MoreMenu label={`More for ${suggestion.item.title}`}>
+                  {startable && (
+                    <Link
+                      to={animeDetailLink(suggestion.item, hub.provider)}
+                      data-close
+                    >
+                      All episodes
+                    </Link>
+                  )}
                   {!saved.has(mediaKey(suggestion.item)) && (
                     <button
                       type="button"
@@ -338,6 +375,7 @@ export function HomeRoute() {
       )}
 
       <div className="cine-sections">
+        <SetupCard />
         {failure && (
           <div className="cine-notice" role="alert">
             <p>Your lists could not be fully loaded. {failure.message}</p>

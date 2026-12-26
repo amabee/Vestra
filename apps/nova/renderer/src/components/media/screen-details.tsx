@@ -1,14 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  ExternalLink,
-  LayoutGrid,
-  List,
-  Play,
-  Plus,
-  Search,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, ExternalLink, Play, Users } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { formatDuration } from "@vestra/core/format";
@@ -16,24 +7,18 @@ import {
   mediaKey,
   parseMediaKey,
   type MediaItem,
-  type MediaRef,
   type PlaybackSource,
   type WatchlistStatus,
 } from "@vestra/types";
 
 import { ReportProblem } from "@/components/report-problem";
 import { bridge } from "@/lib/bridge";
-import {
-  screenProviderQueue,
-  sourceRecoveryResume,
-} from "@/lib/playback-recovery";
+import { screenProviderQueue } from "@/lib/playback-recovery";
 import { usePlayer } from "@/lib/player-store";
 import {
   keys,
-  useBookmarks,
   useLibrary,
   useLibraryUpdates,
-  useProgress,
   useSettings,
   useWatchlist,
 } from "@/lib/queries";
@@ -47,37 +32,43 @@ import { CineHero, CineTitle } from "./cine-hero";
 import { ListMenu } from "./list-menu";
 import { screenPosterUrl } from "./screen-artwork";
 import {
-  EpisodeRows,
-  EpisodeTiles,
+  EpisodeSection,
   MIN_PROGRESS,
-  type EpisodeHandlers,
+  episodeLabel,
+  nextEpisode,
+  viewEpisode,
   type EpisodeView,
-} from "./screen-episodes";
+} from "./episode-section";
+import { FilmVersions, type FilmVersion } from "./film-versions";
+import { useEpisodePlayback } from "./use-episode-playback";
+import { useEpisodeSource } from "./use-episode-source";
+import { useEpisodeStatus } from "./use-episode-status";
+import {
+  episodeRows,
+  sourceOrder,
+  type EpisodeRow,
+} from "../../../../shared/episodes";
 import { PosterShelf } from "./screen-shelves";
 import "./anime-hub.css";
 import "./anime-details.css";
 import "@/styles/cinema.css";
 import "./screen.css";
+import "./episodes.css";
 
-/** Episodes drawn at once; the rest wait behind a button. */
-const EPISODE_PAGE = 120;
+/** The person's own files, as a source beside the installed ones. */
+const LOCAL_SOURCE = "builtin";
 
-const viewKey = "vestra-episode-view";
-/** Shared with anime. Null until the user has picked one. */
-function savedView(): "tiles" | "list" | null {
+const NO_QUEUE: PlaybackSource[] = [];
+const seasonKey = (title: string) => `vestra:season:${title}`;
+function rememberedSeason(title: string): number | null {
   try {
-    const value = localStorage.getItem(viewKey);
-    return value === "tiles" || value === "list" ? value : null;
+    const value = localStorage.getItem(seasonKey(title));
+    return value && /^\d+$/.test(value) ? Number(value) : null;
   } catch {
+    // Browsing and playback also work in sessions with storage disabled.
     return null;
   }
 }
-
-function isInAppPlayback(source: PlaybackSource): boolean {
-  return source.kind === "file" || source.kind === "stream";
-}
-
-type EpisodeFilter = "all" | "unwatched" | "bookmarked";
 
 /**
  * A film or TV show.
@@ -89,111 +80,79 @@ export function ScreenDetails() {
   const { source, kind, id } = useParams();
   const navigate = useNavigate();
   const page = useRef<HTMLElement>(null);
-  const primaryAction = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const main = page.current?.closest("main");
     if ((kind === "movie" || kind === "tv") && main) main.scrollTop = 0;
   }, [kind, source, id]);
   const [params, setParams] = useSearchParams();
   const ref = parseMediaKey(`${source}:${kind}:${id}`);
-  const isScreen = kind === "movie" || kind === "tv";
-  const [pickedProvider, setPickedProvider] = useState<{
-    key: string;
-    id: string;
-  }>();
+  const film = kind === "movie";
+  const isScreen = film || kind === "tv";
   const titleKey = ref ? mediaKey(ref) : "";
-  const selectedSource =
-    (params.get("source") || undefined) ??
-    (isScreen && ref
-      ? ((pickedProvider?.key === titleKey ? pickedProvider.id : undefined) ??
-        rememberedShowProvider(ref) ??
-        (ref.source.startsWith("ext-") ? ref.source : undefined))
-      : undefined);
-  const streamingProviders = useQuery({
-    queryKey: ["screen-sources", kind],
-    queryFn: () => bridge.screen.sources(kind as "movie" | "tv"),
-    enabled: kind === "movie" || kind === "tv",
-  });
-  const choosingProvider = isScreen && params.get("chooseSource") === "1";
-  useLayoutEffect(() => {
-    if (!choosingProvider || streamingProviders.isPending) return;
-    primaryAction.current?.focus();
-  }, [choosingProvider, streamingProviders.isPending, titleKey]);
-  const open = usePlayer((state) => state.open);
+  const queryClient = useQueryClient();
+  const { data: settings } = useSettings();
+  const library = useLibrary();
+  const watchlist = useWatchlist();
+  const player = usePlayer();
+  const [expanded, setExpanded] = useState(false);
+  const [picked, setPicked] = useState<{ title: string; season: number }>();
+
+  // Runtimes and stills are read in the background, so this page has to be
+  // told when they land rather than only reading them once on mount.
+  useLibraryUpdates();
 
   const details = useQuery({
     queryKey: ["details", source, kind, id],
     queryFn: () => bridge.media.details(ref as MediaItem),
     enabled: ref !== null,
   });
+  const data = details.data;
 
-  const sources = useQuery({
-    queryKey: ["playback", source, kind, id, selectedSource],
-    queryFn: async () => {
-      const queue = await bridge.media.resolvePlayback(
-        ref as MediaItem,
-        selectedSource,
-      );
-      if (!isScreen || !selectedSource) return queue;
-      return [
-        ...screenProviderQueue(queue, selectedSource),
-        ...(selectedSource === "builtin"
-          ? queue.filter((entry) => entry.kind === "external")
-          : []),
-      ];
-    },
-    enabled: ref !== null,
+  const installed = useQuery({
+    queryKey: ["screen-sources", kind],
+    queryFn: () => bridge.screen.sources(kind as "movie" | "tv"),
+    enabled: isScreen,
   });
-
   const localScreen = useQuery({
-    queryKey: ["screen-local-files", isScreen ? titleKey : null],
-    queryFn: () => bridge.media.resolvePlayback(ref as MediaItem, "builtin"),
-    enabled: isScreen && !!ref,
+    queryKey: ["screen-local-files", ref ? titleKey : null],
+    queryFn: () => bridge.media.resolvePlayback(ref as MediaItem, LOCAL_SOURCE),
+    enabled: !!ref,
     staleTime: 30000,
     retry: false,
   });
-
-  const queryClient = useQueryClient();
-  const progress = useProgress();
-  const bookmarks = useBookmarks();
-  const library = useLibrary();
-  const watchlist = useWatchlist();
-  const [episodeSearch, setEpisodeSearch] = useState("");
-  const [filter, setFilter] = useState<EpisodeFilter>("all");
-  const [findOpen, setFindOpen] = useState(false);
-  const [limit, setLimit] = useState(EPISODE_PAGE);
-  const [chosenView, setChosenView] = useState(savedView);
-  const [expanded, setExpanded] = useState(false);
-  const { data: settings } = useSettings();
-  const baseKey = ref ? mediaKey(ref) : "";
-  const seasonKey =
-    kind === "tv" && baseKey ? `vestra:season:${baseKey}` : null;
-  const [selectedSeason, setSelectedSeason] = useState(() => {
-    if (seasonKey) {
-      try {
-        return localStorage.getItem(seasonKey) ?? "all";
-      } catch {
-        // Browsing and playback also work in sessions with storage disabled.
-      }
-    }
-    return "all";
+  const localFiles = (localScreen.data ?? []).filter(
+    (entry) => entry.kind === "file",
+  );
+  const links = (localScreen.data ?? []).filter(
+    (entry) => entry.kind === "external",
+  );
+  const orderOf = (sources: { id: string }[] | undefined) =>
+    sourceOrder(sources ?? [], localFiles.length ? LOCAL_SOURCE : null, [
+      ref && rememberedShowProvider(ref),
+      params.get("source"),
+      settings?.playback.defaultEpisodeSource === "local"
+        ? LOCAL_SOURCE
+        : settings?.playback.defaultEpisodeSource,
+      // A title browsed from one source is known to be on it.
+      ref?.source,
+    ]);
+  const order = orderOf(installed.data);
+  const chosen = useEpisodeSource<PlaybackSource[]>({
+    title: titleKey,
+    order: localScreen.isPending && !!ref ? [] : order,
+    query: (provider) => ({
+      queryKey: ["playback", source, kind, id, provider],
+      queryFn: async () =>
+        screenProviderQueue(
+          await bridge.media.resolvePlayback(ref as MediaItem, provider),
+          provider,
+        ),
+    }),
+    queueOf: (found) => found ?? NO_QUEUE,
   });
-  function selectSeason(value: string) {
-    setSelectedSeason(value);
-    if (!seasonKey) return;
-    try {
-      if (value === "all") localStorage.removeItem(seasonKey);
-      else localStorage.setItem(seasonKey, value);
-    } catch {
-      // The selection remains active for the current view.
-    }
-  }
+  const queue = chosen.queue;
 
-  // Runtimes and stills are read in the background, so this page has to be
-  // told when they land rather than only reading them once on mount.
-  useLibraryUpdates();
-
-  const listed = watchlist.data?.find((row) => mediaKey(row.ref) === baseKey);
+  const listed = watchlist.data?.find((row) => mediaKey(row.ref) === titleKey);
   const changeList = useMutation({
     mutationFn: async (status: WatchlistStatus | null) => {
       if (status === null) await bridge.watchlist.remove(ref!);
@@ -204,254 +163,245 @@ export function ScreenDetails() {
       queryClient.invalidateQueries({ queryKey: keys.watchlist }),
   });
 
-  /**
-   * Everything the list needs about each playable file, in one pass.
-   *
-   * Progress and bookmarks are stored under the same key, so they are looked
-   * up together rather than threaded separately through the card.
-   */
-  const episodes = useMemo<EpisodeView[]>(() => {
-    const local = (sources.data ?? []).filter(isInAppPlayback);
+  /* Seasons ----------------------------------------------------------------- */
 
-    // Real episode titles, where the provider has them. TMDb does; AniList
-    // returns no per-episode data at all, so for anime this stays empty and
-    // the generated "Ep 3" is what shows.
-    const catalogue = new Map<
-      string,
-      NonNullable<typeof details.data>["seasons"][number]["episodes"][number]
-    >();
-    for (const season of details.data?.seasons ?? []) {
-      for (const episode of season.episodes) {
-        catalogue.set(
-          `${season.seasonNumber}:${episode.episodeNumber}`,
-          episode,
-        );
-      }
-    }
-
-    // Runtime and still come from the library record rather than the playback
-    // source: they are properties of the file, are filled in long after it was
-    // indexed, and only local sources have them at all.
-    const byFileId = new Map(
-      (library.data ?? []).map((file) => [file.id, file]),
-    );
-
-    return local.map((entry, index) => {
-      const progressId = entry.fileId ?? entry.progressId;
-      const key = progressId ? `${baseKey}#${progressId}` : baseKey;
-      const metadata =
-        entry.episode == null
-          ? undefined
-          : catalogue.get(`${entry.season ?? 1}:${entry.episode}`);
-
-      const file = entry.fileId ? byFileId.get(entry.fileId) : undefined;
-
-      return {
-        source: entry,
-        index,
-        key,
-        watch: progress.data?.[key] ?? null,
-        bookmarked: bookmarks.data?.[key] !== undefined,
-        title:
-          metadata?.title ??
-          (entry.episode == null
-            ? (entry.label ?? entry.fileName ?? "Untitled")
-            : (entry.label ?? `Episode ${entry.episode}`)),
-        named:
-          entry.episode == null ||
-          !!metadata?.title ||
-          (!!entry.label && !/^(ep(isode)?\.?\s*)?\d+$/i.test(entry.label)),
-        number: String(entry.episode ?? index + 1),
-        overview: metadata?.overview ?? null,
-        runtimeSeconds:
-          file?.durationSeconds ?? metadata?.durationSeconds ?? null,
-        still:
-          file?.thumbnailPath && entry.fileId
-            ? `vestra-media://thumb/${encodeURIComponent(entry.fileId)}`
-            : (metadata?.still ?? null),
-      };
-    });
-  }, [
-    sources.data,
-    details.data,
-    progress.data,
-    bookmarks.data,
-    library.data,
-    baseKey,
-  ]);
-
-  const externals = (sources.data ?? []).filter(
-    (entry) => entry.kind === "external",
+  const described = (data?.seasons ?? []).filter(
+    (entry) => entry.episodes.length || entry.episodeCount,
   );
-
   const seasons = [
-    ...new Set(episodes.map((entry) => entry.source.season ?? 1)),
-  ].sort((a, b) => a - b);
-  const seasonFilter = seasons.some((value) => String(value) === selectedSeason)
-    ? selectedSeason
-    : "all";
-  const seasonEpisodes = useMemo(
-    () =>
-      seasonFilter === "all"
-        ? episodes
-        : episodes.filter(
-            (entry) => String(entry.source.season ?? 1) === seasonFilter,
-          ),
-    [episodes, seasonFilter],
-  );
-
-  /**
-   * Where "Continue" goes.
-   *
-   * Prefer the most recently started unfinished episode in the chosen season.
-   * With all seasons selected, consider the entire queue.
-   */
-  const continueFromShelf = kind === "tv" && params.get("continue") === "1";
-  const normalResume = useMemo(() => {
-    const candidates = continueFromShelf ? episodes : seasonEpisodes;
-    const started = candidates
-      .filter(
-        (entry) =>
-          entry.watch &&
-          !entry.watch.completed &&
-          entry.watch.percent >= MIN_PROGRESS,
-      )
-      .sort((a, b) => (b.watch?.updatedAt ?? 0) - (a.watch?.updatedAt ?? 0));
-
-    return (
-      started[0] ?? candidates.find((entry) => !entry.watch?.completed) ?? null
-    );
-  }, [continueFromShelf, episodes, seasonEpisodes]);
-  const recoveringEpisode = isScreen && params.has("resumeEpisode");
-  const recovery = recoveringEpisode
-    ? sourceRecoveryResume(
-        params,
-        episodes.map((entry) => entry.source),
-      )
+    ...new Set([
+      ...described.map((entry) => entry.seasonNumber),
+      ...(film ? [] : queue.map((entry) => entry.season ?? 1)),
+    ]),
+    // Specials after the show itself.
+  ].sort((a, b) => (a || Infinity) - (b || Infinity));
+  const status = useEpisodeStatus(ref, seasons.length <= 1);
+  const wanted = params.has("resumeEpisode")
+    ? {
+        number: Number(params.get("resumeEpisode")),
+        season: Number(params.get("resumeSeason") ?? 1),
+        at: Math.max(0, Number(params.get("resumeAt") ?? 0) || 0),
+      }
     : null;
-  const resume = recoveringEpisode
-    ? recovery
-      ? episodes[recovery.index]
-      : null
-    : normalResume;
-
-  const playEpisode = (entry: EpisodeView, startAt: number | null) => {
-    const provider =
-      entry.source.kind === "file"
-        ? "builtin"
-        : (entry.source.streamingProvider ?? selectedSource);
-    if (isScreen && ref && provider) {
-      rememberShowProvider(ref, provider);
-      // Keep the current queue during playback, including its position.
-      if (!selectedSource) setPickedProvider({ key: titleKey, id: provider });
-    }
-    const playable =
-      kind === "movie"
-        ? [entry.source]
-        : isScreen && provider
-          ? screenProviderQueue(
-              episodes.map((each) => each.source),
-              provider,
-            )
-          : episodes.map((each) => each.source);
-    open(
-      (details.data ?? ref) as MediaItem,
-      playable,
-      playable.indexOf(entry.source),
-      startAt,
+  /** The season of whatever was opened last. */
+  const lastSeason = useMemo(() => {
+    const seasonOf = new Map(
+      queue.map((entry) => [
+        entry.fileId ?? entry.progressId,
+        entry.season ?? 1,
+      ]),
     );
-    if (recoveringEpisode || choosingProvider) {
-      const next = new URLSearchParams(params);
-      for (const key of [
-        "chooseSource",
-        "resumeEpisode",
-        "resumeSeason",
-        "resumeAt",
-      ])
-        next.delete(key);
-      setParams(next, { replace: true });
+    return [...status.saved]
+      .filter((row) => row.percent >= MIN_PROGRESS)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((row) => row.seasonNumber ?? seasonOf.get(row.episodeId ?? ""))
+      .find((value) => value != null);
+  }, [status.saved, queue]);
+  const season =
+    [
+      picked?.title === titleKey ? picked.season : null,
+      wanted?.season,
+      params.get("continue") === "1" ? lastSeason : null,
+      rememberedSeason(titleKey),
+      lastSeason,
+    ].find((value) => value != null && seasons.includes(value)) ??
+    seasons[0] ??
+    1;
+  const chooseSeason = (value: number) => {
+    setPicked({ title: titleKey, season: value });
+    try {
+      localStorage.setItem(seasonKey(titleKey), String(value));
+    } catch {
+      // The selection remains active for the current view.
     }
   };
-
-  const toggleBookmark = useMutation({
-    mutationFn: (episodeId: string | null | undefined) =>
-      bridge.bookmarks.toggle({
-        ref: ref as MediaRef,
-        episodeId: episodeId ?? null,
-      }),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: keys.bookmarks }),
+  const summary = described.find((entry) => entry.seasonNumber === season);
+  const listing = useQuery({
+    queryKey: ["screen-season", titleKey, season],
+    queryFn: () => bridge.screen.season(ref!, season),
+    enabled: kind === "tv" && !!summary && !summary.episodes.length,
+    staleTime: 60 * 60_000,
+    retry: false,
   });
+  // Numbered until the titles arrive, or if they never do.
+  const catalogue = useMemo(() => {
+    const known = summary?.episodes.length
+      ? summary.episodes
+      : (listing.data?.episodes ?? []);
+    return known.length
+      ? // Some sources leave the season off each episode.
+        known.map((episode) => ({ ...episode, seasonNumber: season }))
+      : Array.from(
+          { length: Math.min(2000, summary?.episodeCount ?? 0) },
+          (_, at) => ({
+            id: String(at + 1),
+            seasonNumber: season,
+            episodeNumber: at + 1,
+            title: null,
+            overview: null,
+            still: null,
+            airDate: null,
+            durationSeconds: null,
+          }),
+        );
+  }, [summary, listing.data, season]);
+  const rows = useMemo(
+    () =>
+      film
+        ? []
+        : episodeRows(catalogue, queue, false).filter(
+            (row) => row.season === season,
+          ),
+    [film, catalogue, queue, season],
+  );
 
-  /**
-   * Mark an episode watched or unwatched by hand.
-   *
-   * Completion is derived from position over duration, so a runtime is needed.
-   * The file's own runtime is used where it is known, falling back to whatever
-   * playback last recorded, and finally to a single second — enough to set the
-   * flag, and never shown, because a finished episode displays no time.
-   */
-  const setWatched = useMutation({
-    mutationFn: async (input: { entry: EpisodeView; watched: boolean }) => {
-      const seconds =
-        input.entry.runtimeSeconds ?? input.entry.watch?.durationSeconds ?? 1;
+  // Runtime and still come from the library record rather than the playback
+  // source: they are properties of the file, are filled in long after it was
+  // indexed, and only local sources have them at all.
+  const byFileId = useMemo(
+    () => new Map((library.data ?? []).map((file) => [file.id, file])),
+    [library.data],
+  );
+  const fileFacts = (entry: PlaybackSource | null) => {
+    const file = entry?.fileId ? byFileId.get(entry.fileId) : undefined;
+    return {
+      seconds: file?.durationSeconds ?? null,
+      still:
+        file?.thumbnailPath && entry?.fileId
+          ? `vestra-media://thumb/${encodeURIComponent(entry.fileId)}`
+          : null,
+    };
+  };
+  const views = rows.map((row) =>
+    viewEpisode(row, {
+      ...fileFacts(row.entry),
+      watch: status.watchOf(row),
+      bookmarked: status.isBookmarked(row),
+      hideFileName: settings?.appearance.hideEpisodeFilename,
+      hideSummary: settings?.appearance.hideEpisodeSummary,
+      typicalSeconds: data?.durationSeconds,
+    }),
+  );
+  const recovered = wanted
+    ? views.find(
+        (view) =>
+          view.number === wanted.number && view.season === wanted.season,
+      )
+    : undefined;
+  const next = recovered ?? nextEpisode(views, status.watchOf);
 
-      await bridge.progress.save({
-        ref: ref as MediaRef,
-        episodeId: input.entry.source.fileId ?? input.entry.source.progressId,
-        episodeNumber: input.entry.source.episode ?? null,
-        positionSeconds: input.watched ? seconds : 0,
-        durationSeconds: seconds,
+  /* Films ------------------------------------------------------------------- */
+
+  const versions: FilmVersion[] = !film
+    ? []
+    : queue.map((entry, index) => {
+        const row: EpisodeRow = {
+          key: entry.fileId ?? entry.progressId ?? entry.locator,
+          season: 1,
+          number: null,
+          info: null,
+          entry,
+          index,
+        };
+        return {
+          row,
+          watch: status.watchOf(row),
+          bookmarked: status.isBookmarked(row),
+          title: entry.label ?? entry.fileName ?? "Untitled",
+          ...fileFacts(entry),
+        };
       });
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.progress }),
-  });
+  const filmWatch = [...status.saved].sort(
+    (a, b) => b.updatedAt - a.updatedAt,
+  )[0];
+  const filmStartAt =
+    film &&
+    filmWatch &&
+    !filmWatch.completed &&
+    filmWatch.percent >= MIN_PROGRESS
+      ? filmWatch.positionSeconds
+      : 0;
+  const filmVersion =
+    versions.find(
+      ({ watch }) => watch && !watch.completed && watch.percent >= MIN_PROGRESS,
+    ) ?? versions[0];
 
-  const visible = seasonEpisodes
-    .filter((entry) =>
-      `${entry.title} ${entry.source.episode ?? ""}`
-        .toLowerCase()
-        .includes(episodeSearch.trim().toLowerCase()),
-    )
-    .filter((entry) =>
-      filter === "unwatched"
-        ? !entry.watch?.completed
-        : filter === "bookmarked"
-          ? entry.bookmarked
-          : true,
-    );
+  /* Playing ----------------------------------------------------------------- */
 
-  /**
-   * Episodes grouped under their season.
-   *
-   * A library that has both seasons of a show matched to one entry would
-   * otherwise show two runs of 01–12 with nothing to tell them apart, and the
-   * season had to be repeated on every single row to compensate.
-   */
-  const groups = [
-    ...visible
-      .slice(0, limit)
-      .reduce((map, entry) => {
-        const season = entry.source.season ?? 1;
-        map.set(season, [...(map.get(season) ?? []), entry]);
-        return map;
-      }, new Map<number, EpisodeView[]>())
-      .entries(),
-  ]
-    .sort(([a], [b]) => a - b)
-    .map(([season, items]) => ({ season, items }));
-
-  // Worth naming only when it is not simply "season one of one".
-  const showSeasons =
-    kind !== "movie" && (groups.length > 1 || (groups[0]?.season ?? 1) !== 1);
-
-  // Somewhere to pick up from, as opposed to somewhere to start.
-  const resumeFrom =
-    resume?.watch &&
-    !resume.watch.completed &&
-    resume.watch.percent >= MIN_PROGRESS
-      ? resume.watch
+  const playingEntry =
+    player.item && mediaKey(player.item) === titleKey
+      ? player.queue[player.index]
       : null;
+  const playing =
+    (playingEntry &&
+      views.find(
+        (view) =>
+          view.number === (playingEntry.episode ?? null) &&
+          view.season === (playingEntry.season ?? 1) &&
+          (view.number !== null ||
+            view.entry?.progressId === playingEntry.progressId),
+      )?.key) ??
+    null;
+  const playback = useEpisodePlayback<PlaybackSource[]>({
+    title: titleKey,
+    kind: film ? "movie" : "tv",
+    current: chosen.current ? { id: chosen.current, data: queue, queue } : null,
+    order,
+    names: (provider) =>
+      provider === LOCAL_SOURCE
+        ? "Your files"
+        : (installed.data?.find((entry) => entry.id === provider)?.name ??
+          "That source"),
+    onlyOne: false,
+    find: chosen.find,
+    reload: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: ["screen-sources", kind],
+      });
+      return orderOf(await bridge.screen.sources(kind as "movie" | "tv"));
+    },
+    open: (request) => {
+      if (ref) rememberShowProvider(ref, request.id);
+      const only = request.queue[request.index]!;
+      player.open(
+        (data ?? ref) as MediaItem,
+        film ? [only] : request.queue,
+        film ? 0 : request.index,
+        request.startAt,
+        {},
+        null,
+        request.rest,
+        request.notice,
+      );
+      if (params.has("resumeEpisode") || params.has("chooseSource"))
+        setParams(
+          (current) => {
+            const left = new URLSearchParams(current);
+            for (const key of [
+              "chooseSource",
+              "resumeEpisode",
+              "resumeSeason",
+              "resumeAt",
+            ])
+              left.delete(key);
+            return left;
+          },
+          { replace: true },
+        );
+    },
+  });
+  const play = (view: EpisodeView, startAt: number) =>
+    playback.play(
+      view,
+      wanted && view === recovered && startAt === view.startAt
+        ? wanted.at
+        : startAt,
+    );
+  const playFilm = () =>
+    playback.play(
+      filmVersion?.row ?? { key: "film", season: 1, number: null, entry: null },
+      filmStartAt,
+    );
 
   if (!ref)
     return (
@@ -467,90 +417,99 @@ export function ScreenDetails() {
       </div>
     );
 
-  const data = details.data;
   const backdrop = data?.images.backdrop ?? null;
-  const currentProvider = selectedSource ?? resume?.source.streamingProvider;
-  const activeProvider = streamingProviders.data?.find(
-    (entry) => entry.id === currentProvider,
-  );
-  const providerLabel =
-    activeProvider?.name ??
-    (currentProvider === "builtin" || resume?.source.kind === "file"
-      ? "Local files"
-      : currentProvider && !streamingProviders.isPending
-        ? "a source that is no longer installed"
-        : null);
-  const openScreenSources =
-    isScreen &&
-    !!data &&
-    (!resume || choosingProvider) &&
-    (!!streamingProviders.data?.length ||
-      localScreen.data?.some((entry) => entry.kind === "file"));
-  const resumePosition = recovery?.startAt ?? resumeFrom?.positionSeconds ?? 0;
-
   const banner =
     settings && mediaBannerPresentation(settings.appearance, !!backdrop);
-  const film = kind === "movie";
-  const waiting = sources.isPending && !openScreenSources;
-  const nothingInstalled =
-    isScreen &&
-    !resume &&
-    !openScreenSources &&
-    !sources.isPending &&
-    streamingProviders.data?.length === 0;
-  const several = !film && seasons.length > 1;
-  const which =
-    resume?.source.episode == null
-      ? (resume?.title ?? "")
-      : several
-        ? `season ${resume.source.season ?? 1}, episode ${resume.source.episode}`
-        : `episode ${resume.source.episode}`;
-  const playLabel = openScreenSources
-    ? "Open player"
-    : waiting
-      ? "Finding a source…"
-      : resumeFrom || recovery
-        ? film
-          ? "Resume film"
-          : `Resume ${which}`
-        : film || !resume
-          ? "Watch now"
-          : `Play ${which}`;
-  const watchedCount = episodes.filter(
-    (entry) => entry.watch?.completed,
-  ).length;
-  const filtering = !!episodeSearch.trim() || filter !== "all";
-  // Bare numbers read best as tiles; titles and stills need the room of a list.
-  const view =
-    film || episodes.some((entry) => entry.source.episode == null)
-      ? "list"
-      : (chosenView ??
-        (episodes.some((entry) => entry.named || entry.still)
-          ? "list"
-          : "tiles"));
-  const chooseView = (next: "tiles" | "list") => {
-    setChosenView(next);
-    try {
-      localStorage.setItem(viewKey, next);
-    } catch {
-      // The choice still applies until the page closes.
-    }
-  };
-  const handlers: EpisodeHandlers = {
-    onPlay: playEpisode,
-    onBookmark: (entry) =>
-      toggleBookmark.mutate(entry.source.fileId ?? entry.source.progressId),
-    onWatched: (entry, watched) => setWatched.mutate({ entry, watched }),
-  };
   const blurred =
     data?.isAdult === true && settings?.privacy.blurAdultContent !== false;
-  const catalogueSeasons =
-    data?.seasons.filter((season) => season.episodes.length > 0) ?? [];
-  const sectionTitle = film
-    ? episodes.length > 1
-      ? "Versions"
-      : "Playback"
-    : "Episodes";
+  const loading =
+    details.isPending ||
+    chosen.searching ||
+    localScreen.isLoading ||
+    (isScreen && installed.isPending);
+  const finding = playback.finding !== null;
+  const several = seasons.length > 1;
+  const which =
+    next &&
+    (several && next.number != null
+      ? `${season === 0 ? "special" : `season ${season}, episode`} ${next.number}`
+      : episodeLabel(next).replace(/^E/, "e"));
+  const playLabel = finding
+    ? "Finding a source…"
+    : film
+      ? filmStartAt
+        ? "Resume film"
+        : "Watch now"
+      : !next
+        ? loading
+          ? "Finding episodes…"
+          : "No episodes yet"
+        : next.airs
+          ? "Not out yet"
+          : `${next.partial || next === recovered ? "Resume" : next.watched ? "Rewatch" : "Play"} ${which}`;
+  const canPlay = !finding && (film || (!!next && !next.airs));
+  const trouble = (
+    <div className="anime-message" role={chosen.error ? "alert" : "status"}>
+      <h3>
+        {chosen.error
+          ? playbackIssue(chosen.error).title
+          : film
+            ? "Nothing can play this yet"
+            : "No episodes found"}
+      </h3>
+      <p>
+        {chosen.error?.message ??
+          (order.length
+            ? "None of your sources have this title."
+            : `Add a source to watch this ${film ? "film" : "show"}.`)}
+      </p>
+      <div className="screen-remedies">
+        {order.length > 0 && (
+          <button
+            type="button"
+            className="anime-subtle-button"
+            onClick={chosen.retry}
+          >
+            Try again
+          </button>
+        )}
+        {chosen.error && (
+          <ReportProblem
+            area="Movies and Series source matching"
+            source={order[0] ?? source}
+            error={chosen.error}
+          />
+        )}
+        {chosen.error && order[0] && order[0] !== LOCAL_SOURCE && (
+          <Link
+            to={`${film ? "/films" : "/series"}?source=${encodeURIComponent(order[0])}`}
+          >
+            Browse this source
+          </Link>
+        )}
+        {!order.length && <Link to="/extensions">Browse sources</Link>}
+      </div>
+    </div>
+  );
+  const official = links.length > 0 && (
+    <div className="episode-links">
+      <h3>Official sites</h3>
+      <ul className="screen-links">
+        {links.map((link) => (
+          <li key={link.locator}>
+            <button
+              type="button"
+              className="anime-subtle-button"
+              onClick={() => void bridge.shell.openExternal(link.locator)}
+            >
+              <ExternalLink size={16} aria-hidden="true" />
+              Open {link.label ?? "in your browser"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 
   return (
     <article
@@ -626,28 +585,20 @@ export function ScreenDetails() {
         )}
         <div className="cine-hero-foot">
           <div className="cine-actions">
-            {nothingInstalled ? (
-              <Link className="cine-pill" to="/extensions">
-                <Plus size={20} aria-hidden="true" />
-                Add a {film ? "film" : "TV"} source
-              </Link>
-            ) : (
-              <button
-                type="button"
-                className="cine-pill"
-                ref={primaryAction}
-                disabled={(!resume && !openScreenSources) || waiting}
-                onClick={() => {
-                  if (openScreenSources && data) open(data, []);
-                  else if (resume) playEpisode(resume, resumePosition);
-                }}
-              >
-                {!waiting && (
-                  <Play size={20} className="fill-current" aria-hidden="true" />
-                )}
-                {playLabel}
-              </button>
-            )}
+            <button
+              type="button"
+              className="cine-pill"
+              disabled={!canPlay}
+              onClick={() => {
+                if (film) playFilm();
+                else if (next) play(next, next.startAt);
+              }}
+            >
+              {canPlay && (
+                <Play size={20} className="fill-current" aria-hidden="true" />
+              )}
+              {playLabel}
+            </button>
             {data && (
               <ListMenu
                 status={listed?.status}
@@ -685,12 +636,6 @@ export function ScreenDetails() {
             </div>
           )}
         </div>
-        {recoveringEpisode && !sources.isPending && !recovery && (
-          <p className="cine-lead" role="status">
-            This source doesn’t have the episode you were watching. Open the
-            player to try another one, or pick an episode below.
-          </p>
-        )}
         {changeList.error && (
           <p role="alert" className="cine-hero-error">
             {changeList.error.message}
@@ -699,245 +644,62 @@ export function ScreenDetails() {
       </CineHero>
 
       <div className="cine-sections">
-        <section
-          id="screen-episodes"
-          className="cine-section"
-          aria-labelledby="screen-episodes-title"
-        >
-          <div className="cine-section-head">
-            <h2 id="screen-episodes-title">{sectionTitle}</h2>
-            {episodes.length > 1 && !film && (
-              <p className="cine-quiet">
-                {watchedCount} of {episodes.length} watched
+        {film ? (
+          <section
+            id="screen-episodes"
+            className="cine-section episodes"
+            aria-labelledby="screen-episodes-title"
+          >
+            <div className="cine-section-head">
+              <h2 id="screen-episodes-title">
+                {versions.length > 1 ? "Versions" : "Playback"}
+              </h2>
+            </div>
+            {playback.notice}
+            {(status.mark.error || status.bookmark.error) && (
+              <p role="alert" className="cine-notice">
+                {(status.mark.error ?? status.bookmark.error)?.message}
               </p>
             )}
-            <div className="cine-section-tools">
-              {providerLabel && (
-                <p className="cine-source screen-playing-from">
-                  <span>
-                    Playing from <strong>{providerLabel}</strong>
-                  </span>
-                </p>
-              )}
-              {several && (
-                <label className="cine-source">
-                  <span className="sr-only">Season</span>
-                  <select
-                    aria-label="Episode season"
-                    value={seasonFilter}
-                    onChange={(event) => {
-                      selectSeason(event.target.value);
-                      setLimit(EPISODE_PAGE);
-                    }}
-                  >
-                    <option value="all">All seasons</option>
-                    {seasons.map((season) => (
-                      <option key={season} value={season}>
-                        {season === 0 ? "Specials" : `Season ${season}`}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {!film && episodes.length > 1 && (
-                <button
-                  type="button"
-                  className="cine-tool"
-                  aria-label="Find or filter episodes"
-                  title="Find or filter episodes"
-                  aria-expanded={findOpen || filtering}
-                  onClick={() => setFindOpen((value) => !value)}
-                >
-                  <Search size={18} aria-hidden="true" />
-                </button>
-              )}
-              {!film &&
-                episodes.length > 0 &&
-                episodes.every((entry) => entry.source.episode != null) && (
-                  <>
-                    <button
-                      type="button"
-                      className="cine-tool"
-                      aria-label="Show episodes as tiles"
-                      title="Show as tiles"
-                      aria-pressed={view === "tiles"}
-                      onClick={() => chooseView("tiles")}
-                    >
-                      <LayoutGrid size={18} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="cine-tool"
-                      aria-label="Show episodes as a list"
-                      title="Show as a list"
-                      aria-pressed={view === "list"}
-                      onClick={() => chooseView("list")}
-                    >
-                      <List size={18} aria-hidden="true" />
-                    </button>
-                  </>
-                )}
-            </div>
-          </div>
-
-          {sources.isPending ? (
-            <div
-              className="cine-episodes"
-              role="status"
-              aria-label={film ? "Finding a source" : "Loading episodes"}
-            >
-              {Array.from({ length: film ? 3 : 12 }, (_, index) => (
-                <div className="cine-episode-skeleton" key={index} />
-              ))}
-            </div>
-          ) : sources.error ? (
-            <div className="anime-message" role="alert">
-              <h3>{playbackIssue(sources.error).title}</h3>
-              <p>{sources.error.message}</p>
-              <div className="screen-remedies">
-                <button
-                  type="button"
-                  className="anime-subtle-button"
-                  onClick={() => void sources.refetch()}
-                >
-                  Retry
-                </button>
-                <ReportProblem
-                  area="Movies and Series source matching"
-                  source={selectedSource ?? source}
-                  error={sources.error}
-                />
-                {isScreen && (
-                  <Link
-                    to={`${film ? "/films" : "/series"}?${new URLSearchParams({ source: selectedSource ?? source ?? "" })}`}
-                  >
-                    Browse this source
-                  </Link>
-                )}
+            {versions.length ? (
+              <FilmVersions
+                versions={versions}
+                artwork={backdrop}
+                status={status}
+                onPlay={(version, startAt) =>
+                  playback.play(version.row, startAt)
+                }
+              />
+            ) : loading ? (
+              <div className="film-version-wait" role="status">
+                <span className="sr-only">Finding a source</span>
               </div>
-            </div>
-          ) : !sources.data?.length ? (
-            <div className="anime-message">
-              <h3>Nothing can play this yet</h3>
-              <p>
-                {selectedSource && selectedSource !== "builtin"
-                  ? "This source has no video for the title. Open the player to try another one."
-                  : "None of your files match it, and no installed source carries it."}
-              </p>
-            </div>
-          ) : (
-            <>
-              {episodes.length > 1 && (findOpen || filtering) && (
-                <div className="cine-filters">
-                  <input
-                    type="search"
-                    className="screen-episode-search"
-                    aria-label="Search episodes"
-                    placeholder="Episode number or title"
-                    value={episodeSearch}
-                    onChange={(event) => setEpisodeSearch(event.target.value)}
-                  />
-                  <select
-                    aria-label="Show"
-                    value={filter}
-                    onChange={(event) =>
-                      setFilter(event.target.value as EpisodeFilter)
-                    }
-                  >
-                    <option value="all">All episodes</option>
-                    <option value="unwatched">Unwatched</option>
-                    <option value="bookmarked">Bookmarked</option>
-                  </select>
-                </div>
-              )}
-              {(setWatched.error || toggleBookmark.error) && (
-                <p role="alert" className="cine-notice">
-                  {(setWatched.error ?? toggleBookmark.error)?.message}
-                </p>
-              )}
-              {episodes.length > 0 && visible.length === 0 && (
-                <div className="anime-message">
-                  <h3>
-                    {episodeSearch.trim()
-                      ? "No episodes match your search"
-                      : filter === "bookmarked"
-                        ? "No episodes bookmarked yet"
-                        : "Every episode has been watched"}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEpisodeSearch("");
-                      setFilter("all");
-                    }}
-                  >
-                    Show all episodes
-                  </button>
-                </div>
-              )}
-              {groups.map((group) => (
-                <div
-                  key={group.season}
-                  className={showSeasons ? "screen-season" : undefined}
-                >
-                  {showSeasons && (
-                    <h3>
-                      {group.season === 0
-                        ? "Specials"
-                        : `Season ${group.season}`}
-                      <span>
-                        {group.items.length}{" "}
-                        {group.items.length === 1 ? "episode" : "episodes"}
-                      </span>
-                    </h3>
-                  )}
-                  {view === "tiles" ? (
-                    <EpisodeTiles
-                      entries={group.items}
-                      next={resume}
-                      {...handlers}
-                    />
-                  ) : (
-                    <EpisodeRows
-                      entries={group.items}
-                      artwork={backdrop}
-                      film={film}
-                      hideSummary={settings?.appearance.hideEpisodeSummary}
-                      {...handlers}
-                    />
-                  )}
-                </div>
-              ))}
-              {visible.length > limit && (
-                <button
-                  type="button"
-                  className="anime-load-more"
-                  onClick={() => setLimit((value) => value + EPISODE_PAGE)}
-                >
-                  Show more episodes ({visible.length - limit} remaining)
-                </button>
-              )}
-              {externals.length > 0 && (
-                <ul className="screen-links" aria-label="Other places to watch">
-                  {externals.map((link) => (
-                    <li key={link.locator}>
-                      <button
-                        type="button"
-                        className="anime-subtle-button"
-                        onClick={() =>
-                          void bridge.shell.openExternal(link.locator)
-                        }
-                      >
-                        <ExternalLink size={16} aria-hidden="true" />
-                        Open {link.label ?? "in your browser"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-        </section>
+            ) : (
+              trouble
+            )}
+            {official}
+          </section>
+        ) : (
+          <EpisodeSection
+            key={titleKey}
+            id="screen-episodes"
+            views={views}
+            next={next}
+            loading={loading}
+            artwork={backdrop ?? data?.images.poster ?? null}
+            blurredArtwork={blurred}
+            season={{ value: season, options: seasons, onChange: chooseSeason }}
+            playing={playing}
+            finding={playback.finding}
+            status={status}
+            onPlay={play}
+            notice={playback.notice}
+            empty={trouble}
+          >
+            {official}
+          </EpisodeSection>
+        )}
+        {playback.dialogs}
 
         {!!data?.cast.length && (
           <section className="cine-section" aria-labelledby="screen-cast-title">
@@ -996,11 +758,17 @@ export function ScreenDetails() {
                 ],
                 ["Format", film ? "Film" : "Series"],
                 ["Released", data.year],
+                ["Seasons", several && seasons.length],
                 [
-                  "Seasons",
-                  catalogueSeasons.length || (several && seasons.length),
+                  "Episodes",
+                  !film &&
+                    (described.reduce(
+                      (sum, entry) =>
+                        sum + (entry.seasonNumber ? entry.episodeCount : 0),
+                      0,
+                    ) ||
+                      queue.length),
                 ],
-                ["Episodes", !film && episodes.length],
                 [
                   film ? "Runtime" : "Episode length",
                   !!data.durationSeconds &&
@@ -1020,38 +788,6 @@ export function ScreenDetails() {
                   </div>
                 ))}
             </dl>
-            {/* The provider's full listing, including episodes nothing here
-                can play. Kept apart from the playable ones above. */}
-            {catalogueSeasons.length > 0 && (
-              <details className="screen-listing">
-                <summary>Full episode listing</summary>
-                {catalogueSeasons.map((season) => (
-                  <div key={season.id}>
-                    <h3>
-                      {season.seasonNumber === 0
-                        ? "Specials"
-                        : `Season ${season.seasonNumber}`}
-                    </h3>
-                    <ol>
-                      {season.episodes.map((episode) => (
-                        <li key={episode.id}>
-                          <span>{episode.episodeNumber}</span>
-                          <span>
-                            {episode.title ??
-                              `Episode ${episode.episodeNumber}`}
-                          </span>
-                          {!!episode.durationSeconds && (
-                            <span>
-                              {formatDuration(episode.durationSeconds)}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                ))}
-              </details>
-            )}
           </section>
         )}
       </div>

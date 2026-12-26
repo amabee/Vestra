@@ -41,7 +41,21 @@ const DownloadsRoute = lazy(() =>
   })),
 );
 
+const WelcomeRoute = lazy(() =>
+  import("@/routes/welcome").then((module) => ({
+    default: module.WelcomeRoute,
+  })),
+);
+
 const router = createHashRouter([
+  {
+    path: "/welcome",
+    element: (
+      <Suspense fallback={null}>
+        <WelcomeRoute />
+      </Suspense>
+    ),
+  },
   {
     path: "/",
     element: <AppShell />,

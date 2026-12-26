@@ -9,12 +9,13 @@ import {
 } from "react";
 
 import { WindowControls } from "@/components/chrome/window-controls";
+import { ChapterEnd } from "@/components/manga/chapter-end";
 import { ChapterPanel } from "@/components/manga/chapter-panel";
 import { MangaLibrary } from "@/components/manga/manga-library";
 import { PageReader } from "@/components/manga/page-reader";
 import { ReaderNotice } from "@/components/manga/reader-notice";
 import { bridge } from "@/lib/bridge";
-import { chapterSequence, readerError } from "@/lib/manga-reader";
+import { chapterSequence, nextChapter, readerError } from "@/lib/manga-reader";
 import { useReaderChrome } from "@/lib/use-reader-chrome";
 import type { MangaBook } from "../../../shared/manga";
 import "@/components/player/player.css";
@@ -119,6 +120,7 @@ export function BookReader({
     ordered.length > 0 &&
     !ordered.some((row) => row.id === requestedChapter);
   const open = ordered[chapterIndex];
+  const following = nextChapter(ordered, chapter);
   return (
     <section aria-label="Manga reader" className="player reader">
       <header
@@ -232,9 +234,21 @@ export function BookReader({
           chapter={chapter}
           start={progress.data?.chapterId === chapter ? progress.data.page : 0}
           onNextChapter={
-            chapterIndex >= 0 && chapterIndex < ordered.length - 1
-              ? () => setSelected(ordered[chapterIndex + 1]!.id)
-              : undefined
+            following ? () => setSelected(following.id) : undefined
+          }
+          ending={
+            open && (
+              <ChapterEnd
+                chapter={open}
+                next={following}
+                mixedLanguages={languages.length > 1}
+                onNext={() => following && setSelected(following.id)}
+                onChoose={() => setChaptersOpen(true)}
+                onLeave={onBack}
+                leaveLabel={backLabel.toLowerCase()}
+                onChangeSource={onChangeSource}
+              />
+            )
           }
           chrome={chrome}
           settingsOpen={settingsOpen}
@@ -284,6 +298,7 @@ function ChapterReader({
   chapter,
   start,
   onNextChapter,
+  ending,
   chrome,
   onSettingsChange,
   settingsOpen,
@@ -296,6 +311,7 @@ function ChapterReader({
   chapter: string;
   start: number;
   onNextChapter?: () => void;
+  ending: ReactNode;
   chrome: ReturnType<typeof useReaderChrome>;
   onSettingsChange: (open: boolean) => void;
   settingsOpen: boolean;
@@ -381,6 +397,7 @@ function ChapterReader({
       onReloadChapter={reload}
       onChangeSource={onChangeSource}
       onNextChapter={onNextChapter}
+      ending={ending}
       chrome={chrome}
       onSettingsChange={onSettingsChange}
       settingsOpen={settingsOpen}

@@ -13,6 +13,8 @@ export const discoveryQuery = z.object({
   genre: z.string().trim().max(50).default(""),
   status: z.enum(["all", "RELEASING", "FINISHED"]).default("all"),
   page: z.number().int().min(1).max(100).default(1),
+  /** A title to look for. Best match first, whatever `sort` says. */
+  search: z.string().trim().min(1).max(200).optional(),
 });
 const payload = z.object({
   GenreCollection: z.array(z.string().max(50)).max(100),
@@ -46,11 +48,11 @@ const payload = z.object({
 });
 type Data = z.infer<typeof payload>;
 type CacheEntry = { key: string; expires: number; data: Data };
-export const mangaCatalogueQuery = `query MangaDiscovery($isAdult:Boolean,$page:Int,$sort:[MediaSort],$country:CountryCode,$genres:[String],$status:MediaStatus) {
+export const mangaCatalogueQuery = `query MangaDiscovery($isAdult:Boolean,$page:Int,$sort:[MediaSort],$country:CountryCode,$genres:[String],$status:MediaStatus,$search:String) {
   GenreCollection
   Page(page:$page,perPage:24) {
     pageInfo { hasNextPage }
-    media(type:MANGA,format_in:[MANGA,ONE_SHOT],isAdult:$isAdult,sort:$sort,countryOfOrigin:$country,genre_in:$genres,status:$status) {
+    media(type:MANGA,format_in:[MANGA,ONE_SHOT],isAdult:$isAdult,sort:$sort,countryOfOrigin:$country,genre_in:$genres,status:$status,search:$search) {
       id isAdult title { english romaji native } coverImage { extraLarge large medium }
       genres countryOfOrigin status averageScore
     }
@@ -166,17 +168,20 @@ export class MangaDiscovery {
           throw new Error(
             "Discovery is temporarily rate limited. Try again shortly.",
           );
-        const sort = {
-          popular: ["POPULARITY_DESC"],
-          trending: ["TRENDING_DESC", "POPULARITY_DESC"],
-          score: ["SCORE_DESC", "POPULARITY_DESC"],
-          newest: ["START_DATE_DESC", "POPULARITY_DESC"],
-        }[query.sort];
+        const sort = query.search
+          ? ["SEARCH_MATCH"]
+          : {
+              popular: ["POPULARITY_DESC"],
+              trending: ["TRENDING_DESC", "POPULARITY_DESC"],
+              score: ["SCORE_DESC", "POPULARITY_DESC"],
+              newest: ["START_DATE_DESC", "POPULARITY_DESC"],
+            }[query.sort];
         const data = payload.parse(
           await this.request({
             ...(includeAdult ? {} : { isAdult: false }),
             page: query.page,
             sort,
+            ...(query.search ? { search: query.search } : {}),
             ...(query.origin !== "all" ? { country: query.origin } : {}),
             ...(query.genre ? { genres: [query.genre] } : {}),
             ...(query.status !== "all" ? { status: query.status } : {}),
@@ -187,6 +192,10 @@ export class MangaDiscovery {
           data,
           expires: this.now() + (query.sort === "trending" ? 10 : 60) * 60_000,
         };
+        // Every few letters typed is a new search. Kept, they would push the
+        // shelves out of a small cache that exists for opening offline.
+        if (query.search)
+          return this.page(entry, query.page, false, includeAdult);
         this.cache.delete(key);
         this.cache.set(key, entry);
         while (this.cache.size > 32)

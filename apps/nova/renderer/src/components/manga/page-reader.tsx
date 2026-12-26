@@ -52,6 +52,7 @@ export function PageReader({
   pages,
   start,
   onNextChapter,
+  ending,
   chrome,
   onSettingsChange,
   settingsOpen,
@@ -66,6 +67,8 @@ export function PageReader({
   pages: MangaPage[];
   start: number;
   onNextChapter?: () => void;
+  /** Shown after the last page. */
+  ending: ReactNode;
   chrome: Chrome;
   onSettingsChange: (open: boolean) => void;
   settingsOpen: boolean;
@@ -78,6 +81,8 @@ export function PageReader({
     Math.max(0, Math.min(start, pages.length - 1)),
   );
   const [jump, setJump] = useState({ page, serial: 0 });
+  /** Turned past the last page. Pages that scroll have the ending below them. */
+  const [ended, setEnded] = useState(false);
   const [options, setOptions] = useState<ReaderOptions>(() => {
     try {
       return parseReaderOptions(
@@ -142,11 +147,13 @@ export function PageReader({
     (position: number) => {
       const next = Math.max(0, Math.min(position, pages.length - 1));
       setPage(next);
+      setEnded(false);
       setJump((old) => ({ page: next, serial: old.serial + 1 }));
     },
     [pages.length],
   );
   const patch = (value: Partial<ReaderOptions>) => {
+    setEnded(false);
     setOptions((old) => ({ ...old, ...value }));
     setJump((old) => ({ page, serial: old.serial + 1 }));
   };
@@ -173,6 +180,28 @@ export function PageReader({
     : turn === "rtl"
       ? [ChevronRight, ChevronLeft]
       : [ChevronLeft, ChevronRight];
+  const forward = useCallback(
+    (held = false) => {
+      if (last < pages.length - 1) return go(last + 1);
+      const canvas = content.current?.querySelector("[data-strip]");
+      const end = canvas?.querySelector("[data-reader-end]");
+      const there =
+        canvas && end
+          ? end.getBoundingClientRect().top <
+            canvas.getBoundingClientRect().top + canvas.clientHeight / 2
+          : ended;
+      // A key held down stops here rather than running through the next chapter.
+      if (there) {
+        if (!held) onNextChapter?.();
+      } else if (end) end.scrollIntoView({ block: "center" });
+      else setEnded(true);
+    },
+    [last, pages.length, go, ended, onNextChapter],
+  );
+  const back = useCallback(() => {
+    if (ended) setEnded(false);
+    else go(adjacentPage(page, pages.length, -1, options));
+  }, [ended, go, page, pages.length, options]);
   const ready = visible.every((index) => decoded.has(index));
   const progress = useReadingProgress(provider, book, chapter, first, ready);
   const onDecoded = useCallback((index: number, size: Dimensions) => {
@@ -224,7 +253,8 @@ export function PageReader({
         event.key === " " ? 1 : navigationKey(event.key, options.direction);
       if (step) {
         event.preventDefault();
-        go(adjacentPage(page, pages.length, step, options));
+        if (step === 1) forward(event.repeat);
+        else back();
       } else if (event.key === "Home" || event.key === "End") {
         event.preventDefault();
         go(event.key === "Home" ? 0 : pages.length - 1);
@@ -238,6 +268,8 @@ export function PageReader({
     options,
     vertical,
     go,
+    forward,
+    back,
     chrome.wake,
     settingsOpen,
     setSettingsOpen,
@@ -346,7 +378,10 @@ export function PageReader({
             jump={jump}
             onPosition={setPage}
             onDecoded={onDecoded}
+            ending={ending}
           />
+        ) : ended ? (
+          <EndView>{ending}</EndView>
         ) : (
           <SpreadView
             key={visible.join(":")}
@@ -381,10 +416,8 @@ export function PageReader({
                 className="player-icon"
                 title="Previous page"
                 aria-label="Previous page"
-                disabled={first === 0}
-                onClick={() =>
-                  go(adjacentPage(page, pages.length, -1, options))
-                }
+                disabled={first === 0 && !ended}
+                onClick={back}
               >
                 <Previous aria-hidden="true" />
               </button>
@@ -392,7 +425,7 @@ export function PageReader({
                 {visible.length > 1 ? `${first + 1}–${last + 1}` : first + 1} of{" "}
                 {pages.length}
               </span>
-              {last === pages.length - 1 && onNextChapter ? (
+              {last === pages.length - 1 && onNextChapter && !ended ? (
                 <button
                   type="button"
                   className="reader-next"
@@ -405,14 +438,10 @@ export function PageReader({
                 <button
                   type="button"
                   className="player-icon"
-                  title={
-                    last === pages.length - 1 ? "Chapter complete" : "Next page"
-                  }
-                  aria-label="Next page"
-                  disabled={last === pages.length - 1}
-                  onClick={() =>
-                    go(adjacentPage(page, pages.length, 1, options))
-                  }
+                  title={ended ? "Next chapter" : "Next page"}
+                  aria-label={ended ? "Next chapter" : "Next page"}
+                  disabled={ended && !onNextChapter}
+                  onClick={() => forward()}
                 >
                   <Next aria-hidden="true" />
                 </button>
@@ -502,6 +531,21 @@ function useReadingProgress(
   return { error, retry: () => setAttempt((old) => old + 1) };
 }
 
+/** Takes the page's place, with the way on ready for Enter or Space. */
+function EndView({ children }: { children: ReactNode }) {
+  const view = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    view.current
+      ?.querySelector<HTMLElement>("[data-main]")
+      ?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <div ref={view} className="reader-canvas" data-ended data-reader-canvas>
+      {children}
+    </div>
+  );
+}
+
 function SpreadView({
   pages,
   options,
@@ -559,7 +603,9 @@ function ContinuousView({
   jump,
   onPosition,
   onDecoded,
+  ending,
 }: {
+  ending: ReactNode;
   pages: PositionedPage[];
   options: ReaderOptions;
   jump: { page: number; serial: number };
@@ -711,6 +757,7 @@ function ContinuousView({
           />
         ))}
       </div>
+      {ending}
     </div>
   );
 }

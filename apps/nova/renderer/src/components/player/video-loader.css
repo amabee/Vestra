@@ -61,6 +61,18 @@
   color: #ffffffb3;
   font-size: 0.9375rem;
 }
+/* The rest lets presses through to the controls. */
+.video-loader .player-actions {
+  position: relative;
+  z-index: 3;
+  margin-top: 1.5rem;
+  pointer-events: auto;
+}
+.video-loader .player-anchor > .player-panel {
+  right: 50%;
+  text-align: left;
+  translate: 50%;
+}
 .video-loader--buffering .video-loader-label {
   color: #fff;
   font-size: 1.0625rem;

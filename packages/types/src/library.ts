@@ -37,6 +37,8 @@ export const watchProgressSchema = z.object({
   episodeId: z.string().nullable().default(null),
   /** Actual episode label when known; absent in older records. */
   episodeNumber: z.number().nonnegative().max(10000).nullable().optional(),
+  /** Its season, so the same episode is recognised on every source. */
+  seasonNumber: z.number().int().nonnegative().max(1000).nullable().optional(),
   positionSeconds: z.number().nonnegative().default(0),
   durationSeconds: z.number().nonnegative().default(0),
   /** Derived 0–1 completion, persisted so lists sort without recomputing. */

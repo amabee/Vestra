@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
 import { useWatchlist } from "@/lib/queries";
-import { MediaCommand } from "./anime-command";
+import { SearchTrigger } from "@/components/search/search-trigger";
 import type { useAnimeHub } from "./anime-hub-context";
 import { AnimePoster } from "./anime-hub-cards";
 import { playlistKey } from "./playlist-picker";
@@ -166,8 +166,8 @@ export function AnimeSearch({
           <X size={16} />
         </button>
       )}
-      <MediaCommand
-        hint
+      <SearchTrigger
+        kind="anime"
         items={items}
         source={source}
         onOpenTitle={onOpenTitle}

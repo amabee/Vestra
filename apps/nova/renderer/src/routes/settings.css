@@ -94,6 +94,11 @@
   min-height: 3.75rem;
   padding: 0.8rem 1.25rem;
 }
+/* The one quick search pointed at. */
+.settings-row[data-found] {
+  border-radius: 1.1rem;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
 .settings-row + .settings-row::before {
   content: "";
   position: absolute;

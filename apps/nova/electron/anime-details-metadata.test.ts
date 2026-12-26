@@ -48,13 +48,15 @@ describe("AniList anime artwork and recommendations", () => {
 
     expect(details.cast[0]?.japaneseVoiceActors).toEqual(["Atsumi Tanezaki"]);
     expect(details.seasons[0]?.episodeCount).toBe(12);
-    expect(details.seasons[0]?.episodes).toMatchObject([
+    expect(details.seasons[0]?.episodes).toHaveLength(12);
+    expect(details.seasons[0]?.episodes.slice(0, 3)).toMatchObject([
       { episodeNumber: 1, still: "https://example.test/one.jpg" },
       {
         episodeNumber: 2,
         title: "Second episode",
         still: "https://example.test/two.jpg",
       },
+      { episodeNumber: 3, title: null, still: null },
     ]);
     expect(details.related.map(({ sourceId }) => sourceId)).toEqual(["2"]);
     expect(details.recommendations?.map(({ sourceId }) => sourceId)).toEqual([

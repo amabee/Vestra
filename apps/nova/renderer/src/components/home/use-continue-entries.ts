@@ -3,7 +3,7 @@ import { useMutation, useQueries } from "@tanstack/react-query";
 import { mediaKey, type MediaItem, type WatchProgress } from "@vestra/types";
 import { useNavigate } from "react-router";
 
-import { screenDetailsHref } from "@/components/media/anime-command";
+import { screenDetailsHref } from "@/lib/title-links";
 import { animeDetailLink } from "@/components/media/anime-hub-cards";
 import {
   useMangaSources,
@@ -175,7 +175,7 @@ export function useContinueEntries({
         (entry.episodeId === null && entry.ref.kind === "tv")
       )
         throw Error(
-          "The saved playback source is unavailable. Open details to choose another source.",
+          "The saved playback source is unavailable. Open the title to play it from another one.",
         );
       return { queue, index };
     },

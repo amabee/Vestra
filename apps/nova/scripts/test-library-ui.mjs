@@ -10,7 +10,7 @@ const scratch = await mkdtemp(join(nova, "node_modules/.library-ui-"));
 try {
   await build({
     stdin: {
-      contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);import {createQueryClient} from "./renderer/src/lib/query-client";import {createRoot} from 'react-dom/client';import {QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {AppShell} from "./renderer/src/components/chrome/app-shell";import {LibraryRoute} from './renderer/src/routes/library';import {usePlayer} from './renderer/src/lib/player-store';
+      contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);fixtureDefaults.app.setup="hidden";import {createQueryClient} from "./renderer/src/lib/query-client";import {createRoot} from 'react-dom/client';import {QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {AppShell} from "./renderer/src/components/chrome/app-shell";import {LibraryRoute} from './renderer/src/routes/library';import {usePlayer} from './renderer/src/lib/player-store';
  function Probe(){fixture.navigate=useNavigate();fixture.location=useLocation();fixture.cache=useQueryClient();fixture.player=usePlayer();return null;}
  createRoot(document.getElementById('root')).render(<QueryClientProvider client={createQueryClient()}><MemoryRouter initialEntries={['/library']}><Probe/><Routes><Route element={<AppShell/>}><Route path='/library' element={<LibraryRoute/>}/><Route path='*' element={<p>Another page</p>}/></Route></Routes></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
@@ -151,7 +151,7 @@ try {
  console.log('PASS History shows each title once and asks before clearing');
 
  await run('fixture.noSources=true;fixture.cache.invalidateQueries({queryKey:["anime-sources"]});fixture.navigate("/library?source=gone")');
- await press('Choose a source for Started Anime');await until('fixture.location.search.includes("chooseSource=1")');
+ await press('Open Started Anime to resume');await until('fixture.location.search.includes("chooseSource=1")');
  for(const width of [1200,700,420]){await run('fixture.navigate("/library?list=planned")');win.setContentSize(width,800);await new Promise(r=>setTimeout(r,150));assert.equal(await run('document.documentElement.scrollWidth<=innerWidth && document.querySelector("main").scrollWidth<=document.querySelector("main").clientWidth'),true,'Library overflows at '+width);}
  console.log('PASS a missing source is explained and the page fits narrow windows');
  app.exit(0);}catch(error){console.error(error);app.exit(1);}});

@@ -15,7 +15,7 @@ import { isSameMedia, mediaKey, type MediaItem } from "@vestra/types";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { bridge } from "@/lib/bridge";
 import { keys, useWatchlist } from "@/lib/queries";
-import { screenDetailsHref } from "./anime-command";
+import { screenDetailsHref } from "@/lib/title-links";
 import { useEntryPlayback } from "./entry-actions";
 import { ScreenPoster } from "./screen-poster";
 

@@ -48,7 +48,7 @@ import type {
   AnimePlaylist,
   PlaylistCommand,
 } from "../../../../shared/playlists";
-import { animeDetailsHref } from "./anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 import { AnimeSearch, AnimeTabs, FeaturedSwitcher } from "./anime-bar";
 import { AnimeGridSkeleton, AnimeTile } from "./anime-tile";
 import "@/styles/cinema.css";

@@ -3,6 +3,9 @@ import { useEffect, useState } from "react";
 
 import { bridge, type MpvState, type MpvTrack } from "@/lib/bridge";
 
+import type { AnimePlayerProviders } from "../../../../shared/anime";
+
+import { SourceList } from "./anime-provider-menu";
 import { PlayerPanel } from "./player-panel";
 import {
   getSubtitleColor,
@@ -25,6 +28,7 @@ import {
 
 type Page =
   | "root"
+  | "source"
   | "quality"
   | "speed"
   | "audio"
@@ -102,6 +106,8 @@ export function SettingsMenu({
   reportableSkips = [],
   streamSource = null,
   activeStream = null,
+  sources = null,
+  onChooseSource,
 }: {
   mpv: MpvState;
   /** Playing in mpv, which is what offers audio and subtitle tracks. */
@@ -116,6 +122,9 @@ export function SettingsMenu({
   streamSource?: string | null;
   /** The stream playing now. */
   activeStream?: string | null;
+  /** Where this could play from. Null for something with only one place. */
+  sources?: AnimePlayerProviders | null;
+  onChooseSource?: (id: string) => void;
 }) {
   const [reported, setReported] = useState<
     "idle" | "sending" | "done" | "failed"
@@ -156,6 +165,18 @@ export function SettingsMenu({
     >
       {page === "root" ? (
         <>
+          {sources?.options.length ? (
+            <Row
+              label="Source"
+              value={
+                sources.pending
+                  ? "Switching…"
+                  : (sources.options.find(({ id }) => id === sources.active)
+                      ?.name ?? "Unknown")
+              }
+              onClick={() => setPage("source")}
+            />
+          ) : null}
           {streamSource ? (
             <Row
               label="Quality"
@@ -188,6 +209,20 @@ export function SettingsMenu({
             </>
           ) : null}
           <Row label="More" value="" onClick={() => setPage("more")} />
+        </>
+      ) : null}
+
+      {page === "source" && sources ? (
+        <>
+          <SourceList
+            sources={sources}
+            onChoose={(id) => onChooseSource?.(id)}
+          />
+          {sources.options.length > 1 && !sources.pending && !sources.error ? (
+            <p className="player-note">
+              Switching keeps your place in the video.
+            </p>
+          ) : null}
         </>
       ) : null}
 
@@ -501,6 +536,8 @@ function parentOf(page: Page): Page {
 
 function titleFor(page: Page): string {
   switch (page) {
+    case "source":
+      return "Source";
     case "quality":
       return "Quality";
     case "speed":

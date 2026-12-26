@@ -191,6 +191,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown, what: string): T {
 const progressInputSchema = z.object({
   ref: mediaRefSchema,
   episodeNumber: z.number().nonnegative().max(10000).nullable().optional(),
+  seasonNumber: z.number().int().nonnegative().max(1000).nullable().optional(),
   episodeId: z.string().max(200).nullable().default(null),
   positionSeconds: z.number().min(0),
   durationSeconds: z.number().min(0),

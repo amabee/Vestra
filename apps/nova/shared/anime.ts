@@ -22,6 +22,12 @@ export interface AnimePlayerProviders {
   active: string | null;
   pending: string | null;
   error: string | null;
+  /** Sources already known not to have what is playing. */
+  unavailable?: string[];
+  /** Said once, after Vestra picked a different source by itself. */
+  notice?: string | null;
+  /** If this source will not start, Vestra tries the next without asking. */
+  movesOn?: boolean;
 }
 
 export interface AnimeSourceEpisodes {

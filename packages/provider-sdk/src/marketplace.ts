@@ -83,6 +83,7 @@ export const marketplaceEntrySchema = z.object({
   brokenTag: z.boolean().default(false),
   deprecatedTag: z.boolean().default(false),
   official: z.boolean().default(false),
+  adult: z.boolean().optional(),
 
   kinds: z
     .array(z.enum(["movie", "tv", "anime", "manga", "kdrama"]))

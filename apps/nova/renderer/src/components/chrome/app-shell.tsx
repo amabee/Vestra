@@ -6,6 +6,7 @@ import { UpdateIndicator } from "@/components/updates/app-updates";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import {
+  Navigate,
   Outlet,
   useNavigate,
   useLocation,
@@ -13,9 +14,12 @@ import {
 } from "react-router";
 import { Search } from "lucide-react";
 
+import { useFirstRun } from "@/components/first-run/use-setup";
 import { TopBar } from "@/components/chrome/top-bar";
 import { PlayerOverlay } from "@/components/player/player-overlay";
-import { MediaCommand } from "@/components/media/anime-command";
+import { QuickSearch } from "@/components/search/quick-search";
+import { shortcutKey } from "@/components/search/search-trigger";
+import { useQuickSearch } from "@/components/search/store";
 import "@/styles/nova-glass.css";
 import "@/styles/cinema.css";
 
@@ -27,6 +31,7 @@ import "@/styles/cinema.css";
  */
 export function AppShell() {
   const { data: settings } = useSettings();
+  const firstRun = useFirstRun();
   const cache = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
@@ -62,7 +67,7 @@ export function AppShell() {
     [cache],
   );
   useEffect(() => {
-    if (!settings || started.current) return;
+    if (!settings || firstRun || started.current) return;
     started.current = true;
     if (
       firstPath.current === "/" &&
@@ -70,7 +75,9 @@ export function AppShell() {
       settings.app.startupPage !== "/"
     )
       void navigate(settings.app.startupPage, { replace: true });
-  }, [settings, location.pathname, navigate]);
+  }, [settings, firstRun, location.pathname, navigate]);
+  if (firstRun === "checking") return null;
+  if (firstRun) return <Navigate to="/welcome" replace />;
   return (
     <div
       ref={shell}
@@ -100,58 +107,25 @@ export function AppShell() {
 
       {settings?.app.showStatusBar !== false && <StatusBar />}
       <PlayerOverlay />
+      <QuickSearch />
       <UpdatePrompt />
     </div>
   );
 }
 
 function SearchButton() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const params = new URLSearchParams(location.search);
-  const animeContext =
-    ["/", "/discover", "/schedule"].includes(location.pathname) ||
-    /^\/media\/[^/]+\/anime\//.test(location.pathname);
-
-  // These pages own a search palette (and its Ctrl K shortcut) that knows the
-  // titles on screen, so the button opens that one instead of a second copy.
-  if (
-    ["/anime", "/discover", "/schedule", "/manga"].includes(
-      location.pathname,
-    ) ||
-    (["/films", "/series"].includes(location.pathname) &&
-      params.get("view") !== "catalogue") ||
-    /^\/media\/[^/]+\/(?:movie|tv)\//.test(location.pathname)
-  )
-    return (
-      <button
-        type="button"
-        className="cine-top-icon"
-        aria-label="Search"
-        title="Search"
-        onClick={() => {
-          const local = document.querySelector<HTMLButtonElement>(
-            "main .anime-quick-search",
-          );
-          if (local) local.click();
-          else void navigate("/search");
-        }}
-      >
-        <Search size={20} strokeWidth={1.7} aria-hidden="true" />
-      </button>
-    );
-
   return (
-    <MediaCommand
-      compact
-      kind={animeContext ? "anime" : "catalogue"}
-      onSearch={(query) => {
-        const search = new URLSearchParams({ q: query });
-        const source = params.get("source");
-        if (animeContext && source) search.set("source", source);
-        void navigate(`${animeContext ? "/anime" : "/search"}?${search}`);
-      }}
-    />
+    <button
+      type="button"
+      className="cine-top-icon"
+      data-search-button
+      aria-haspopup="dialog"
+      aria-label="Search"
+      title={`Search (${shortcutKey})`}
+      onClick={(event) => useQuickSearch.getState().open(event.currentTarget)}
+    >
+      <Search size={20} strokeWidth={1.7} aria-hidden="true" />
+    </button>
   );
 }
 

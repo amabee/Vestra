@@ -75,6 +75,27 @@ test("origin, genre, publication, ordering and page filters reach GraphQL as var
   assert.match(result.items[0].cover, /^[a-f\d-]{36}$/);
   assert.equal("url" in result.items[0], false);
 });
+test("a title search asks for the best match and leaves the saved shelves alone", async () => {
+  const driver = new MemoryDriver();
+  let variables;
+  const catalogue = new MangaDiscovery(
+    driver,
+    () => randomUUID(),
+    async (value) => {
+      variables = value;
+      return data;
+    },
+  );
+  const result = await catalogue.browse({ search: " popular " });
+  assert.deepEqual(variables, {
+    isAdult: false,
+    page: 1,
+    sort: ["SEARCH_MATCH"],
+    search: "popular",
+  });
+  assert.equal(result.items[0].title, "Popular Tale");
+  assert.equal(await driver.read("manga-discovery-v3").catch(() => null), null);
+});
 test("discovery upgrades old thumbnail caches and chooses the largest artwork", async () => {
   const driver = new MemoryDriver();
   let calls = 0;
