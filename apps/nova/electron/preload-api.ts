@@ -13,8 +13,17 @@ import { ipcRenderer } from "electron";
  * the renderer can narrow these itself.
  */
 
+/** Electron prefixes every failure with the channel name, which means nothing to
+ * the person reading it. */
 const invoke = (channel: string, ...args: unknown[]): Promise<unknown> =>
-  ipcRenderer.invoke(channel, ...args);
+  ipcRenderer.invoke(channel, ...args).catch((error: unknown) => {
+    throw new Error(
+      (error instanceof Error ? error.message : String(error)).replace(
+        /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/,
+        "",
+      ),
+    );
+  });
 
 export const api = {
   startup: {
@@ -238,6 +247,8 @@ export const api = {
       invoke("mpv:set-speed", speed),
     setSubtitleDelay: (seconds: number): Promise<unknown> =>
       invoke("mpv:set-subtitle-delay", seconds),
+    setSubtitlePosition: (position: number): Promise<unknown> =>
+      invoke("mpv:set-subtitle-position", position),
     setSubtitleScale: (scale: number): Promise<unknown> =>
       invoke("mpv:set-subtitle-scale", scale),
     setSubtitleStyleOverride: (enabled: boolean): Promise<unknown> =>

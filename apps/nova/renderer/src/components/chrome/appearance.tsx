@@ -42,8 +42,16 @@ export function accessibleAccent(accent: string, background: string) {
 export function applyAppearance(settings: Settings, systemLight: boolean) {
   const root = document.documentElement;
   const value = settings.appearance;
-  root.dataset.colorMode =
-    value.theme === "system" ? (systemLight ? "light" : "dark") : value.theme;
+  // A background the user picked decides which ink, buttons and shadows suit it.
+  root.dataset.colorMode = value.backgroundColor
+    ? contrastingText(value.backgroundColor) === "#ffffff"
+      ? "dark"
+      : "light"
+    : value.theme === "system"
+      ? systemLight
+        ? "light"
+        : "dark"
+      : value.theme;
   root.dataset.accent = value.customizeAccent ? value.accent : "vestra";
   root.dataset.motion = value.reducedMotion ? "reduced" : "system";
   root.dataset.glass = value.glassEffects ? "on" : "off";

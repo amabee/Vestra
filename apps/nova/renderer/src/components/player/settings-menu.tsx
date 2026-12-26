@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { Check, ChevronRight, Minus, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { bridge, type MpvState, type MpvTrack } from "@/lib/bridge";
 
+import { PlayerPanel } from "./player-panel";
 import {
   getSubtitleColor,
   getSubtitleFont,
@@ -53,43 +55,48 @@ const SUBTITLE_COLORS: [string, string][] = [
  * Listed here rather than left to be discovered: none of them are visible in
  * the interface, so an unlisted shortcut may as well not exist.
  */
-const SHORTCUTS: { group: string; keys: [string, string][] }[] = [
+const shortcuts = (
+  seekStep: number,
+): { group: string; keys: [string[], string][] }[] => [
   {
     group: "Playback",
     keys: [
-      ["Space  K", "Play or pause"],
-      ["J  L", "Back or forward 10s"],
-      ["\u2190  \u2192", "Back or forward 5s"],
-      ["0 \u2013 9", "Jump to 0\u201390% of the episode"],
-      ["[  ]", "Slower or faster"],
+      [["Space", "K"], "Play or pause"],
+      [["J", "L"], `Back or forward ${seekStep} seconds`],
+      [["\u2190", "\u2192"], "Back or forward 5 seconds"],
+      [["0 to 9"], "Jump to 0 to 90% of the video"],
+      [["[", "]"], "Slower or faster"],
     ],
   },
   {
     group: "Episode",
     keys: [
-      ["N  P", "Next or previous episode"],
-      ["S", "Skip the opening or ending"],
+      [["N", "P"], "Next or previous episode"],
+      [["S"], "Skip the opening or ending"],
     ],
   },
   {
     group: "Sound and subtitles",
     keys: [
-      ["\u2191  \u2193", "Volume"],
-      ["M", "Mute"],
-      ["V", "Show or hide subtitles"],
+      [["\u2191", "\u2193"], "Volume"],
+      [["M"], "Mute"],
+      [["V"], "Show or hide subtitles"],
     ],
   },
   {
     group: "Window",
     keys: [
-      ["F", "Fullscreen"],
-      ["Esc", "Leave fullscreen, or close the player"],
+      [["F"], "Fullscreen"],
+      [["Esc"], "Leave fullscreen, or close the player"],
     ],
   },
 ];
 
 export function SettingsMenu({
   mpv,
+  native,
+  seekStep,
+  onSpeed,
   onClose,
   onOpenAppSettings,
   reportableSkips = [],
@@ -97,6 +104,10 @@ export function SettingsMenu({
   activeStream = null,
 }: {
   mpv: MpvState;
+  /** Playing in mpv, which is what offers audio and subtitle tracks. */
+  native: boolean;
+  seekStep: number;
+  onSpeed: (speed: number) => void;
   onClose: () => void;
   onOpenAppSettings: () => void;
   /** Ranges that came from AniSkip, so can be voted down. */
@@ -113,27 +124,17 @@ export function SettingsMenu({
   const [font, setFont] = useState<string | null>(getSubtitleFont);
   const [color, setColor] = useState<string | null>(getSubtitleColor);
   const [appearanceError, setAppearanceError] = useState<string | null>(null);
-  const container = useRef<HTMLDivElement>(null);
 
-  // Dismiss on an outside click, and step back one page on Escape.
+  // Escape steps back one page. Pressing outside is handled by the controls.
   useEffect(() => {
-    const onPointerDown = (event: PointerEvent) => {
-      if (!container.current?.contains(event.target as Node)) onClose();
-    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.stopPropagation();
       if (page === "root") onClose();
       else setPage(parentOf(page));
     };
-
-    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKey, true);
-
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKey, true);
-    };
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [page, onClose]);
 
   const audio = mpv.tracks.filter((track) => track.type === "audio");
@@ -147,22 +148,12 @@ export function SettingsMenu({
         : "Off";
 
   return (
-    <div
-      ref={container}
-      role="menu"
-      className="absolute bottom-full right-0 z-30 mb-2 max-h-[26rem] w-72 overflow-y-auto rounded-box border border-white/12 bg-black/90 py-1 shadow-2xl backdrop-blur-xl"
+    <PlayerPanel
+      label="Player settings"
+      page={page}
+      title={page === "root" ? undefined : titleFor(page)}
+      onBack={page === "root" ? undefined : () => setPage(parentOf(page))}
     >
-      {page !== "root" ? (
-        <button
-          type="button"
-          onClick={() => setPage(parentOf(page))}
-          className="mb-1 flex w-full items-center gap-2 border-b border-white/10 px-3 py-2 text-left text-sm text-white/70 transition-colors hover:text-white"
-        >
-          <Chevron className="size-3.5 rotate-180" />
-          {titleFor(page)}
-        </button>
-      ) : null}
-
       {page === "root" ? (
         <>
           {streamSource ? (
@@ -181,17 +172,21 @@ export function SettingsMenu({
             value={mpv.speed === 1 ? "Normal" : `${mpv.speed}×`}
             onClick={() => setPage("speed")}
           />
-          <Row
-            label="Audio"
-            value={describe(audio.find((track) => track.selected))}
-            onClick={() => setPage("audio")}
-            disabled={audio.length === 0}
-          />
-          <Row
-            label="Subtitles"
-            value={trackValue}
-            onClick={() => setPage("subtitle-group")}
-          />
+          {native ? (
+            <>
+              <Row
+                label="Audio"
+                value={describe(audio.find((track) => track.selected))}
+                onClick={() => setPage("audio")}
+                disabled={audio.length === 0}
+              />
+              <Row
+                label="Subtitles"
+                value={trackValue}
+                onClick={() => setPage("subtitle-group")}
+              />
+            </>
+          ) : null}
           <Row label="More" value="" onClick={() => setPage("more")} />
         </>
       ) : null}
@@ -207,7 +202,7 @@ export function SettingsMenu({
               label={value === 1 ? "Normal" : `${value}×`}
               selected={Math.abs(mpv.speed - value) < 0.01}
               onSelect={() => {
-                void bridge.mpv.setSpeed(value).catch(() => undefined);
+                onSpeed(value);
               }}
             />
           ))
@@ -231,7 +226,7 @@ export function SettingsMenu({
       {page === "subtitle-group" ? (
         <>
           {subtitles.length === 0 ? (
-            <p className="px-3 pt-2 text-xs leading-relaxed text-white/50">
+            <p className="player-note">
               No subtitles for this source. Font, size and delay still apply to
               any that come later.
             </p>
@@ -310,17 +305,17 @@ export function SettingsMenu({
       ) : null}
 
       {page === "color" ? (
-        <div className="space-y-3 p-3">
-          <p className="text-xs leading-relaxed text-white/50">
+        <div className="player-form">
+          <p className="player-note">
             Pick a text colour. Subtitles that style their own text may keep
             their colours.
           </p>
           {appearanceError ? (
-            <p role="alert" className="text-xs text-red-300">
+            <p role="alert" className="player-note" data-error>
               {appearanceError}
             </p>
           ) : null}
-          <div className="grid grid-cols-5 gap-2">
+          <div className="player-swatches">
             {SUBTITLE_COLORS.map(([name, hex]) => {
               const selected = (color ?? "#FFFFFF") === hex;
               return (
@@ -345,10 +340,9 @@ export function SettingsMenu({
                       );
                   }}
                   style={{ backgroundColor: hex }}
-                  className={`size-9 rounded-full border-2 transition-transform hover:scale-110 ${
-                    selected ? "border-white" : "border-white/20"
-                  }`}
-                />
+                >
+                  {selected ? <Check aria-hidden="true" /> : null}
+                </button>
               );
             })}
           </div>
@@ -356,25 +350,25 @@ export function SettingsMenu({
       ) : null}
 
       {page === "delay" ? (
-        <div className="space-y-3 p-3">
-          <p className="text-xs leading-relaxed text-white/50">
-            Negative values show subtitles earlier.
-          </p>
-          <div className="flex items-center gap-2">
+        <div className="player-form">
+          <p className="player-note">Negative values show subtitles earlier.</p>
+          <div className="player-stepper">
             <Step
-              label="−0.5"
+              label="Show subtitles 0.5 seconds earlier"
+              icon={Minus}
               onClick={() => {
                 void bridge.mpv
                   .setSubtitleDelay(mpv.subtitleDelay - 0.5)
                   .catch(() => undefined);
               }}
             />
-            <span className="index-mark flex-1 text-center text-base text-white tabular-nums">
+            <output>
               {mpv.subtitleDelay > 0 ? "+" : ""}
               {mpv.subtitleDelay.toFixed(1)}s
-            </span>
+            </output>
             <Step
-              label="+0.5"
+              label="Show subtitles 0.5 seconds later"
+              icon={Plus}
               onClick={() => {
                 void bridge.mpv
                   .setSubtitleDelay(mpv.subtitleDelay + 0.5)
@@ -387,7 +381,7 @@ export function SettingsMenu({
             onClick={() => {
               void bridge.mpv.setSubtitleDelay(0).catch(() => undefined);
             }}
-            className="w-full rounded-field border border-white/20 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10"
+            className="player-button"
           >
             Reset
           </button>
@@ -462,28 +456,27 @@ export function SettingsMenu({
       ) : null}
 
       {page === "keys" ? (
-        <div className="px-3 py-2">
-          {SHORTCUTS.map((section) => (
-            <div key={section.group} className="mb-3 last:mb-0">
-              <p className="meta pb-1.5">{section.group}</p>
-              {section.keys.map(([combination, description]) => (
-                <div
-                  key={combination}
-                  className="flex items-baseline gap-3 py-1"
-                >
-                  <kbd className="index-mark shrink-0 rounded border border-white/20 px-1.5 py-0.5 text-white/85">
-                    {combination}
-                  </kbd>
-                  <span className="text-xs leading-relaxed text-white/55">
-                    {description}
-                  </span>
-                </div>
-              ))}
-            </div>
+        <div className="player-keys">
+          {shortcuts(seekStep).map((section) => (
+            <section key={section.group}>
+              <h3>{section.group}</h3>
+              <dl>
+                {section.keys.map(([keys, description]) => (
+                  <div key={description}>
+                    <dt>
+                      {keys.map((key) => (
+                        <kbd key={key}>{key}</kbd>
+                      ))}
+                    </dt>
+                    <dd>{description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           ))}
         </div>
       ) : null}
-    </div>
+    </PlayerPanel>
   );
 }
 
@@ -650,8 +643,8 @@ function FontPage({
   };
 
   return (
-    <div className="space-y-3 p-3">
-      <p className="text-xs leading-relaxed text-white/50">
+    <div className="player-form">
+      <p className="player-note">
         Pick a font for the subtitles, or search Google Fonts to install one.
       </p>
       <select
@@ -659,7 +652,6 @@ function FontPage({
         disabled={pending || installing !== null}
         aria-label="Subtitle font"
         onChange={(event) => apply(event.target.value || null)}
-        className="w-full rounded-field border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm text-white outline-none focus:border-white/60"
       >
         <option value="">Default font</option>
         {options.map((name) => (
@@ -669,65 +661,62 @@ function FontPage({
         ))}
       </select>
 
-      <div className="space-y-2">
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search Google Fonts"
-          aria-label="Search Google Fonts"
-          className="w-full rounded-field border border-white/20 bg-black/40 px-2.5 py-1.5 text-sm text-white outline-none placeholder:text-white/35 focus:border-white/60"
-        />
-        {searching ? (
-          <p role="status" className="text-xs text-white/50">
-            Searching…
-          </p>
-        ) : null}
-        {searchError ? (
-          <p role="alert" className="text-xs text-red-300">
-            {searchError}
-          </p>
-        ) : null}
-        {!searching &&
-        !searchError &&
-        query.trim().length >= 2 &&
-        results.length === 0 ? (
-          <p role="status" className="text-xs text-white/50">
-            No matching fonts.
-          </p>
-        ) : null}
-        {results.length > 0 ? (
-          <ul className="max-h-40 space-y-0.5 overflow-y-auto">
-            {results.map((family) => (
-              <li key={family}>
-                <button
-                  type="button"
-                  disabled={installing !== null || pending}
-                  onClick={() =>
-                    installed.includes(family)
-                      ? void apply(family)
-                      : install(family)
-                  }
-                  className="flex w-full items-center justify-between gap-2 rounded-field px-2 py-1.5 text-left text-sm text-white/80 transition-colors hover:bg-white/10 disabled:opacity-40"
-                  style={{ fontFamily: family }}
-                >
-                  <span className="truncate">{family}</span>
-                  <span className="shrink-0 text-xs text-white/50">
-                    {installing === family
-                      ? "Installing…"
-                      : installed.includes(family)
-                        ? "Installed"
-                        : "Install"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search Google Fonts"
+        aria-label="Search Google Fonts"
+      />
+      {searching ? (
+        <p role="status" className="player-note">
+          Searching…
+        </p>
+      ) : null}
+      {searchError ? (
+        <p role="alert" className="player-note" data-error>
+          {searchError}
+        </p>
+      ) : null}
+      {!searching &&
+      !searchError &&
+      query.trim().length >= 2 &&
+      results.length === 0 ? (
+        <p role="status" className="player-note">
+          No matching fonts.
+        </p>
+      ) : null}
+      {results.length > 0 ? (
+        <ul>
+          {results.map((family) => (
+            <li key={family}>
+              <button
+                type="button"
+                disabled={installing !== null || pending}
+                onClick={() =>
+                  installed.includes(family)
+                    ? void apply(family)
+                    : install(family)
+                }
+                className="player-row"
+                style={{ fontFamily: family }}
+              >
+                <span>{family}</span>
+                <span>
+                  {installing === family
+                    ? "Installing…"
+                    : installed.includes(family)
+                      ? "Installed"
+                      : "Install"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {error ? (
-        <p role="alert" className="text-xs text-red-300">
+        <p role="alert" className="player-note" data-error>
           {error}
         </p>
       ) : null}
@@ -773,18 +762,18 @@ function QualityList({
 
   if (state.status === "loading") {
     return (
-      <p role="status" className="px-3 py-2 text-sm text-white/50">
+      <p role="status" className="player-note">
         Loading qualities…
       </p>
     );
   }
   if (state.status === "failed") {
     return (
-      <p role="alert" className="px-3 py-2 text-sm text-white/50">
+      <p role="alert" className="player-note">
         Could not load qualities. Your current video is unchanged.
         <button
           type="button"
-          className="ml-2 underline"
+          className="ml-2 font-semibold text-white underline"
           onClick={() => setAttempt((value) => value + 1)}
         >
           Retry
@@ -793,9 +782,7 @@ function QualityList({
     );
   }
   if (state.choices.length === 0) {
-    return (
-      <p className="px-3 py-2 text-sm text-white/50">No other qualities.</p>
-    );
+    return <p className="player-note">No other qualities.</p>;
   }
 
   return (
@@ -837,14 +824,13 @@ function Row({
   return (
     <button
       type="button"
-      role="menuitem"
+      className="player-row"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors disabled:opacity-30 enabled:hover:bg-white/10"
     >
-      <span className="flex-1 text-sm text-white">{label}</span>
-      <span className="max-w-28 truncate text-xs text-white/50">{value}</span>
-      <Chevron className="size-3 shrink-0 text-white/35" />
+      <span>{label}</span>
+      <span>{value}</span>
+      <ChevronRight aria-hidden="true" data-more />
     </button>
   );
 }
@@ -861,44 +847,35 @@ function Option({
   return (
     <button
       type="button"
-      role="menuitemradio"
-      aria-checked={selected}
+      className="player-row"
+      aria-pressed={selected}
       onClick={onSelect}
-      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/10"
     >
-      <span
-        className={`size-1.5 shrink-0 rounded-full ${selected ? "bg-primary" : "bg-transparent"}`}
-      />
-      <span className={`truncate ${selected ? "text-white" : "text-white/60"}`}>
-        {label}
-      </span>
+      <span>{label}</span>
+      {selected ? <Check aria-hidden="true" /> : null}
     </button>
   );
 }
 
-function Step({ label, onClick }: { label: string; onClick: () => void }) {
+function Step({
+  label,
+  icon: Icon,
+  onClick,
+}: {
+  label: string;
+  icon: typeof Plus;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
+      className="player-icon"
+      aria-label={label}
+      title={label}
       onClick={onClick}
-      className="index-mark rounded-field border border-white/20 px-2.5 py-1.5 text-white/80 transition-colors hover:bg-white/10"
     >
-      {label}
+      <Icon aria-hidden="true" />
     </button>
-  );
-}
-
-function Chevron({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path
-        d="M9 5l7 7-7 7"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.5}
-        strokeLinecap="square"
-      />
-    </svg>
   );
 }
 
@@ -908,7 +885,7 @@ function describe(track: MpvTrack | undefined): string {
   if (track.title) {
     return track.language &&
       track.title.toLowerCase() !== track.language.toLowerCase()
-      ? `${track.title} · ${track.language}`
+      ? `${track.title} (${track.language})`
       : track.title;
   }
   if (track.language) return track.language.toUpperCase();

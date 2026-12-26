@@ -9,7 +9,7 @@ import { createHashRouter, RouterProvider, Navigate } from "react-router";
 import { AppShell } from "@/components/chrome/app-shell";
 import { BrowseRoute } from "@/routes/browse";
 import { DetailRoute } from "@/routes/detail";
-import { SearchRoute } from "@/routes/collections";
+import { SearchRoute } from "@/routes/search";
 import { LibraryRoute } from "@/routes/library";
 import { PluginsRoute } from "@/routes/plugins";
 import { ExtensionsRoute } from "@/routes/extensions";

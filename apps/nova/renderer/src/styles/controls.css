@@ -1,0 +1,586 @@
+/* Panels, fields and buttons for pages people manage things on: Settings,
+   Extensions and Plugins. Put .cine-controls next to .cine-page to use them. */
+
+.cine-controls {
+  --panel: color-mix(in srgb, var(--color-base-content) 4.5%, transparent);
+  --line: color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  --field: color-mix(in srgb, var(--color-base-content) 8%, transparent);
+  --field-hover: color-mix(in srgb, var(--color-base-content) 14%, transparent);
+}
+.ui-group + .ui-group {
+  margin-top: 2.25rem;
+}
+.ui-search {
+  display: flex;
+  flex: 0 1 19rem;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.5rem;
+  padding: 0 0.45rem 0 0.9rem;
+  border-radius: 1.25rem;
+  background: var(--cine-tile);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+}
+.ui-search:focus-within {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.ui-search > svg {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+.cine-page .ui-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: none;
+  font-size: 0.9375rem;
+  outline: none;
+}
+.ui-search input::placeholder {
+  color: var(--cine-quiet);
+  opacity: 1;
+}
+.ui-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.ui-search button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.ui-search button:hover {
+  background: var(--field-hover);
+}
+.ui-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+.ui-group-head > div:first-child {
+  flex: 1 1 18rem;
+}
+.ui-group-head h3 {
+  font-size: 1.0625rem;
+  font-weight: 640;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.ui-group-head p {
+  max-width: 62ch;
+  margin-top: 0.2rem;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.ui-group-head p a,
+.ui-hint a {
+  color: var(--color-base-content);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.ui-panel {
+  border-radius: 1.1rem;
+  background: var(--panel);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-base-content) 6%, transparent);
+}
+.ui-panel[data-padded] {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.ui-panel[data-padded] > :empty {
+  display: none;
+}
+.ui-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.ui-label {
+  display: block;
+  font-size: 0.9688rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
+.ui-hint {
+  display: block;
+  max-width: 58ch;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.cine-controls .btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.4rem;
+  min-height: 2.4rem;
+  padding: 0 1.05rem;
+  border: 0;
+  border-radius: 1.2rem;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  color: var(--color-base-content);
+  font-size: 0.9rem;
+  font-weight: 580;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    transform 140ms var(--cine-ease);
+}
+.cine-controls .btn:hover:not(:disabled) {
+  background: var(--field-hover);
+}
+.cine-controls .btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.cine-controls .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cine-controls .btn-ghost {
+  background: none;
+  box-shadow: none;
+}
+.cine-controls .btn-primary {
+  background: var(--color-primary);
+  box-shadow: none;
+  color: var(--color-primary-content);
+  font-weight: 650;
+}
+.cine-controls .btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-primary) 88%, #888);
+}
+.cine-controls .btn-square {
+  width: 2.4rem;
+  padding: 0;
+}
+.cine-controls .btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+.cine-page.cine-controls :is(.input, .select, .textarea) {
+  height: 2.4rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background-color: var(--field);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  color: var(--color-base-content);
+  font-size: 0.9rem;
+}
+.cine-page.cine-controls .select {
+  width: auto;
+  max-width: 17rem;
+  border-radius: 1.2rem;
+  padding: 0 2.35rem 0 1.05rem;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.3rem) 52%,
+    calc(100% - 1.02rem) 52%;
+  background-repeat: no-repeat;
+  background-size: 0.29rem 0.29rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.cine-page.cine-controls .select:hover {
+  background-color: var(--field-hover);
+}
+.cine-controls option {
+  background: var(--color-base-200);
+  color: var(--color-base-content);
+}
+.cine-controls .input::placeholder {
+  color: var(--cine-quiet);
+  opacity: 1;
+}
+.cine-controls :is(.input, .textarea)[aria-invalid="true"] {
+  box-shadow: inset 0 0 0 2px var(--color-error);
+}
+.cine-page.cine-controls .textarea {
+  width: 100%;
+  height: auto;
+  min-height: 12rem;
+  padding: 0.9rem 1rem;
+  font: 0.8125rem/1.6 var(--font-mono);
+}
+.cine-controls :is(.input, .textarea, a, button, summary, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.cine-controls .ui-search input:focus-visible {
+  outline: none;
+}
+.ui-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.6rem;
+  border-radius: 0.8rem;
+  appearance: none;
+  background: color-mix(in srgb, var(--color-base-content) 17%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-base-content) 30%, transparent);
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.ui-switch::before {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--color-base-content);
+  transition: transform 200ms var(--cine-ease);
+}
+.ui-switch:checked {
+  background: var(--color-primary);
+  box-shadow: none;
+}
+.ui-switch:checked::before {
+  background: var(--color-primary-content);
+  transform: translateX(1.15rem);
+}
+.ui-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ui-choice {
+  display: flex;
+  padding: 0.2rem;
+  border-radius: 1.25rem;
+  background: var(--field);
+}
+.ui-choice button {
+  min-height: 2.05rem;
+  padding: 0 0.95rem;
+  border-radius: 1.05rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+  font-weight: 570;
+  cursor: pointer;
+}
+.ui-choice button:hover {
+  color: var(--color-base-content);
+}
+.ui-choice button[aria-pressed="true"] {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.cine-controls .ui-inline-form .input {
+  width: 9.5rem;
+}
+.ui-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ui-pills button {
+  min-height: 2.4rem;
+  padding: 0 1.05rem;
+  border-radius: 1.2rem;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--cine-edge);
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 570;
+  cursor: pointer;
+}
+.ui-pills button:hover {
+  color: var(--color-base-content);
+}
+.ui-pills button[aria-pressed="true"] {
+  background: var(--color-base-content);
+  color: var(--color-base-100);
+}
+.ui-link {
+  justify-self: start;
+  padding: 0.25rem 0.1rem;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+.ui-link:hover {
+  color: var(--color-base-content);
+}
+.ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ui-error,
+.ui-warning,
+.ui-success {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ui-error {
+  color: color-mix(in srgb, var(--color-error) 62%, var(--color-base-content));
+}
+.ui-warning {
+  color: var(--color-warning);
+}
+.ui-success {
+  color: var(--color-success);
+}
+.ui-state {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+.ui-state::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-base-content) 40%, transparent);
+}
+.ui-state[data-state="on"]::before {
+  background: var(--color-success);
+}
+.ui-form {
+  display: grid;
+  gap: 1rem;
+}
+.ui-form label {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 34rem;
+  font-size: 0.9rem;
+  font-weight: 550;
+}
+.ui-form .input {
+  width: 100%;
+  font-weight: 450;
+}
+.ui-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 34rem;
+}
+.ui-pair [data-wide] {
+  grid-column: 1 / -1;
+}
+.ui-more summary {
+  width: fit-content;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.ui-more summary:hover {
+  color: var(--color-base-content);
+}
+.ui-more > p {
+  max-width: 66ch;
+  margin-top: 0.6rem;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.ui-tag {
+  flex-shrink: 0;
+  color: var(--cine-quiet);
+  font-size: 0.8438rem;
+  font-weight: 550;
+}
+.ui-label .ui-tag {
+  margin-inline-start: 0.75rem;
+}
+.ui-tag[data-tone="warning"] {
+  color: var(--color-warning);
+}
+
+/* A light page lifts its panels instead of shading them. */
+:root[data-color-mode="light"] .ui-panel:not(.ui-loading) {
+  background: var(--cine-raised);
+  box-shadow: var(--cine-sheet);
+}
+
+/* Tabs --------------------------------------------------------------------- */
+
+.ui-tabs {
+  display: flex;
+  min-width: 0;
+  margin-inline-start: -0.85rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ui-tabs button {
+  flex-shrink: 0;
+  height: 2.5rem;
+  padding: 0 0.85rem;
+  border-radius: 1.25rem;
+  color: var(--cine-quiet);
+  font-size: 0.9688rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.ui-tabs button:hover {
+  color: var(--color-base-content);
+}
+.ui-tabs :is([aria-selected="true"], [aria-current]) {
+  background: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+  color: var(--color-base-content);
+}
+.ui-tabs span {
+  margin-inline-start: 0.45rem;
+  font-size: 0.8125rem;
+}
+.cine-page .ui-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Empty and loading ------------------------------------------------------- */
+
+.ui-empty {
+  max-width: 34rem;
+  padding: 1.5rem 0 3rem;
+}
+.cine-page .ui-empty :is(h2, h3) {
+  margin-bottom: 0.4rem;
+  font: 620 1.375rem/1.3 var(--font-sans);
+  letter-spacing: -0.015em;
+}
+.ui-empty p {
+  color: var(--cine-quiet);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.ui-empty .btn {
+  margin-top: 1.1rem;
+}
+.ui-loading i {
+  display: block;
+  height: 5.25rem;
+  border-radius: 1.1rem;
+  background: var(--panel);
+  animation: ui-wait 1.4s ease-in-out infinite alternate;
+}
+.ui-panel.ui-loading {
+  background: none;
+  box-shadow: none;
+}
+.ui-panel.ui-loading i + i {
+  margin-top: 0.5rem;
+}
+@keyframes ui-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* Dialogs ------------------------------------------------------------------ */
+
+.ui-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--cine-raised);
+  color: var(--color-base-content);
+  box-shadow:
+    0 30px 90px #000a,
+    inset 0 1px 0 color-mix(in srgb, var(--color-base-content) 9%, transparent);
+}
+.ui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: ui-dialog-in 240ms var(--cine-ease);
+}
+.ui-dialog::backdrop {
+  background: #0009;
+}
+:root[data-color-mode="light"] .ui-dialog::backdrop {
+  background: #2b201461;
+}
+:root[data-glass="on"] .ui-dialog::backdrop {
+  backdrop-filter: blur(6px);
+}
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+.ui-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem 1.5rem 0;
+}
+.cine-page .ui-dialog-head h2 {
+  font: 640 1.375rem/1.25 var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.ui-dialog-head > .ui-copy {
+  flex: 1;
+}
+.ui-dialog-head .cine-tool {
+  align-self: flex-start;
+  margin: -0.35rem -0.6rem 0 0;
+}
+.ui-dialog[data-wide] {
+  width: min(46rem, calc(100vw - 2rem));
+}
+.ui-dialog-body {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 1.25rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.25rem 1.5rem;
+  scrollbar-width: thin;
+}
+.ui-dialog-body h3 {
+  margin-bottom: 0.5rem;
+  font-size: 0.9688rem;
+  font-weight: 630;
+}
+.cine-page.cine-controls .ui-dialog .textarea {
+  min-height: 0;
+}
+.ui-dialog label .ui-hint {
+  font-weight: 450;
+}
+.ui-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.ui-dialog-foot .ui-error {
+  flex-basis: 100%;
+}

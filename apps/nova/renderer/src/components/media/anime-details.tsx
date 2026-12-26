@@ -547,8 +547,8 @@ export function AnimeDetails() {
   if (data?.isAdult && settings?.privacy.showAdultContent !== true)
     return (
       <div className="anime-details">
-        <p role="status">Adult content is disabled in Application settings.</p>
-        <Link to="/settings?section=app">Open settings</Link>
+        <p role="status">Adult content is turned off in Settings.</p>
+        <Link to="/settings?section=browsing">Open settings</Link>
       </div>
     );
   if (!ref)

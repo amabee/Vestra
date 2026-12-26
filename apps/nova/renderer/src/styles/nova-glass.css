@@ -14,6 +14,7 @@
 :root[data-color-mode="light"] {
   --nova-glass-action: #1d1c1a;
   --nova-glass-ink: #fff;
+  --nova-glass-surface: color-mix(in srgb, var(--color-base-100) 22%, #fff);
 }
 
 :root[data-accent]:not([data-accent="vestra"]) {

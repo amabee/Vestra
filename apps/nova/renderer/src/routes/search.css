@@ -1,0 +1,22 @@
+/* Search results. Shared pieces live in cinema.css, controls.css and
+   anime-workspace.css. */
+
+.search-heading {
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+.search-heading .ui-search {
+  flex-basis: 22rem;
+}
+.cine-page .search-heading .ui-search input {
+  background: none;
+}
+.search-problem {
+  margin-bottom: 1.25rem;
+}
+.search-title {
+  min-width: 0;
+}
+.search-title[data-blurred] .screen-poster-image {
+  filter: blur(18px);
+}

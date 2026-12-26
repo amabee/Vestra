@@ -9,8 +9,10 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   EyeOff,
   Maximize,
   Minimize,
@@ -18,12 +20,14 @@ import {
 } from "lucide-react";
 import { ReaderImages } from "@/lib/reader-images";
 import { ReaderProgress } from "./reader-progress";
+import { ReaderSettings } from "./reader-settings";
 import { bridge } from "@/lib/bridge";
 import {
   adjacentPage,
   isVerticalLayout,
   navigationKey,
   parseReaderOptions,
+  readerError,
   readerOptionsKey,
   recommendLayout,
   seriesOptionsKey,
@@ -41,9 +45,6 @@ const ImagesContext = createContext<{
 type Chrome = ReturnType<typeof useReaderChrome>;
 type Dimensions = { width: number; height: number };
 type PositionedPage = MangaPage & { ordinal: number };
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error);
-
 export function PageReader({
   provider,
   book,
@@ -121,7 +122,7 @@ export function PageReader({
       if (
         !event.ctrlKey ||
         (event.target instanceof Element &&
-          event.target.closest("aside,footer"))
+          event.target.closest("[data-reader-chrome]"))
       )
         return;
       event.preventDefault();
@@ -165,6 +166,13 @@ export function PageReader({
   const visible = visiblePages(page, pages.length, options);
   const first = visible[0]!;
   const last = visible[visible.length - 1]!;
+  // Right-to-left books turn the other way, so the arrows swap with them.
+  const turn = vertical ? "ltr" : options.direction;
+  const [Previous, Next] = vertical
+    ? [ChevronUp, ChevronDown]
+    : turn === "rtl"
+      ? [ChevronRight, ChevronLeft]
+      : [ChevronLeft, ChevronRight];
   const ready = visible.every((index) => decoded.has(index));
   const progress = useReadingProgress(provider, book, chapter, first, ready);
   const onDecoded = useCallback((index: number, size: Dimensions) => {
@@ -251,7 +259,7 @@ export function PageReader({
     >
       <div
         ref={content}
-        className="relative flex min-h-0 flex-1 flex-col bg-neutral-950 text-neutral-200"
+        className="reader-content"
         onPointerDown={(event) => {
           pointerStart.current = { x: event.clientX, y: event.clientY };
         }}
@@ -278,174 +286,58 @@ export function PageReader({
           clearTimeout(clickTimer.current);
           if (
             !(event.target instanceof Element) ||
-            !event.target.closest("button,input,select,aside,footer")
+            !event.target.closest("button,input,select,[data-reader-chrome]")
           )
             patch({ zoom: 100 });
         }}
       >
         {settingsOpen && (
-          <aside
-            aria-label="Reader settings"
-            className="absolute bottom-24 right-4 top-20 z-40 w-80 max-w-[calc(100%_-_1.5rem)] overflow-y-auto rounded-xl border border-white/15 bg-neutral-900/95 p-4 text-sm shadow-2xl backdrop-blur-xl"
-            data-reader-chrome
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold">Reader settings</h3>
-              <button
-                className="btn btn-ghost btn-xs"
-                aria-label="Close reader settings"
-                onClick={() => setSettingsOpen(false)}
-              >
-                ✕
-              </button>
-            </div>
-            <p className="mt-1 text-xs text-neutral-400">
-              Remembered separately for this series.
-            </p>
-            <div className="grid gap-4 pt-4">
-              <label className="grid gap-1">
-                Layout
-                <select
-                  className="select select-bordered select-sm w-full"
-                  value={options.layout}
-                  onChange={(e) =>
-                    patch({
-                      layout: e.target.value as ReaderOptions["layout"],
-                    })
-                  }
-                >
-                  <option value="single">Single page</option>
-                  <option value="double">Double page</option>
-                  <option value="continuous">Long strip / continuous</option>
-                  <option value="webtoon">Webtoon · gapless vertical</option>
-                </select>
-              </label>
-              <label className="grid gap-1">
-                Reading direction
-                <select
-                  className="select select-bordered select-sm w-full"
-                  value={options.direction}
-                  onChange={(e) =>
-                    patch({
-                      direction: e.target.value as ReaderOptions["direction"],
-                    })
-                  }
-                >
-                  <option value="ltr">Left to right →</option>
-                  <option value="rtl">← Right to left</option>
-                </select>
-                <span className="text-xs text-neutral-400">
-                  {vertical
-                    ? "Vertical reading stays top to bottom."
-                    : options.direction === "rtl"
-                      ? "← Next page · Previous page →"
-                      : "← Previous page · Next page →"}
-                </span>
-              </label>
-              <label className="grid gap-1">
-                Image fitting
-                <select
-                  className="select select-bordered select-sm w-full"
-                  disabled={vertical}
-                  value={options.fit}
-                  onChange={(e) =>
-                    patch({ fit: e.target.value as ReaderOptions["fit"] })
-                  }
-                >
-                  <option value="height">Fit height</option>
-                  <option value="width">Fit width</option>
-                  <option value="page">Fit page</option>
-                  <option value="original">Original size</option>
-                </select>
-                {vertical && (
-                  <span className="text-xs text-neutral-400">
-                    Vertical layouts use the strip width. Adjust it with zoom.
-                  </span>
-                )}
-              </label>
-              <label className="grid gap-2">
-                Zoom · {options.zoom}%
-                <input
-                  className="range range-xs"
-                  aria-label="Reader zoom"
-                  type="range"
-                  min={50}
-                  max={200}
-                  step={5}
-                  value={options.zoom}
-                  onChange={(e) => patch({ zoom: Number(e.target.value) })}
-                />
-              </label>
-              {options.layout === "double" && (
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    checked={options.firstPageAlone}
-                    onChange={(e) =>
-                      patch({ firstPageAlone: e.target.checked })
-                    }
-                  />
-                  First page alone
-                </label>
-              )}
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="checkbox checkbox-sm"
-                  checked={chrome.immersive}
-                  onChange={(e) => chrome.setImmersive(e.target.checked)}
-                />
-                Hide controls until the next page click
-              </label>
-              <p className="text-xs leading-relaxed text-neutral-400">
-                ← / → pages · Space next page (scroll in vertical layouts) · F
-                fullscreen · S settings · I immersive · Esc close overlays
-                <br />
-                Click page to hide/show controls · Ctrl + wheel zoom ·
-                Double-click to reset zoom
-              </p>
-            </div>
-          </aside>
-        )}
-        {optionsError && (
-          <p role="alert" className="px-4 py-2 text-sm">
-            {optionsError}
-          </p>
-        )}
-        {progress.error && (
-          <p role="alert" className="px-4 py-2 text-sm">
-            Progress could not be saved: {progress.error}{" "}
-            <button className="btn btn-sm" onClick={progress.retry}>
-              Retry saving
-            </button>
-          </p>
-        )}
-        {recommendation && !dismissed && !vertical && chrome.visible && (
-          <div
-            className="absolute left-3 top-20 z-10 max-w-sm rounded-lg border border-white/15 bg-neutral-900/95 p-3 text-sm"
-            data-reader-chrome
-          >
-            This chapter has tall pages. Try Webtoon mode?
-            <div className="mt-2 flex gap-2">
-              <button
-                className="btn btn-primary btn-xs"
-                onClick={() => {
-                  patch({ layout: "webtoon" });
-                  setDismissed(true);
-                }}
-              >
-                Use Webtoon
-              </button>
-              <button
-                className="btn btn-ghost btn-xs"
-                onClick={() => setDismissed(true)}
-              >
-                Keep current layout
-              </button>
-            </div>
+          <div className="reader-settings" data-reader-chrome>
+            <ReaderSettings
+              options={options}
+              onChange={patch}
+              onReloadChapter={onReloadChapter}
+              onClose={() => setSettingsOpen(false)}
+            />
           </div>
         )}
+        <div className="reader-notes" data-reader-chrome>
+          {optionsError && (
+            <div role="alert">
+              <p>{optionsError}</p>
+            </div>
+          )}
+          {progress.error && (
+            <div role="alert">
+              <p>Your place could not be saved: {progress.error}</p>
+              <div className="player-actions">
+                <button type="button" data-main="" onClick={progress.retry}>
+                  Retry saving
+                </button>
+              </div>
+            </div>
+          )}
+          {recommendation && !dismissed && !vertical && chrome.visible && (
+            <div>
+              <p>This chapter has tall pages. Try Webtoon mode?</p>
+              <div className="player-actions">
+                <button
+                  type="button"
+                  data-main=""
+                  onClick={() => {
+                    patch({ layout: "webtoon" });
+                    setDismissed(true);
+                  }}
+                >
+                  Use Webtoon
+                </button>
+                <button type="button" onClick={() => setDismissed(true)}>
+                  Keep current layout
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
         {vertical ? (
           <ContinuousView
             key={options.layout}
@@ -466,26 +358,27 @@ export function PageReader({
         <footer
           data-reader-chrome
           inert={!chrome.visible}
-          className={`absolute inset-x-0 bottom-0 z-30 border-t border-white/10 bg-neutral-900/95 px-4 py-3 text-sm backdrop-blur-xl transition-opacity ${chrome.visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+          className="reader-foot"
         >
           <ReaderProgress
             pages={pages}
             page={first}
+            last={last}
             images={images}
             onChange={go}
           />
-          <div className="grid grid-cols-1 items-center gap-2 lg:grid-cols-[1fr_auto_1fr]">
-            <div className="hidden lg:block" aria-hidden="true" />
+          <div className="reader-bar">
+            <div>{chapterControl}</div>
             <div
               data-reader-pagination
-              className="flex items-center justify-center gap-3"
+              data-direction={turn}
               style={{
-                flexDirection:
-                  options.direction === "rtl" ? "row-reverse" : "row",
+                flexDirection: turn === "rtl" ? "row-reverse" : "row",
               }}
             >
               <button
-                className="btn btn-ghost btn-sm btn-square"
+                type="button"
+                className="player-icon"
                 title="Previous page"
                 aria-label="Previous page"
                 disabled={first === 0}
@@ -493,61 +386,62 @@ export function PageReader({
                   go(adjacentPage(page, pages.length, -1, options))
                 }
               >
-                <ChevronLeft className="size-4" />
+                <Previous aria-hidden="true" />
               </button>
-              <span className="min-w-32 text-center tabular-nums">
-                {visible.length > 1 ? `${first + 1}–${last + 1}` : first + 1} /{" "}
-                {pages.length} ·{" "}
-                {(((last + 1) / pages.length) * 100).toFixed(1)}%
+              <span className="reader-count tabular-nums">
+                {visible.length > 1 ? `${first + 1}–${last + 1}` : first + 1} of{" "}
+                {pages.length}
               </span>
-              <button
-                className="btn btn-ghost btn-sm btn-square"
-                title={
-                  last === pages.length - 1
-                    ? onNextChapter
-                      ? "Next chapter"
-                      : "Chapter complete"
-                    : "Next page"
-                }
-                aria-label={
-                  last === pages.length - 1 && onNextChapter
-                    ? "Next chapter"
-                    : "Next page"
-                }
-                disabled={last === pages.length - 1 && !onNextChapter}
-                onClick={() =>
-                  last === pages.length - 1
-                    ? onNextChapter?.()
-                    : go(adjacentPage(page, pages.length, 1, options))
-                }
-              >
-                <ChevronRight className="size-4" />
-              </button>
+              {last === pages.length - 1 && onNextChapter ? (
+                <button
+                  type="button"
+                  className="reader-next"
+                  onClick={onNextChapter}
+                >
+                  Next chapter
+                  <Next aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="player-icon"
+                  title={
+                    last === pages.length - 1 ? "Chapter complete" : "Next page"
+                  }
+                  aria-label="Next page"
+                  disabled={last === pages.length - 1}
+                  onClick={() =>
+                    go(adjacentPage(page, pages.length, 1, options))
+                  }
+                >
+                  <Next aria-hidden="true" />
+                </button>
+              )}
             </div>
-            <div
-              data-reader-actions
-              className="flex items-center justify-end gap-1"
-            >
+            <div data-reader-actions>
               <button
-                className="btn btn-ghost btn-sm btn-square"
-                title="Settings (S)"
+                type="button"
+                className="player-icon"
+                title="Reader settings (S)"
                 aria-label="Reader settings"
                 aria-expanded={settingsOpen}
                 onClick={() => setSettingsOpen(!settingsOpen)}
               >
-                <Settings className="size-4" />
+                <Settings aria-hidden="true" />
               </button>
               <button
-                className="btn btn-ghost btn-sm btn-square"
-                title="Hide controls (I) · click page to reveal"
+                type="button"
+                className="player-icon"
+                title="Hide controls (I), click the page to bring them back"
                 aria-label="Immersive reading"
                 aria-pressed={chrome.immersive}
                 onClick={chrome.toggleControls}
               >
-                <EyeOff className="size-4" />
+                <EyeOff aria-hidden="true" />
               </button>
               <button
-                className="btn btn-ghost btn-sm btn-square"
+                type="button"
+                className="player-icon"
                 title={
                   chrome.fullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"
                 }
@@ -557,12 +451,11 @@ export function PageReader({
                 onClick={() => void chrome.toggleFullscreen()}
               >
                 {chrome.fullscreen ? (
-                  <Minimize className="size-4" />
+                  <Minimize aria-hidden="true" />
                 ) : (
-                  <Maximize className="size-4" />
+                  <Maximize aria-hidden="true" />
                 )}
               </button>
-              {chapterControl}
             </div>
           </div>
         </footer>
@@ -599,7 +492,7 @@ function useReadingProgress(
         });
       },
       (failure) => {
-        if (active) setError(errorText(failure));
+        if (active) setError(readerError(failure));
       },
     );
     return () => {
@@ -631,23 +524,22 @@ function SpreadView({
   return (
     <div
       ref={canvas}
-      className="min-h-0 flex-1 overflow-auto p-2"
+      className="reader-canvas"
+      data-fit={options.fit}
       tabIndex={0}
       aria-label="Manga pages"
       data-reader-canvas
     >
       <div
-        className="mx-auto flex min-h-full items-start justify-center gap-2"
+        className="reader-spread"
+        data-direction={options.direction}
         style={{
           width: `${options.zoom}%`,
           flexDirection: options.direction === "rtl" ? "row-reverse" : "row",
         }}
       >
         {pages.map((page) => (
-          <div
-            key={page.handle}
-            className={`flex min-w-0 justify-center ${options.fit === "original" ? "shrink-0" : "flex-1"}`}
-          >
+          <div key={page.handle}>
             <PageImage
               page={page}
               options={options}
@@ -781,7 +673,8 @@ function ContinuousView({
   return (
     <div
       ref={canvas}
-      className="min-h-0 flex-1 overflow-auto overscroll-contain"
+      className="reader-canvas"
+      data-strip
       tabIndex={0}
       aria-label="Vertical manga pages"
       aria-busy={target !== null}
@@ -800,7 +693,8 @@ function ContinuousView({
       }}
     >
       <div
-        className="mx-auto"
+        className="reader-strip"
+        data-gap={options.layout === "continuous" || undefined}
         style={{
           width: `${options.zoom}%`,
           maxWidth: `${(900 * options.zoom) / 100}px`,
@@ -812,7 +706,6 @@ function ContinuousView({
             page={page}
             active={nearby.has(page.ordinal) || target === page.ordinal}
             size={sizes.current.get(page.ordinal)}
-            gap={options.layout === "continuous"}
             onDecoded={(size) => decoded(page.ordinal, size)}
             register={register}
           />
@@ -826,14 +719,12 @@ function ContinuousSlot({
   page,
   active,
   size,
-  gap,
   onDecoded,
   register,
 }: {
   page: PositionedPage;
   active: boolean;
   size?: Dimensions;
-  gap: boolean;
   onDecoded: (size: Dimensions) => void;
   register: (index: number, element: HTMLDivElement | null) => void;
 }) {
@@ -844,7 +735,7 @@ function ContinuousSlot({
   );
   // Keep the measured aspect ratio when the decoded image is released offscreen.
   return (
-    <div ref={ref} data-page={page.ordinal} className={gap ? "pb-4" : ""}>
+    <div ref={ref} data-page={page.ordinal}>
       <div
         style={{
           aspectRatio: dimensions
@@ -907,39 +798,52 @@ function PageImage({
   const [attempt, setAttempt] = useState(0);
   if (image.isPending || image.isFetching)
     return (
-      <p role="status" className="p-8">
+      <div
+        role="status"
+        className="reader-wait"
+        style={{ height: height ? height - 16 : undefined }}
+      >
+        <i className="reader-spinner" />
         Loading page {page.ordinal + 1}…
-      </p>
+      </div>
     );
   if (image.error || decodeError)
     return (
-      <div role="alert" className="p-6">
+      <div
+        role="alert"
+        className="reader-failed"
+        style={{ height: height ? height - 16 : undefined }}
+      >
+        <h3>Page {page.ordinal + 1} did not load</h3>
         <p>
           {decodeError
-            ? "This image could not be decoded. Reading progress was not advanced."
-            : errorText(image.error)}
+            ? "The picture is damaged. Your place in the chapter was not changed."
+            : readerError(image.error)}
         </p>
-        <button
-          className="btn btn-sm mt-3"
-          onClick={() => {
-            images.invalidate(page.handle);
-            setDecodeError(false);
-            setAttempt((old) => old + 1);
-            void image.refetch();
-          }}
-        >
-          Retry image
-        </button>
-        {reloadChapter && (
-          <button className="btn btn-sm mt-3 ml-2" onClick={reloadChapter}>
-            Refresh chapter
+        <div className="player-actions">
+          <button
+            type="button"
+            data-main=""
+            onClick={() => {
+              images.invalidate(page.handle);
+              setDecodeError(false);
+              setAttempt((old) => old + 1);
+              void image.refetch();
+            }}
+          >
+            Retry image
           </button>
-        )}
-        {changeSource && (
-          <button className="btn btn-sm mt-3 ml-2" onClick={changeSource}>
-            Change source
-          </button>
-        )}
+          {reloadChapter && (
+            <button type="button" onClick={reloadChapter}>
+              Refresh chapter
+            </button>
+          )}
+          {changeSource && (
+            <button type="button" onClick={changeSource}>
+              Change source
+            </button>
+          )}
+        </div>
       </div>
     );
   const maxHeight = height

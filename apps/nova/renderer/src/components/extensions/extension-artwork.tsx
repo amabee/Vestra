@@ -25,10 +25,7 @@ export function ExtensionArtwork({
     .join("")
     .toUpperCase();
   return (
-    <div
-      aria-hidden="true"
-      className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-primary/15 bg-primary/10 text-xl font-semibold text-primary"
-    >
+    <div aria-hidden="true" className="extension-art">
       {url && failed !== url ? (
         <img
           src={url}
@@ -36,7 +33,6 @@ export function ExtensionArtwork({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          className="size-full object-contain p-2"
           onError={() => setFailed(url)}
         />
       ) : (

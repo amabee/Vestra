@@ -1,0 +1,181 @@
+/* Downloads. Panels, buttons and dialogs live in styles/controls.css. */
+
+.downloads-page {
+  padding-bottom: 5rem;
+}
+.downloads-page > .cine-heading {
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+main:has(> .downloads-page) {
+  scrollbar-gutter: stable;
+}
+.downloads-body {
+  margin-top: 2rem;
+  padding-inline: var(--cine-gutter);
+}
+.downloads-body > .downloads-connect {
+  margin-top: 2.25rem;
+}
+.cine-page.downloads-page .ui-group-head h2 {
+  font: 640 1.375rem/1.3 var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.downloads-none {
+  color: var(--cine-quiet);
+}
+.downloads-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.downloads-facts > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.download {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+}
+.download + .download {
+  border-top: 1px solid var(--line);
+}
+.download > .ui-copy {
+  flex: 1;
+}
+.download > :is(.btn, .ui-actions) {
+  flex-shrink: 0;
+}
+.cine-page .download h3 {
+  font: 600 1rem/1.4 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.download-kind {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+}
+.download-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 0.6rem;
+}
+.download-progress progress {
+  position: static;
+  flex: 1;
+  width: auto;
+}
+.download-progress progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--color-base-content) 16%, transparent);
+}
+.download-progress progress::-webkit-progress-value {
+  background: var(--color-base-content);
+}
+.download-progress span {
+  width: 2.75rem;
+  font-size: 0.875rem;
+  font-weight: 580;
+  text-align: end;
+}
+.download .ui-more {
+  margin-top: 0.35rem;
+}
+.download-files {
+  margin-top: 0.4rem;
+}
+.download-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+}
+.download-files li + li {
+  border-top: 1px solid var(--line);
+}
+.download-files span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.download-files em {
+  flex-shrink: 0;
+  color: var(--color-warning);
+  font-size: 0.875rem;
+  font-style: normal;
+}
+
+.downloads-empty {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+}
+.downloads-empty img {
+  width: 8rem;
+  height: 8rem;
+  object-fit: contain;
+}
+.downloads-empty .ui-empty {
+  padding-bottom: 1.5rem;
+}
+.downloads-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+.downloads-connect > .ui-copy {
+  flex: 1 1 18rem;
+}
+
+.torrent-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem) auto;
+  align-items: end;
+  gap: 0.75rem;
+}
+.cine-page.cine-controls .torrent-search :is(.input, .select) {
+  width: 100%;
+}
+.torrent-results li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+}
+.torrent-results li + li {
+  border-top: 1px solid var(--line);
+}
+.torrent-results .ui-copy {
+  display: grid;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.torrent-results .btn {
+  flex-shrink: 0;
+}
+
+@media (max-width: 44rem) {
+  .download {
+    flex-wrap: wrap;
+  }
+  .download > .ui-copy {
+    flex-basis: 60%;
+  }
+  .torrent-search {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .torrent-search label {
+    width: 100%;
+  }
+}

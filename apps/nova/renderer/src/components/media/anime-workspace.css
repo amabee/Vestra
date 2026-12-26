@@ -273,7 +273,7 @@
   justify-content: space-between;
 }
 .anime-hub-feedback :is(button, a),
-.anime-workspace [role="alert"] > button {
+.anime-workspace [role="alert"]:not(.anime-hub-empty) > button {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.25em;

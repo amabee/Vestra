@@ -1,51 +1,54 @@
-import { Link } from "react-router";
-import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
-import { SourceHealthPanel } from "@/components/settings/source-health";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  extensionKinds,
-  matchesExtensionCategory,
-  type CategorizedExtension,
-} from "@/lib/extension-category";
+  FolderOpen,
+  Plus,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import { Link } from "react-router";
+import { PERMISSION_DESCRIPTORS } from "@vestra/extension-host/permissions";
+import {
+  extensionSupport,
+  extensionTypeSchema,
+  healthOf,
+} from "@vestra/provider-sdk/marketplace";
+import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
+import {
+  PlaybackFailure,
+  playbackIssue,
+} from "../../../shared/playback-errors";
+import type { RemoteSourcePlan } from "../../../shared/sources";
 import {
   ExtensionArtwork,
   extensionDescription,
 } from "@/components/extensions/extension-artwork";
-import { RemoteSourceReview } from "@/components/sources/remote-source";
-import type { RemoteSourcePlan } from "../../../shared/sources";
+import {
+  ExtensionFact,
+  ExtensionRow,
+  ExtensionRowsLoading,
+} from "@/components/extensions/extension-row";
 import { ProviderExtensions } from "@/components/extensions/provider-extensions";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PERMISSION_DESCRIPTORS } from "@vestra/extension-host/permissions";
-import {
-  EXTENSION_TYPE_LABEL,
-  extensionTypeSchema,
-  extensionSupport,
-  healthOf,
-  isPinnedRef,
-} from "@vestra/provider-sdk/marketplace";
-import {
-  AlertTriangle,
-  FolderOpen,
-  Loader2,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  X,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-
-import {
-  Notice,
-  Page,
-  PageHeader,
-  SectionRule,
-} from "@/components/layout/page";
+import { RemoteSourceReview } from "@/components/sources/remote-source";
+import { Dialog } from "@/components/ui/dialog";
+import { MoreMenu } from "@/components/ui/more-menu";
 import {
   bridge,
   type BrowseEntry,
   type InstallCandidate,
   type InstallPlan,
 } from "@/lib/bridge";
+import {
+  extensionKinds,
+  matchesExtensionCategory,
+  type CategorizedExtension,
+} from "@/lib/extension-category";
+import "@/styles/controls.css";
+import "./extensions.css";
 
 /** Matches the marker the main process puts on a folder install. */
 const LOCAL_UNPACKED = "local:unpacked";
@@ -59,52 +62,37 @@ function folderOf(manifestPath: string): string {
   return cut > 0 ? manifestPath.slice(0, cut) : manifestPath;
 }
 
-/** One heading on the Installed and Available tabs, with its entries. */
-type KindGroup<T> = { label: string; items: T[] };
+const CATEGORIES = [
+  ["onlinestream-provider", "Anime"],
+  ["manga-provider", "Manga"],
+  ["movie", "Films"],
+  ["tv", "TV shows"],
+  ["plugin", "Plugins"],
+  ["other", "Other"],
+] as const;
 
-/**
- * Splits entries into Anime streaming, Manga and Other, the same split the
- * Providers tab uses. Empty groups are left out, so Other only shows when a
- * plugin or torrent entry exists.
- */
-function splitByKind<T extends CategorizedExtension>(
-  entries: T[],
-): KindGroup<T>[] {
-  const isAnime = (type: string) => type === "onlinestream-provider";
-  const isManga = (type: string) => type === "manga-provider";
-  const isPlugin = (entry: CategorizedExtension) =>
-    entry.manifest ? entry.manifest.role === "plugin" : entry.type === "plugin";
-  return [
-    {
-      label: "Anime streaming",
-      items: entries.filter((entry) => isAnime(entry.type)),
+/** Each entry goes under the first heading it fits, so none shows up twice. */
+function splitByKind<T extends CategorizedExtension>(entries: T[]) {
+  const labelOf = (entry: T) => {
+    if (matchesExtensionCategory(entry, "plugin")) return "Plugins";
+    if (entry.type === "onlinestream-provider") return "Anime";
+    if (entry.type === "manga-provider") return "Manga";
+    return extensionKinds(entry).some(
+      (kind) => kind === "movie" || kind === "tv",
+    )
+      ? "Films and TV shows"
+      : "Other";
+  };
+  return ["Anime", "Manga", "Films and TV shows", "Plugins", "Other"].flatMap(
+    (label) => {
+      const items = entries.filter((entry) => labelOf(entry) === label);
+      return items.length ? [{ label, items }] : [];
     },
-    {
-      label: "Manga",
-      items: entries.filter((entry) => isManga(entry.type)),
-    },
-    {
-      label: "Movies & series",
-      items: entries.filter((entry) =>
-        extensionKinds(entry).some((k) => k === "movie" || k === "tv"),
-      ),
-    },
-    {
-      label: "Plugins",
-      items: entries.filter(isPlugin),
-    },
-    {
-      label: "Other",
-      items: entries.filter(
-        (entry) =>
-          !isPlugin(entry) &&
-          !isAnime(entry.type) &&
-          !isManga(entry.type) &&
-          !extensionKinds(entry).some((k) => k === "movie" || k === "tv"),
-      ),
-    },
-  ].filter((group) => group.items.length > 0);
+  );
 }
+
+const plural = (count: number, one: string) =>
+  `${count} ${one}${count === 1 ? "" : "s"}`;
 
 /**
  * Extensions.
@@ -133,11 +121,8 @@ export function ExtensionsRoute() {
   const [providerReview, setProviderReview] = useState<RemoteSourcePlan | null>(
     null,
   );
-  const reviewRegion = useRef<HTMLDivElement>(null);
+  const [adding, setAdding] = useState(false);
   const [tab, setTab] = useState<ExtensionTab>("installed");
-  useEffect(() => {
-    if (providerReview) reviewRegion.current?.focus();
-  }, [providerReview?.token]);
   const managed = useQuery({
     queryKey: ["managed-sources"],
     queryFn: bridge.sources.list,
@@ -168,6 +153,11 @@ export function ExtensionsRoute() {
     queryFn: () => bridge.extensions.browse(),
     enabled: registries.isSuccess,
   });
+  const health = useQuery({
+    queryKey: ["source-health"],
+    queryFn: bridge.app.sourceHealth,
+    staleTime: 15000,
+  });
   const artworkById = new Map(
     browse.data?.entries.map(({ id, icon }) => [id, icon]),
   );
@@ -175,6 +165,7 @@ export function ExtensionsRoute() {
   const refresh = () => {
     for (const queryKey of [
       ["extensions"],
+      ["source-health"],
       ["managed-sources"],
       ["manga"],
       ["anime-sources"],
@@ -196,6 +187,9 @@ export function ExtensionsRoute() {
       bridge.extensions.prepare(candidate),
     onSuccess: (review) => {
       setInstalledMessage("");
+      setAdding(false);
+      setManifestUrl("");
+      install.reset();
       installProvider.reset();
       if (review.kind === "provider") {
         setReviewing(null);
@@ -213,7 +207,7 @@ export function ExtensionsRoute() {
     onSuccess: () => {
       setProviderReview(null);
       setInstalledMessage(
-        "Provider installed. It is ready in Compatibility and your library source menu.",
+        "Source installed. You can now pick it when you watch or read.",
       );
       setTab("providers");
       refresh();
@@ -239,6 +233,8 @@ export function ExtensionsRoute() {
     mutationFn: () => bridge.extensions.pickUnpacked(),
     onSuccess: (plan) => {
       if (plan) {
+        setAdding(false);
+        installUnpacked.reset();
         setProviderReview(null);
         setReviewing(plan);
       }
@@ -301,533 +297,588 @@ export function ExtensionsRoute() {
       .toLowerCase()
       .includes(search.trim().toLowerCase()) &&
     matchesExtensionCategory(entry, kind);
+  const listed: (CategorizedExtension & { name: string; id: string })[] =
+    (tab === "installed" ? installed.data : browse.data?.entries) ?? [];
   const installedGroups = splitByKind((installed.data ?? []).filter(matches));
   const availableGroups = splitByKind(
     (browse.data?.entries ?? []).filter(matches),
   );
-  const installing =
+  const filtering = tab === "installed" || tab === "available";
+  const updates = checkUpdates.data ?? [];
+  const ready = updates.filter((row) => row.status === "available");
+  const unchecked = updates.filter((row) => row.status === "error").length;
+  const failure =
+    checkUpdates.error ??
+    prepareUpdate.error ??
+    toggle.error ??
+    uninstall.error;
+  const busy =
     prepare.isPending ||
     installProvider.isPending ||
     install.isPending ||
     installUnpacked.isPending;
+  // The filter pills belong to one list; a kind it lacks would show nothing.
+  useEffect(() => setKind("all"), [tab]);
 
   return (
-    <Page>
-      <PageHeader
-        eyebrow="System"
-        title="Extensions"
-        lead="Find a source, review its permissions, and install. Your sources appear in the matching anime, manga, movie or series library."
-      />
-
-      <section
-        aria-label="Extension updates"
-        className="mt-6 rounded-box border rule p-4"
-      >
-        <button
-          className="btn btn-sm"
-          disabled={checkUpdates.isPending || applyUpdate.isPending}
-          onClick={() => checkUpdates.mutate()}
-        >
-          <RefreshCw
-            className={
-              checkUpdates.isPending ? "size-4 animate-spin" : "size-4"
-            }
-          />
-          {checkUpdates.isPending ? "Checking updates…" : "Check for updates"}
-        </button>
-        <p className="meta mt-2">
-          Checks installed extensions and compatibility sources. Each update
-          needs review before it is applied.
-        </p>
-        {checkUpdates.error && (
-          <p role="alert" className="mt-2 text-sm text-error">
-            {checkUpdates.error.message}
-          </p>
-        )}
-        {prepareUpdate.error && (
-          <p role="alert" className="mt-2 text-sm text-error">
-            {prepareUpdate.error.message}
-          </p>
-        )}
-        {checkUpdates.data?.length === 0 && (
-          <p className="meta mt-2">No extensions installed.</p>
-        )}
-        {checkUpdates.data?.map((row) => (
-          <div
-            key={`${row.kind}:${row.id}`}
-            className="mt-3 flex flex-wrap items-center gap-3 border-t rule pt-3 text-sm"
+    <div className="cine-page cine-controls extensions-page">
+      <header className="cine-heading extensions-heading">
+        <h1>Extensions</h1>
+        <div className="ui-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={checkUpdates.isPending || applyUpdate.isPending}
+            onClick={() => {
+              setInstalledMessage("");
+              prepareUpdate.reset();
+              checkUpdates.mutate();
+            }}
           >
-            <span className="font-medium">{row.name}</span>
-            <span>
-              v{row.currentVersion}
-              {row.status === "available" ? ` → v${row.version}` : ""}
-            </span>
-            <span
-              className={
-                row.status === "error" ? "text-error" : "text-base-content/60"
-              }
-            >
-              {row.message}
-            </span>
-            {row.status === "available" && (
+            <RefreshCw
+              className={checkUpdates.isPending ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
+            {checkUpdates.isPending ? "Checking updates…" : "Check for updates"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              prepare.reset();
+              pickUnpacked.reset();
+              setAdding(true);
+            }}
+          >
+            <Plus aria-hidden="true" />
+            Add extension
+          </button>
+        </div>
+      </header>
+
+      <div className="extensions-bar">
+        <ExtensionTabs
+          tab={tab}
+          onChange={setTab}
+          counts={{
+            providers: managed.data?.length,
+            installed: installed.data?.length,
+            available: browse.data?.entries.length,
+            registries: registries.data?.length,
+          }}
+        />
+        {filtering && (
+          <div className="ui-search">
+            <Search size={17} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search extensions"
+              placeholder="Search extensions"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") setSearch("");
+              }}
+            />
+            {search && (
               <button
-                className="btn btn-sm"
-                disabled={prepareUpdate.isPending || applyUpdate.isPending}
-                onClick={() =>
-                  row.kind === "sdk"
-                    ? prepareUpdate.mutate(row.id)
-                    : setTab("providers")
-                }
+                type="button"
+                aria-label="Clear search"
+                onClick={(event) => {
+                  setSearch("");
+                  event.currentTarget.parentElement
+                    ?.querySelector("input")
+                    ?.focus();
+                }}
               >
-                {row.kind === "sdk" ? "Review update" : "Open Compatibility"}
+                <X size={16} aria-hidden="true" />
               </button>
             )}
           </div>
-        ))}
-      </section>
-
-      <details className="mt-6 rounded-box border rule p-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          Source health and recent playback
-        </summary>
-        <div className="mt-4">
-          <SourceHealthPanel />
-        </div>
-      </details>
-
-      <section
-        aria-label="Add extension"
-        className="mt-6 rounded-box border rule bg-base-200/40 p-4 sm:p-5"
-      >
-        <h2 className="font-serif text-xl">Add an extension</h2>
-        <p className="mt-1 text-sm text-base-content/60">
-          Paste a manifest link or choose a folder. Vestra detects the format
-          for you.
-        </p>
-        <form
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
-          onSubmit={(event) => {
-            event.preventDefault();
-            prepare.mutate(manifestUrl.trim());
-          }}
-        >
-          <label className="sr-only" htmlFor="extension-manifest-url">
-            Extension manifest URL
-          </label>
-          <input
-            id="extension-manifest-url"
-            type="url"
-            required
-            maxLength={4096}
-            value={manifestUrl}
-            onChange={(event) => setManifestUrl(event.target.value)}
-            placeholder="https://example.org/manifest.json"
-            className="input input-bordered h-10 min-w-0 shrink-0 sm:flex-1"
-          />
-          <button
-            className="btn btn-primary"
-            disabled={installing || !manifestUrl.trim()}
-          >
-            {prepare.isPending ? "Checking…" : "Review installation"}
-          </button>
-        </form>
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
-          <button
-            type="button"
-            className="flex items-center gap-1.5 hover:text-primary disabled:opacity-40"
-            disabled={installing || pickUnpacked.isPending}
-            onClick={() => pickUnpacked.mutate()}
-          >
-            <FolderOpen className="size-4" />
-            {pickUnpacked.isPending ? "Opening…" : "Choose extension folder"}
-          </button>
-          <button
-            type="button"
-            className="text-base-content/60 hover:text-primary"
-            onClick={() => setTab("available")}
-          >
-            Browse sources
-          </button>
-          <button
-            type="button"
-            className="text-base-content/60 hover:text-primary"
-            onClick={() => setTab("providers")}
-          >
-            Import a provider script
-          </button>
-        </div>
-        {prepare.error && (
-          <p role="alert" className="mt-3 text-sm text-error">
-            {prepare.error.message}
-          </p>
         )}
-        {pickUnpacked.error && (
-          <p role="alert" className="mt-3 text-sm text-error">
-            {pickUnpacked.error.message}
-          </p>
-        )}
-        {installedMessage && (
-          <p role="status" className="mt-3 text-sm text-success">
-            {installedMessage}
-          </p>
-        )}
-      </section>
-
-      {providerReview && (
-        <div
-          ref={reviewRegion}
-          tabIndex={-1}
-          role="region"
-          aria-label="Review extension installation"
-          className="mt-8"
-        >
-          <RemoteSourceReview
-            key={providerReview.token}
-            plan={providerReview}
-            busy={installProvider.isPending}
-            onCancel={() => setProviderReview(null)}
-            onApply={(hosts) =>
-              installProvider.mutate({ token: providerReview.token, hosts })
-            }
-          />
-          {installProvider.error && (
-            <p role="alert" className="text-error">
-              {installProvider.error.message}
-            </p>
-          )}
-        </div>
-      )}
-      <ExtensionTabs
-        tab={tab}
-        onChange={setTab}
-        counts={{
-          providers: managed.data?.length,
-          installed: installed.data?.length,
-          available: browse.data?.entries.length,
-          registries: registries.data?.length,
-        }}
-      />
-
-      {(tab === "installed" || tab === "available") && (
-        <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-          <input
-            id="extension-search"
-            aria-label="Search extensions"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search extensions…"
-            className="input input-bordered h-10 min-w-0 shrink-0 sm:flex-1"
-          />
-          <select
-            aria-label="Extension category"
-            value={kind}
-            onChange={(event) => setKind(event.target.value)}
-            className="select select-bordered"
-          >
-            <option value="all">All categories</option>
-            <option value="onlinestream-provider">Anime</option>
-            <option value="manga-provider">Manga</option>
-            <option value="movie">Movies</option>
-            <option value="tv">Series</option>
-            <option value="plugin">Plugins</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
-      )}
-
-      <div
-        role="tabpanel"
-        id="ext-panel-providers"
-        aria-labelledby="ext-tab-providers"
-        hidden={tab !== "providers"}
-        className="mt-6"
-      >
-        <ProviderExtensions artwork={browse.data?.entries ?? []} />
       </div>
 
-      <div
-        role="tabpanel"
-        id="ext-panel-installed"
-        aria-labelledby="ext-tab-installed"
-        hidden={tab !== "installed"}
-        className="mt-6"
-      >
-        <section>
-          <SectionRule label="Installed" count={installed.data?.length} />
-
-          {(installed.data ?? []).length === 0 ? (
-            <Notice
-              title="Nothing installed"
-              body="Load a Vestra extension folder, or add a registry to browse extensions. Existing provider scripts are managed in Compatibility."
-            />
-          ) : (
-            <div className="space-y-6">
-              {installedGroups.length === 0 && (
-                <Notice
-                  title="No matching extensions"
-                  body="Try another name or category."
-                />
+      <div className="extensions-body">
+        {installedMessage && (
+          <div role="status" className="cine-notice">
+            {installedMessage}
+          </div>
+        )}
+        {failure && (
+          <p role="alert" className="cine-notice extensions-failed">
+            {failure.message}
+          </p>
+        )}
+        {checkUpdates.data && !checkUpdates.isPending && (
+          <div role="status" className="cine-notice">
+            {updates.length === 0
+              ? "No extensions installed yet, so there is nothing to update."
+              : ready.length
+                ? `${plural(ready.length, "update")} ready: ${ready.map((row) => row.name).join(", ")}.`
+                : unchecked === updates.length
+                  ? "Vestra could not check for updates."
+                  : unchecked
+                    ? "Everything else is up to date."
+                    : "Everything is up to date."}
+            {unchecked > 0 && unchecked < updates.length && (
+              <span className="cine-quiet">
+                {plural(unchecked, "extension")} could not be checked.
+              </span>
+            )}
+            {tab !== "providers" &&
+              ready.some((row) => row.kind === "provider") && (
+                <button
+                  type="button"
+                  className="cine-link"
+                  onClick={() => setTab("providers")}
+                >
+                  Open Compatibility
+                </button>
               )}
-              {installedGroups.map((group) => (
-                <div key={group.label}>
-                  <SectionRule label={group.label} count={group.items.length} />
-                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                    {group.items.map((entry) => (
-                      <article
-                        key={entry.id}
-                        className="flex min-h-80 flex-col gap-4 rounded-box border rule bg-base-200/40 p-5"
-                      >
-                        <ExtensionArtwork
-                          name={entry.name}
-                          icon={
-                            entry.manifest.icon || artworkById.get(entry.id)
-                          }
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span
-                              title={
-                                runningIds.has(entry.id)
-                                  ? "Running"
-                                  : "Not running"
-                              }
-                              className={`size-1.5 shrink-0 rounded-full ${
-                                runningIds.has(entry.id)
-                                  ? "bg-success"
-                                  : "bg-base-content/25"
-                              }`}
-                            />
-                            <p className="truncate text-sm">{entry.name}</p>
-                            <span className="meta">v{entry.version}</span>
-                            {entry.driftDetectedAt ? (
-                              <span className="meta flex items-center gap-1 text-warning">
-                                <AlertTriangle className="size-3" />
-                                code changed
-                              </span>
-                            ) : null}
-                          </div>
+            {tab !== "installed" && ready.some((row) => row.kind === "sdk") && (
+              <button
+                type="button"
+                className="cine-link"
+                onClick={() => setTab("installed")}
+              >
+                Open Installed
+              </button>
+            )}
+          </div>
+        )}
 
-                          <p className="mt-2 text-sm text-base-content/60">
-                            {extensionDescription(
-                              entry.manifest.description,
-                              entry.type,
-                            )}
-                          </p>
-                          {entry.manifest.author && (
-                            <p className="meta mt-2">
-                              By {entry.manifest.author}
-                            </p>
-                          )}
-                          <p className="filename truncate">{entry.id}</p>
+        {filtering && listed.length > 0 && (
+          <div
+            className="cine-pills"
+            role="group"
+            aria-label="Extension category"
+          >
+            {[["all", "All"] as const, ...CATEGORIES]
+              .filter(([id]) =>
+                listed.some((entry) => matchesExtensionCategory(entry, id)),
+              )
+              .map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="cine-pill-toggle"
+                  aria-pressed={kind === id}
+                  onClick={() => setKind(id)}
+                >
+                  {label}
+                </button>
+              ))}
+          </div>
+        )}
+
+        <TabPanel id="providers" tab={tab}>
+          <ProviderExtensions
+            artwork={browse.data?.entries ?? []}
+            updates={updates.filter((row) => row.kind === "provider")}
+          />
+        </TabPanel>
+
+        <TabPanel id="installed" tab={tab}>
+          {installed.isPending && <ExtensionRowsLoading />}
+          {installed.error && (
+            <p role="alert" className="cine-notice">
+              Could not read your extensions.
+              <button
+                type="button"
+                className="cine-link"
+                onClick={() => void installed.refetch()}
+              >
+                Try again
+              </button>
+            </p>
+          )}
+          {installed.data?.length === 0 && (
+            <div className="ui-empty">
+              <h2>No extensions yet</h2>
+              <p>
+                Extensions give Vestra places to stream anime, films and shows,
+                or to read manga. You review what each one may do before it is
+                installed.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setTab("available")}
+              >
+                Browse extensions
+              </button>
+            </div>
+          )}
+          {!!installed.data?.length && installedGroups.length === 0 && (
+            <NoMatches
+              onReset={() => {
+                setSearch("");
+                setKind("all");
+              }}
+            />
+          )}
+          {installedGroups.map((group) => (
+            <section
+              key={group.label}
+              aria-label={group.label}
+              className="extension-group"
+            >
+              <h2>{group.label}</h2>
+              <ul className="ui-panel extension-list">
+                {group.items.map((entry) => {
+                  const enabled = entry.enabled !== false;
+                  const update = updates.find(
+                    (row) => row.kind === "sdk" && row.id === entry.id,
+                  );
+                  const last = health.data?.find(
+                    (row) => row.id === `ext-${entry.id}`,
+                  )?.observation;
+                  const problem = entry.driftDetectedAt
+                    ? "Its published code has changed since you installed it. Check for updates to review it."
+                    : enabled && running.data && !runningIds.has(entry.id)
+                      ? "Turned on, but not running. Turn it off and on again."
+                      : update?.status === "error"
+                        ? `Could not check for updates. ${update.message}`
+                        : enabled && last?.state === "failed"
+                          ? `Last stream failed. ${
+                              playbackIssue(
+                                new PlaybackFailure(last.code ?? "unknown"),
+                              ).message
+                            }`
+                          : undefined;
+                  const permissions = entry.grant.granted.map(
+                    (permission) =>
+                      PERMISSION_DESCRIPTORS[permission]?.title ?? permission,
+                  );
+                  return (
+                    <ExtensionRow
+                      key={entry.id}
+                      name={entry.name}
+                      icon={entry.manifest.icon || artworkById.get(entry.id)}
+                      version={entry.version}
+                      description={extensionDescription(
+                        entry.manifest.description,
+                        entry.type,
+                      )}
+                      problem={problem}
+                      enabled={enabled}
+                      switching={
+                        toggle.isPending && toggle.variables.id === entry.id
+                      }
+                      onSwitch={(next) =>
+                        toggle.mutate({ id: entry.id, enabled: next })
+                      }
+                      update={
+                        update?.status === "available" && (
+                          <button
+                            type="button"
+                            className="btn"
+                            disabled={
+                              prepareUpdate.isPending || applyUpdate.isPending
+                            }
+                            onClick={() => prepareUpdate.mutate(entry.id)}
+                          >
+                            Update to {update.version}
+                          </button>
+                        )
+                      }
+                      menu={
+                        <MoreMenu
+                          label={`More options for ${entry.name}`}
+                          className="cine-tool"
+                        >
                           {entry.manifest.role === "plugin" &&
                             runningIds.has(entry.id) && (
                               <Link
-                                className="btn btn-ghost btn-sm mt-3"
                                 to={`/plugins?plugin=${encodeURIComponent(entry.id)}`}
+                                data-close
                               >
                                 Open plugin
                               </Link>
                             )}
+                          <button
+                            type="button"
+                            data-close
+                            disabled={
+                              prepareUpdate.isPending || applyUpdate.isPending
+                            }
+                            onClick={() => {
+                              setInstalledMessage("");
+                              prepareUpdate.mutate(entry.id);
+                            }}
+                          >
+                            Check for updates
+                          </button>
+                          <button
+                            type="button"
+                            data-close
+                            disabled={uninstall.isPending}
+                            onClick={() => uninstall.mutate(entry.id)}
+                          >
+                            Uninstall
+                          </button>
+                        </MoreMenu>
+                      }
+                      details={
+                        <>
+                          {entry.manifest.author && (
+                            <ExtensionFact label="Made by">
+                              {entry.manifest.author}
+                            </ExtensionFact>
+                          )}
+                          <ExtensionFact label="Allowed to">
+                            {permissions.length
+                              ? permissions.join(", ")
+                              : "Nothing extra"}
+                          </ExtensionFact>
+                          {entry.grant.allowedHosts.length > 0 && (
+                            <ExtensionFact label="Websites">
+                              {entry.grant.allowedHosts.join(", ")}
+                            </ExtensionFact>
+                          )}
+                          <ExtensionFact label="ID">{entry.id}</ExtensionFact>
+                        </>
+                      }
+                    />
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </TabPanel>
 
-                          <p className="meta mt-1 break-words">
-                            {entry.grant.granted.length === 0
-                              ? "No permissions"
-                              : entry.grant.granted.join(" · ")}
-                            {entry.grant.allowedHosts.length > 0
-                              ? ` · ${entry.grant.allowedHosts.join(", ")}`
-                              : ""}
-                          </p>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={toggle.isPending}
-                          className="btn btn-sm"
-                          onClick={() =>
-                            toggle.mutate({
-                              id: entry.id,
-                              enabled: entry.enabled === false,
-                            })
-                          }
-                        >
-                          {entry.enabled === false ? "Enable" : "Disable"}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          disabled={
-                            prepareUpdate.isPending || applyUpdate.isPending
-                          }
-                          onClick={() => prepareUpdate.mutate(entry.id)}
-                        >
-                          Check for updates
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={`Uninstall ${entry.name}`}
-                          disabled={uninstall.isPending}
-                          onClick={() => uninstall.mutate(entry.id)}
-                          className="grid size-8 shrink-0 place-items-center rounded-field text-base-content/40 transition-colors hover:bg-error hover:text-error-content"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
-                      </article>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {toggle.error && (
-            <p role="alert" className="mt-3 text-sm text-error">
-              {toggle.error.message}
-            </p>
-          )}
-          {uninstall.error ? (
-            <p className="mt-3 text-xs text-error">
-              {(uninstall.error as Error).message}
-            </p>
-          ) : null}
-        </section>
-      </div>
-
-      <div
-        role="tabpanel"
-        id="ext-panel-available"
-        aria-labelledby="ext-tab-available"
-        hidden={tab !== "available"}
-        className="mt-6"
-      >
-        <section>
-          <SectionRule
-            label="Available"
-            count={browse.data?.entries.length}
-            trailing={
+        <TabPanel id="available" tab={tab}>
+          {browse.error ? (
+            <div role="alert" className="cine-notice">
+              Could not load extensions. {(browse.error as Error).message}
               <button
                 type="button"
-                className="btn btn-ghost btn-xs gap-1.5"
-                disabled={browse.isFetching}
-                onClick={() => browse.refetch()}
-                aria-label="Refresh available extensions"
+                className="cine-link"
+                onClick={() => void browse.refetch()}
               >
-                <RefreshCw
-                  className={`size-3.5 ${browse.isFetching ? "animate-spin" : ""}`}
-                />
-                Refresh
+                Try again
               </button>
-            }
-          />
-
-          {(registries.data ?? []).length === 0 &&
-          !browse.data?.entries.length &&
-          !browse.isFetching ? (
-            <>
+            </div>
+          ) : browse.isFetching && !browse.data ? (
+            <div role="status" className="extension-grid ui-loading">
+              <span className="sr-only">Loading extensions…</span>
+              {Array.from({ length: 8 }, (_, index) => (
+                <i key={index} />
+              ))}
+            </div>
+          ) : registries.data?.length === 0 && !browse.data?.entries.length ? (
+            <div className="ui-empty">
+              <h2>Nowhere to browse yet</h2>
+              <p>
+                A registry is a web address that lists extensions. Add one you
+                trust, or add a single extension from its link.
+              </p>
               <button
-                className="btn btn-sm mt-3"
+                type="button"
+                className="btn btn-primary"
                 onClick={() => setTab("registries")}
               >
                 Add a registry
               </button>
-              <Notice
-                title="No registry configured"
-                body="Add a registry to browse its extensions, or install directly using a manifest link above."
-              />
-            </>
-          ) : browse.error ? (
-            <Notice
-              title="Could not browse"
-              body={(browse.error as Error).message}
-            />
-          ) : (browse.data?.entries ?? []).length === 0 &&
-            !browse.isFetching ? (
-            <Notice
-              title="Nothing listed"
-              body="The registry returned no usable entries."
-            />
+            </div>
+          ) : browse.data?.entries.length === 0 ? (
+            <div className="ui-empty">
+              <h2>Nothing listed</h2>
+              <p>Your registries did not return any extensions.</p>
+              <button
+                type="button"
+                className="btn"
+                disabled={browse.isFetching}
+                onClick={() => void browse.refetch()}
+              >
+                Try again
+              </button>
+            </div>
           ) : (
-            <div className="space-y-6">
-              {availableGroups.length === 0 && (
-                <Notice
-                  title="No matching extensions"
-                  body="Try another name or category."
-                />
-              )}
-              {availableGroups.map((group) => (
-                <div key={group.label}>
-                  <SectionRule label={group.label} count={group.items.length} />
-                  <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                    {group.items.map((entry) => (
-                      <AvailableRow
-                        key={`${entry.registryUrl}:${entry.id}`}
-                        entry={entry}
-                        installed={installedIds.has(entry.id)}
-                        busy={
-                          prepare.isPending ||
-                          installProvider.isPending ||
-                          install.isPending ||
-                          installUnpacked.isPending
-                        }
-                        onReview={() =>
-                          prepare.mutate({
-                            id: entry.id,
-                            name: entry.name,
-                            version: entry.version,
-                            type: extensionTypeSchema.parse(entry.type),
-                            manifestURI: entry.manifestURI,
-                            payloadURI: entry.payloadURI,
-                            registryUrl: entry.registryUrl,
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
+            browse.data &&
+            availableGroups.length === 0 && (
+              <NoMatches
+                onReset={() => {
+                  setSearch("");
+                  setKind("all");
+                }}
+              />
+            )
+          )}
+          {prepare.error && !adding && (
+            <p role="alert" className="cine-notice extensions-failed">
+              {prepare.error.message}
+            </p>
+          )}
+          {availableGroups.map((group) => (
+            <section
+              key={group.label}
+              aria-label={group.label}
+              className="extension-group"
+            >
+              <h2>{group.label}</h2>
+              <div className="extension-grid">
+                {group.items.map((entry) => (
+                  <ExtensionCard
+                    key={`${entry.registryUrl}:${entry.id}`}
+                    entry={entry}
+                    installed={installedIds.has(entry.id)}
+                    busy={busy}
+                    opening={
+                      prepare.isPending &&
+                      typeof prepare.variables === "object" &&
+                      prepare.variables.id === entry.id &&
+                      prepare.variables.registryUrl === entry.registryUrl
+                    }
+                    onReview={() =>
+                      prepare.mutate({
+                        id: entry.id,
+                        name: entry.name,
+                        version: entry.version,
+                        type: extensionTypeSchema.parse(entry.type),
+                        manifestURI: entry.manifestURI,
+                        payloadURI: entry.payloadURI,
+                        registryUrl: entry.registryUrl,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          {browse.data && (
+            <div className="extension-note">
+              {browse.data.errors.map((problem) => (
+                <p key={problem.registryUrl} className="ui-warning">
+                  Could not load {problem.registryUrl}: {problem.message}
+                </p>
               ))}
+              {browse.data.rejected > 0 && (
+                <p className="ui-hint">
+                  {plural(browse.data.rejected, "listing")} skipped because
+                  details were missing.
+                </p>
+              )}
+              {browse.data.entries.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  aria-label="Refresh available extensions"
+                  disabled={browse.isFetching}
+                  onClick={() => void browse.refetch()}
+                >
+                  <RefreshCw
+                    className={browse.isFetching ? "animate-spin" : ""}
+                    aria-hidden="true"
+                  />
+                  Refresh list
+                </button>
+              )}
             </div>
           )}
+        </TabPanel>
 
-          {browse.data?.errors.map((problem) => (
-            <p key={problem.registryUrl} className="mt-3 text-xs text-error">
-              {problem.registryUrl}: {problem.message}
-            </p>
-          ))}
-
-          {browse.data && browse.data.rejected > 0 ? (
-            <p className="meta mt-3">
-              {browse.data.rejected} listing(s) skipped — malformed
-            </p>
-          ) : null}
-
-          {prepare.error ? (
-            <p className="mt-3 text-xs text-error">
-              {(prepare.error as Error).message}
-            </p>
-          ) : null}
-        </section>
+        <TabPanel id="registries" tab={tab}>
+          <Registries
+            urls={registries.data ?? []}
+            busy={setRegistries.isPending}
+            error={setRegistries.error as Error | null}
+            onChange={(urls) => setRegistries.mutate(urls)}
+          />
+        </TabPanel>
       </div>
 
-      <div
-        role="tabpanel"
-        id="ext-panel-registries"
-        aria-labelledby="ext-tab-registries"
-        hidden={tab !== "registries"}
-        className="mt-6"
-      >
-        <Registries
-          urls={registries.data ?? []}
-          busy={setRegistries.isPending}
-          error={setRegistries.error as Error | null}
-          onChange={(urls) => setRegistries.mutate(urls)}
+      {adding && (
+        <Dialog
+          title="Add an extension"
+          subtitle="You can check what it asks for before it is installed."
+          busy={prepare.isPending}
+          onClose={() => setAdding(false)}
+          onSubmit={() => prepare.mutate(manifestUrl.trim())}
+          footer={
+            <>
+              {(prepare.error ?? pickUnpacked.error) && (
+                <p role="alert" className="ui-error">
+                  {(prepare.error ?? pickUnpacked.error)?.message}
+                </p>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={prepare.isPending}
+                onClick={() => setAdding(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={busy || !manifestUrl.trim()}
+              >
+                {prepare.isPending ? "Checking…" : "Review installation"}
+              </button>
+            </>
+          }
+        >
+          <div className="ui-form">
+            <label>
+              Link to its manifest
+              <input
+                type="url"
+                required
+                maxLength={4096}
+                className="input"
+                value={manifestUrl}
+                onChange={(event) => setManifestUrl(event.target.value)}
+                placeholder="https://example.org/manifest.json"
+              />
+            </label>
+          </div>
+          <div>
+            <h3>Already on this computer?</h3>
+            <div className="ui-actions">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || pickUnpacked.isPending}
+                onClick={() => pickUnpacked.mutate()}
+              >
+                <FolderOpen aria-hidden="true" />
+                {pickUnpacked.isPending
+                  ? "Opening…"
+                  : "Choose extension folder"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setAdding(false);
+                  setTab("providers");
+                }}
+              >
+                Import a provider script
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {providerReview && (
+        <RemoteSourceReview
+          key={providerReview.token}
+          plan={providerReview}
+          busy={installProvider.isPending}
+          error={installProvider.error?.message}
+          onCancel={() => setProviderReview(null)}
+          onApply={(hosts) =>
+            installProvider.mutate({ token: providerReview.token, hosts })
+          }
         />
-      </div>
-
+      )}
       {updateReview && (
         <ReviewDialog
           key={updateReview.token}
           plan={updateReview.plan}
           heading="Update"
+          currentVersion={updateReview.currentVersion}
           initialGranted={updateReview.retainedPermissions}
           busy={applyUpdate.isPending}
           error={applyUpdate.error}
@@ -837,7 +888,7 @@ export function ExtensionsRoute() {
           }
         />
       )}
-      {reviewing ? (
+      {reviewing && (
         <ReviewDialog
           plan={reviewing}
           busy={install.isPending || installUnpacked.isPending}
@@ -857,38 +908,54 @@ export function ExtensionsRoute() {
             install.mutate({ candidate: reviewing.candidate, granted });
           }}
         />
-      ) : null}
-    </Page>
+      )}
+    </div>
+  );
+}
+
+function NoMatches({ onReset }: { onReset: () => void }) {
+  return (
+    <div className="ui-empty" role="status">
+      <h2>No matching extensions</h2>
+      <p>Try another name or category.</p>
+      <button type="button" className="btn" onClick={onReset}>
+        Show all
+      </button>
+    </div>
   );
 }
 
 /** The four sections of the Extensions page, shown one at a time. */
 type ExtensionTab = "providers" | "installed" | "available" | "registries";
 
-const EXTENSION_TABS: { id: ExtensionTab; label: string; hint: string }[] = [
-  {
-    id: "installed",
-    label: "Installed",
-    hint: "Vestra SDK extensions on this PC, their permissions and runtime status.",
-  },
-  {
-    id: "available",
-    label: "Browse",
-    hint: "Extensions listed by the registries you added.",
-  },
-  {
-    id: "registries",
-    label: "Registries",
-    hint: "Web addresses of the registries you trust.",
-  },
-  {
-    id: "providers",
-    label: "Compatibility",
-    hint: "Optional imports for existing anime and manga provider scripts.",
-  },
+const EXTENSION_TABS: { id: ExtensionTab; label: string }[] = [
+  { id: "installed", label: "Installed" },
+  { id: "available", label: "Browse" },
+  { id: "registries", label: "Registries" },
+  { id: "providers", label: "Compatibility" },
 ];
 
-/** Tab bar that switches between the four sections. */
+function TabPanel({
+  id,
+  tab,
+  children,
+}: {
+  id: ExtensionTab;
+  tab: ExtensionTab;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="tabpanel"
+      id={`ext-panel-${id}`}
+      aria-labelledby={`ext-tab-${id}`}
+      hidden={tab !== id}
+    >
+      {children}
+    </div>
+  );
+}
+
 function ExtensionTabs({
   tab,
   counts,
@@ -898,65 +965,41 @@ function ExtensionTabs({
   counts: Record<ExtensionTab, number | undefined>;
   onChange: (tab: ExtensionTab) => void;
 }) {
-  const current = EXTENSION_TABS.find((entry) => entry.id === tab);
-
   return (
-    <div className="mt-8">
-      <div
-        role="tablist"
-        aria-label="Extension sections"
-        className="grid grid-cols-2 gap-x-6 gap-y-3 border-b rule sm:flex"
-      >
-        {EXTENSION_TABS.map((entry) => {
-          const active = entry.id === tab;
-          const count = counts[entry.id];
-
-          return (
-            <button
-              key={entry.id}
-              id={`ext-tab-${entry.id}`}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`ext-panel-${entry.id}`}
-              tabIndex={active ? 0 : -1}
-              onKeyDown={(event) => {
-                const index = EXTENSION_TABS.findIndex(
-                  (item) => item.id === entry.id,
-                );
-                const next =
-                  event.key === "ArrowRight"
-                    ? (index + 1) % EXTENSION_TABS.length
-                    : event.key === "ArrowLeft"
-                      ? (index + EXTENSION_TABS.length - 1) %
-                        EXTENSION_TABS.length
-                      : event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? EXTENSION_TABS.length - 1
-                          : -1;
-                if (next < 0) return;
-                event.preventDefault();
-                const target = EXTENSION_TABS[next]!;
-                onChange(target.id);
-                document.getElementById(`ext-tab-${target.id}`)?.focus();
-              }}
-              onClick={() => onChange(entry.id)}
-              className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm transition-colors ${
-                active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-base-content/60 hover:text-base-content"
-              }`}
-            >
-              {entry.label}
-              {count !== undefined ? (
-                <span className="meta">{count}</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-      <p className="meta mt-3">{current?.hint}</p>
+    <div role="tablist" aria-label="Extension sections" className="ui-tabs">
+      {EXTENSION_TABS.map((entry, index) => {
+        const active = entry.id === tab;
+        const count = counts[entry.id];
+        return (
+          <button
+            key={entry.id}
+            id={`ext-tab-${entry.id}`}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            aria-controls={`ext-panel-${entry.id}`}
+            tabIndex={active ? 0 : -1}
+            onKeyDown={(event) => {
+              const count = EXTENSION_TABS.length;
+              const next = {
+                ArrowRight: (index + 1) % count,
+                ArrowLeft: (index + count - 1) % count,
+                Home: 0,
+                End: count - 1,
+              }[event.key];
+              if (next === undefined) return;
+              event.preventDefault();
+              const target = EXTENSION_TABS[next]!;
+              onChange(target.id);
+              document.getElementById(`ext-tab-${target.id}`)?.focus();
+            }}
+            onClick={() => onChange(entry.id)}
+          >
+            {entry.label}
+            {!!count && <span>{count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -974,87 +1017,92 @@ function Registries({
   onChange: (urls: string[]) => void;
 }) {
   const [draft, setDraft] = useState("");
-
   return (
-    <section>
-      <SectionRule label="Registries" count={urls.length} />
-
-      <form
-        className="mb-3 mt-4 flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const value = draft.trim();
-          if (value.length === 0) return;
-          onChange([...new Set([...urls, value])]);
-          setDraft("");
-        }}
-      >
-        <input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="https://example.com/registry.json"
-          spellCheck={false}
-          className="min-w-0 flex-1 rounded-field border rule bg-base-200/40 px-3 py-1.5 font-mono text-xs outline-none focus:border-primary/40"
-        />
-        <button
-          type="submit"
-          disabled={busy || draft.trim().length === 0}
-          className="flex items-center gap-1.5 rounded-field border border-primary/40 px-2.5 py-1.5 text-xs text-primary transition-colors hover:bg-primary hover:text-primary-content disabled:opacity-40"
-        >
-          <Plus className="size-3.5" />
-          Add
-        </button>
-      </form>
-
-      {urls.length === 0 ? (
-        <p className="meta">
-          None added. Only https addresses are accepted, and private or loopback
-          addresses are refused.
-        </p>
-      ) : (
+    <section className="ui-group" aria-label="Registries">
+      <header className="ui-group-head">
         <div>
-          {urls.map((url) => (
-            <div
-              key={url}
-              className="group flex items-center gap-3 border-b rule px-2 py-2"
-            >
-              <span
-                data-selectable
-                className="min-w-0 flex-1 truncate font-mono text-[12px] text-base-content/75"
-                title={url}
-              >
-                {url}
-              </span>
-              <button
-                type="button"
-                aria-label={`Remove ${url}`}
-                onClick={() => onChange(urls.filter((entry) => entry !== url))}
-                className="grid size-7 place-items-center rounded-field text-base-content/40 opacity-0 transition-all hover:bg-error hover:text-error-content group-hover:opacity-100"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          ))}
+          <h2>Registries</h2>
+          <p>
+            Lists of extensions on the web. Everything they offer shows up in
+            Browse, so only add ones you trust.
+          </p>
         </div>
-      )}
-
-      {error ? (
-        <p className="mt-3 text-xs text-error">{error.message}</p>
-      ) : null}
+      </header>
+      <div className="ui-panel" data-padded>
+        {urls.length > 0 && (
+          <ul className="extension-registries">
+            {urls.map((url) => (
+              <li key={url}>
+                <span data-selectable title={url}>
+                  {url}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-square"
+                  aria-label={`Remove ${url}`}
+                  title="Remove registry"
+                  disabled={busy}
+                  onClick={() =>
+                    onChange(urls.filter((entry) => entry !== url))
+                  }
+                >
+                  <Trash2 aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="extension-registry-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = draft.trim();
+            if (value.length === 0) return;
+            onChange([...new Set([...urls, value])]);
+            setDraft("");
+          }}
+        >
+          <input
+            className="input"
+            aria-label="Registry address"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="https://example.com/registry.json"
+            spellCheck={false}
+          />
+          <button
+            type="submit"
+            className={urls.length ? "btn" : "btn btn-primary"}
+            disabled={busy || draft.trim().length === 0}
+          >
+            Add registry
+          </button>
+        </form>
+        <p className="ui-hint">
+          It must start with https and be a public address.
+        </p>
+        {error && (
+          <p role="alert" className="ui-error">
+            {error.message}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
 
-/** A registry listing with a primary installation action and optional details. */
-function AvailableRow({
+/** A registry listing with one action, which opens the review step. */
+function ExtensionCard({
   entry,
   installed,
   busy,
+  opening,
   onReview,
 }: {
   entry: BrowseEntry;
   installed: boolean;
   busy: boolean;
+  opening: boolean;
   onReview: () => void;
 }) {
   const support = extensionSupport(entry);
@@ -1063,68 +1111,48 @@ function AvailableRow({
     support.supported &&
     entry.manifestURI.length > 0 &&
     !entry.tags.includes("installation-blocked");
+  const caution = !support.supported
+    ? support.reason
+    : !installable
+      ? "This listing has no install link. Ask its author to add one."
+      : health === "broken"
+        ? "Reported broken"
+        : entry.tags.includes("experimental")
+          ? "Experimental. Its website is not reachable right now."
+          : health === "deprecated"
+            ? "No longer maintained"
+            : null;
   return (
-    <article className="flex aspect-square min-h-80 w-full min-w-0 flex-col has-[details[open]]:aspect-auto rounded-box border rule bg-base-200/40 p-5 transition-colors hover:border-primary/30">
-      <div className="flex items-start justify-between gap-3">
-        <ExtensionArtwork name={entry.name} icon={entry.icon} />
-        <span className="meta rounded-selector border rule px-2 py-1">
-          {EXTENSION_TYPE_LABEL[
-            entry.type as keyof typeof EXTENSION_TYPE_LABEL
-          ] ?? entry.type}
-        </span>
+    <article className="extension-card">
+      <ExtensionArtwork name={entry.name} icon={entry.icon} />
+      <div className="ui-copy">
+        <h3 title={entry.name}>{entry.name}</h3>
+        <p className="ui-hint">
+          {entry.author ? `By ${entry.author}, ` : "Version "}
+          {entry.version}
+        </p>
       </div>
-      <h3 className="mt-4 break-words text-lg font-semibold">{entry.name}</h3>
-      <p className="meta mt-1">
-        v{entry.version}
-        {entry.author ? ` · By ${entry.author}` : ""}
-      </p>
-      <p className="mt-3 line-clamp-3 text-sm text-base-content/60">
+      <p className="extension-summary">
         {extensionDescription(entry.description, entry.type)}
       </p>
-      {entry.tags.includes("experimental") && (
-        <p className="meta mt-2 text-warning">
-          Experimental · upstream unavailable
-        </p>
-      )}
-      {health === "broken" && (
-        <p className="meta mt-2 text-error">Reported broken</p>
-      )}
-      {health === "deprecated" && (
-        <p className="meta mt-2 text-warning">Deprecated</p>
-      )}
-      {!support.supported && (
-        <p className="mt-2 text-xs text-base-content/50">{support.reason}</p>
-      )}
-      {support.supported && !installable && (
-        <p className="mt-2 text-xs text-base-content/50">
-          This listing has no manifest URL. Ask its author to publish an
-          installation manifest.
-        </p>
-      )}
-      <div className="mt-auto pt-5">
-        <button
-          type="button"
-          disabled={busy || installed || !installable}
-          onClick={onReview}
-          className="btn btn-primary w-full"
-        >
-          {installed ? "Installed" : installable ? "Install" : "Unavailable"}
-        </button>
-        <details className="mt-2 text-center text-xs text-base-content/60">
-          <summary className="cursor-pointer rounded-field py-2 hover:text-primary">
-            Review
-          </summary>
-          <div className="mt-2 rounded-field border rule p-3 text-left">
-            <p>{extensionDescription(entry.description, entry.type)}</p>
-            <p className="mt-2 break-all">ID: {entry.id}</p>
-            <p className="mt-1 break-all">Registry: {entry.registryUrl}</p>
-            <p className="mt-2">
-              Install opens the manifest and permissions review before any
-              extension is enabled.
-            </p>
-          </div>
-        </details>
-      </div>
+      <footer>
+        {caution && <p className="ui-warning">{caution}</p>}
+        {installed ? (
+          <span className="extension-installed">Installed</span>
+        ) : (
+          installable && (
+            <button
+              type="button"
+              className="btn"
+              aria-label={`Install ${entry.name}`}
+              disabled={busy}
+              onClick={onReview}
+            >
+              {opening ? "Checking…" : "Install"}
+            </button>
+          )
+        )}
+      </footer>
     </article>
   );
 }
@@ -1138,6 +1166,7 @@ function AvailableRow({
 function ReviewDialog({
   plan,
   heading = "Install",
+  currentVersion,
   initialGranted = [],
   busy,
   error,
@@ -1145,7 +1174,8 @@ function ReviewDialog({
   onInstall,
 }: {
   plan: InstallPlan;
-  heading?: string;
+  heading?: "Install" | "Update";
+  currentVersion?: string;
   initialGranted?: string[];
   busy: boolean;
   error: Error | null;
@@ -1153,135 +1183,134 @@ function ReviewDialog({
   onInstall: (granted: string[]) => void;
 }) {
   const [granted, setGranted] = useState<string[]>(initialGranted);
-
   const toggle = (permission: string) =>
     setGranted((current) =>
       current.includes(permission)
         ? current.filter((entry) => entry !== permission)
         : [...current, permission],
     );
-
+  const { manifest } = plan;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6 backdrop-blur-sm">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${heading} ${plan.manifest.name}`}
-        className="max-h-full w-full max-w-xl overflow-y-auto rounded-box border rule bg-base-100 p-6 shadow-2xl"
-      >
-        <p className="meta">{heading}</p>
-        <h2 className="mt-1 font-serif text-display-sm">
-          {plan.manifest.name}
-        </h2>
-        <p className="filename mt-1">
-          {plan.manifest.id} · v{plan.manifest.version}
-        </p>
-
-        <div className="mt-4 flex items-center gap-2">
-          {plan.pinned ? (
-            <span className="meta flex items-center gap-1 text-success">
-              <ShieldCheck className="size-3.5" />
-              pinned to a fixed commit
-            </span>
-          ) : (
-            <span className="meta flex items-center gap-1 text-warning">
-              <AlertTriangle className="size-3.5" />
-              served from a branch
-            </span>
+    <Dialog
+      title={`${heading} ${manifest.name}`}
+      art={<ExtensionArtwork name={manifest.name} icon={manifest.icon} />}
+      subtitle={
+        currentVersion
+          ? `Version ${currentVersion} to ${manifest.version}`
+          : `Version ${manifest.version}${manifest.author ? `, by ${manifest.author}` : ""}`
+      }
+      busy={busy}
+      onClose={onCancel}
+      footer={
+        <>
+          {error && (
+            <p role="alert" className="ui-error">
+              {error.message}
+            </p>
           )}
-        </div>
-
-        <SectionRule label="Permissions" />
-        {plan.manifest.catalogueSource === "tmdb" && (
-          <p className="mt-3 text-sm">
-            Uses Vestra's configured TMDb catalogue for search and episode
-            metadata. Your TMDb credentials stay in Vestra.
-          </p>
-        )}
-
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => onInstall(granted)}
+          >
+            {busy
+              ? heading === "Update"
+                ? "Updating…"
+                : "Installing…"
+              : granted.length === 0 && plan.requested.length > 0
+                ? `${heading} with no permissions`
+                : heading}
+          </button>
+        </>
+      }
+    >
+      <section>
+        <h3>
+          {plan.requested.length ? "Choose what it may do" : "Permissions"}
+        </h3>
         {plan.requested.length === 0 ? (
-          <p className="mt-3 text-xs text-base-content/60">
-            Asks for nothing. It cannot reach the network or read your library.
+          <p className="ui-hint">
+            It asks for nothing. It cannot reach the internet or read your
+            library.
           </p>
         ) : (
-          <div className="mt-3 space-y-2">
+          <div className="extension-permissions">
             {plan.requested.map((permission) => {
               const descriptor = PERMISSION_DESCRIPTORS[permission];
-              const on = granted.includes(permission);
-
               return (
-                <label
-                  key={permission}
-                  className={`flex cursor-pointer gap-3 rounded-box border px-3 py-2.5 transition-colors ${
-                    on
-                      ? "border-primary/40 bg-primary/5"
-                      : "rule bg-base-200/30"
-                  }`}
-                >
+                <label key={permission}>
                   <input
                     type="checkbox"
-                    checked={on}
+                    checked={granted.includes(permission)}
                     onChange={() => toggle(permission)}
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
                   />
-                  <span className="min-w-0">
-                    <span className="block text-sm">{descriptor.title}</span>
-                    <span className="mt-0.5 block text-xs text-base-content/55">
-                      {descriptor.risk}
-                    </span>
+                  <span className="ui-copy">
+                    <span className="ui-label">{descriptor.title}</span>
+                    <span className="ui-hint">{descriptor.risk}</span>
                   </span>
                 </label>
               );
             })}
           </div>
         )}
-
-        {plan.hosts.length > 0 ? (
-          <>
-            <SectionRule label="Hosts it may contact" />
-            <p className="filename mt-2">{plan.hosts.join(", ")}</p>
-          </>
-        ) : null}
-
-        {plan.warnings.length > 0 ? (
-          <>
-            <SectionRule label="Worth knowing" />
-            <ul className="mt-2 space-y-1.5">
-              {plan.warnings.map((warning) => (
-                <li key={warning} className="text-xs text-base-content/60">
-                  {warning}
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
-
-        {error ? (
-          <p className="mt-4 text-xs text-error">{error.message}</p>
-        ) : null}
-
-        <div className="mt-6 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="rounded-field border rule px-3 py-1.5 text-xs transition-colors hover:bg-base-200"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onInstall(granted)}
-            className="flex items-center gap-2 rounded-field bg-primary px-4 py-1.5 text-xs text-primary-content transition-opacity hover:opacity-90 disabled:opacity-40"
-          >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            {granted.length === 0 && plan.requested.length > 0
-              ? `${heading} with no permissions`
-              : heading}
-          </button>
-        </div>
-      </div>
-    </div>
+        {manifest.catalogueSource === "tmdb" && (
+          <p className="ui-hint">
+            It uses Vestra's TMDb connection for search and episode details.
+            Your TMDb key stays in Vestra.
+          </p>
+        )}
+      </section>
+      {plan.hosts.length > 0 && (
+        <section>
+          <h3>Websites it can reach</h3>
+          <p className="ui-hint" data-selectable>
+            {plan.hosts.join(", ")}
+          </p>
+        </section>
+      )}
+      {plan.warnings.length > 0 && (
+        <section>
+          <h3>Worth knowing</h3>
+          <ul className="extension-warnings">
+            {plan.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="extension-pin" data-pinned={plan.pinned || undefined}>
+        {plan.pinned ? (
+          <ShieldCheck size={18} aria-hidden="true" />
+        ) : (
+          <TriangleAlert size={18} aria-hidden="true" />
+        )}
+        {plan.pinned
+          ? "Its code is locked to one version, so it cannot change on you."
+          : "Its author can change the code behind this link at any time."}
+      </p>
+      <details className="ui-more">
+        <summary>Where this comes from</summary>
+        <dl className="extension-facts">
+          <ExtensionFact label="ID">{manifest.id}</ExtensionFact>
+          <ExtensionFact label="Registry">
+            {plan.candidate.registryUrl === LOCAL_UNPACKED
+              ? "A folder on this computer"
+              : plan.candidate.registryUrl}
+          </ExtensionFact>
+          <ExtensionFact label="Manifest">
+            {plan.candidate.manifestURI}
+          </ExtensionFact>
+        </dl>
+      </details>
+    </Dialog>
   );
 }

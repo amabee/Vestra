@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
+import { Dialog } from "@/components/ui/dialog";
 import { bridge } from "@/lib/bridge";
 
-export function TorrentSearch() {
-  const [open, setOpen] = useState(false);
+/** Searches through qBittorrent's own search plugins and Vestra's sources. */
+export function TorrentSearch({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [pluginId, setPluginId] = useState("");
+  const [added, setAdded] = useState<string[]>([]);
   const cache = useQueryClient();
   const plugins = useQuery({
     queryKey: ["torrent-search-plugins"],
     queryFn: bridge.torrents.searchPlugins,
-    enabled: open,
     retry: false,
   });
   const plugin =
@@ -19,145 +21,167 @@ export function TorrentSearch() {
   const search = useMutation({ mutationFn: bridge.torrents.search });
   const add = useMutation({
     mutationFn: (link: string) => bridge.torrents.add([link]),
-    onSuccess: () => void cache.invalidateQueries({ queryKey: ["torrents"] }),
+    onSuccess: (_result, link) => {
+      setAdded((links) => [...links, link]);
+      void cache.invalidateQueries({ queryKey: ["torrents"] });
+    },
   });
-
+  const results = [
+    ...new Map(search.data?.map((row) => [row.link, row])).values(),
+  ];
   return (
-    <details
-      className="my-6 rounded-box border rule p-5"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+    <Dialog
+      title="Find torrents"
+      wide
+      closeLabel="Close search"
+      onClose={onClose}
     >
-      <summary className="cursor-pointer font-medium">Search torrents</summary>
-      {open && (
-        <>
-          {plugins.isPending && (
-            <p role="status" className="mt-3">
-              Loading search plugins…
-            </p>
-          )}
-          {plugins.isError && (
-            <p role="alert" className="mt-3">
-              Could not load qBittorrent search plugins.
-            </p>
-          )}
-          {plugins.data && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <Link className="btn btn-link btn-sm" to="/extensions">
-                Browse Foundry extensions
-              </Link>
-              {plugins.data.every(({ id }) => id === "vestra-archive") && (
-                <p>Enable plugins in qBittorrent to add more search sources.</p>
-              )}
-              <button
-                type="button"
-                className="btn btn-link btn-sm"
-                onClick={() => {
-                  void bridge.shell.openExternal(
-                    "https://github.com/qbittorrent/search-plugins/wiki/Install-search-plugins",
-                  );
-                }}
-              >
-                Get search plugins
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                disabled={plugins.isFetching}
-                onClick={() => void plugins.refetch()}
-              >
-                Refresh plugins
-              </button>
-            </div>
-          )}
-          {plugin && (
-            <form
-              className="mt-4 flex flex-wrap items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                search.mutate({ query: query.trim(), plugin: plugin.id });
+      {plugins.isPending && (
+        <p role="status" className="ui-hint">
+          Loading search sources…
+        </p>
+      )}
+      {plugins.isError && (
+        <p role="alert" className="ui-error">
+          Vestra could not load the search sources. Make sure qBittorrent is
+          open.{" "}
+          <button
+            type="button"
+            className="ui-link"
+            onClick={() => void plugins.refetch()}
+          >
+            Try again
+          </button>
+        </p>
+      )}
+      {plugins.data?.length === 0 && (
+        <p className="ui-hint">No search sources are turned on yet.</p>
+      )}
+      {plugin && (
+        <form
+          className="ui-form torrent-search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            search.mutate({ query: query.trim(), plugin: plugin.id });
+          }}
+        >
+          <label>
+            Torrent name
+            <input
+              className="input"
+              type="search"
+              autoFocus
+              data-autofocus
+              value={query}
+              maxLength={200}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label>
+            Search in
+            <select
+              className="select"
+              value={plugin.id}
+              onChange={(event) => setPluginId(event.target.value)}
+            >
+              {plugins.data?.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="btn btn-primary"
+            disabled={search.isPending || query.trim().length < 2}
+          >
+            {search.isPending ? "Searching…" : "Search"}
+          </button>
+        </form>
+      )}
+      {search.isError && (
+        <p role="alert" className="ui-error">
+          {search.error.message}
+        </p>
+      )}
+      {add.isError && (
+        <p role="alert" className="ui-error">
+          {add.error.message}
+        </p>
+      )}
+      {search.isSuccess && results.length === 0 && (
+        <p role="status" className="ui-hint">
+          Nothing found. Try another name or search source.
+        </p>
+      )}
+      {results.length > 0 && (
+        <ul className="ui-panel torrent-results" aria-label="Search results">
+          {results.map(({ name, link, seeds }) => {
+            const done = added.includes(link);
+            return (
+              <li key={link}>
+                <div className="ui-copy">
+                  <span className="ui-label">{name}</span>
+                  {seeds !== null && (
+                    <span className="ui-hint">
+                      {seeds === 1
+                        ? "1 person sharing"
+                        : `${seeds} people sharing`}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-label={`${done ? "Added" : "Add"} ${name}`}
+                  disabled={done || (add.isPending && add.variables === link)}
+                  onClick={() => add.mutate(link)}
+                >
+                  {done ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    <Plus aria-hidden="true" />
+                  )}
+                  {done ? "Added" : "Add"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {plugins.data && (
+        <details className="ui-more">
+          <summary>Get more search sources</summary>
+          <p>
+            Turn on search plugins inside qBittorrent, or install a torrent
+            extension in Vestra.
+          </p>
+          <div className="ui-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                void bridge.shell.openExternal(
+                  "https://github.com/qbittorrent/search-plugins/wiki/Install-search-plugins",
+                );
               }}
             >
-              <label className="grid gap-1 text-sm">
-                Search plugin
-                <select
-                  className="select select-sm"
-                  value={plugin.id}
-                  onChange={(event) => setPluginId(event.target.value)}
-                >
-                  {plugins.data?.map(({ id, name }) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                Torrent name
-                <input
-                  className="input input-sm"
-                  type="search"
-                  value={query}
-                  maxLength={200}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
-              <button
-                className="btn btn-sm"
-                disabled={search.isPending || query.trim().length < 2}
-              >
-                Search
-              </button>
-            </form>
-          )}
-          {search.isPending && (
-            <p role="status" className="mt-3">
-              Searching…
-            </p>
-          )}
-          {search.isError && (
-            <p role="alert" className="mt-3 text-error">
-              {search.error.message}
-            </p>
-          )}
-          {search.data?.length === 0 && (
-            <p className="mt-3">No supported torrent results.</p>
-          )}
-          {add.isError && (
-            <p role="alert" className="mt-3 text-error">
-              {add.error.message}
-            </p>
-          )}
-          {!!search.data?.length && (
-            <ul className="mt-4 divide-y divide-base-content/10">
-              {[
-                ...new Map(search.data.map((row) => [row.link, row])).values(),
-              ].map(({ name, link, seeds }) => (
-                <li
-                  key={link}
-                  className="flex items-center justify-between gap-3 py-2 text-sm"
-                >
-                  <span className="min-w-0 break-words">
-                    {name}
-                    {seeds !== null && ` · ${seeds} seeds`}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm shrink-0"
-                    disabled={
-                      add.isPending || (add.isSuccess && add.variables === link)
-                    }
-                    onClick={() => add.mutate(link)}
-                  >
-                    {add.isSuccess && add.variables === link
-                      ? "Added"
-                      : "Add transfer"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+              Get search plugins
+            </button>
+            <Link className="btn" to="/extensions">
+              Browse extensions
+            </Link>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={plugins.isFetching}
+              onClick={() => void plugins.refetch()}
+            >
+              Refresh sources
+            </button>
+          </div>
+        </details>
       )}
-    </details>
+    </Dialog>
   );
 }

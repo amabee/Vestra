@@ -1,0 +1,327 @@
+/* Extensions. Fields, buttons, panels and dialogs live in styles/controls.css,
+   the page frame in styles/cinema.css. */
+
+.extensions-page {
+  padding-bottom: 5rem;
+}
+/* Tabs differ in length; keep the page still when the scrollbar comes and goes. */
+main:has(> .extensions-page) {
+  scrollbar-gutter: stable;
+}
+.extensions-heading {
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+.extensions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1.25rem;
+  padding-inline: var(--cine-gutter);
+}
+.extensions-body {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding-inline: var(--cine-gutter);
+}
+.extensions-body > *,
+.extensions-body [role="tabpanel"] > * {
+  min-width: 0;
+}
+.extensions-failed {
+  background: color-mix(in srgb, var(--color-error) 26%, var(--color-base-200));
+}
+.extension-group + .extension-group {
+  margin-top: 2.25rem;
+}
+.cine-page .extension-group > :is(h2, h3),
+.extensions-page .ui-group-head h2 {
+  margin-bottom: 0.75rem;
+  font: 640 1.0625rem/1.35 var(--font-sans);
+  letter-spacing: -0.01em;
+}
+.ui-group > .extension-group {
+  margin-top: 1.25rem;
+}
+
+.extension-art {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-base-content) 10%, transparent);
+  color: var(--color-base-content);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.extension-art img {
+  width: 100%;
+  height: 100%;
+  padding: 0.35rem;
+  object-fit: contain;
+}
+.extension-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Installed --------------------------------------------------------------- */
+
+.extension-row {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  padding: 1.1rem 1.25rem;
+}
+.extension-row + .extension-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.25rem auto 5.25rem;
+  height: 1px;
+  background: var(--line);
+}
+.extension-row > .ui-copy {
+  flex: 1;
+}
+.extension-row :is(.ui-hint, .ui-warning) {
+  max-width: 78ch;
+}
+.extension-row .ui-label {
+  font-size: 1rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.extension-row .ui-label .ui-tag {
+  margin-inline-start: 0.6rem;
+}
+.extension-row[data-off] .extension-art {
+  opacity: 0.75;
+}
+.extension-row[data-off] h4 {
+  color: var(--cine-quiet);
+}
+.extension-row .ui-more {
+  margin-top: 0.3rem;
+}
+.extension-row .ui-more summary {
+  font-size: 0.8438rem;
+}
+.extension-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3rem;
+}
+.extension-controls .cine-tool {
+  margin-inline-end: -0.5rem;
+}
+.extension-facts {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.extension-facts > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 1rem;
+}
+.extension-facts dt {
+  color: var(--cine-quiet);
+}
+.extension-facts dd {
+  overflow-wrap: anywhere;
+}
+.extension-facts .ui-link {
+  margin-inline-start: 0.5rem;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Browse ------------------------------------------------------------------ */
+
+.extension-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+}
+.extension-card {
+  display: grid;
+  grid-template: "art name" auto "text text" auto "foot foot" 1fr / 3rem minmax(
+      0,
+      1fr
+    );
+  gap: 0.9rem 1rem;
+  align-items: center;
+  padding: 1.15rem;
+  border-radius: 1.1rem;
+  background: var(--panel);
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--color-base-content) 6%, transparent);
+}
+.extension-card h3 {
+  overflow: hidden;
+  font-size: 1.0313rem;
+  font-weight: 640;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extension-card .ui-copy .ui-hint {
+  overflow: hidden;
+  font-size: 0.8438rem;
+  text-overflow: ellipsis;
+  text-wrap: nowrap;
+}
+.extension-card > .extension-summary {
+  grid-area: text;
+  align-self: start;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  -webkit-line-clamp: 3;
+}
+.extension-card footer {
+  display: flex;
+  grid-area: foot;
+  align-items: flex-end;
+  align-self: end;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.4rem;
+}
+.extension-card footer .ui-warning {
+  flex: 1;
+  align-self: center;
+  font-size: 0.8438rem;
+}
+.extension-card footer .btn,
+.extension-installed {
+  margin-inline-start: auto;
+}
+.extension-installed {
+  align-self: center;
+  color: var(--cine-quiet);
+  font-size: 0.9rem;
+  font-weight: 580;
+}
+.extension-note {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+.extension-note .btn {
+  margin-inline-start: -1.05rem;
+}
+
+.extension-grid.ui-loading i {
+  height: 11.5rem;
+}
+
+/* Registries and dialogs -------------------------------------------------- */
+
+.extension-registries li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3rem;
+  font-size: 0.9375rem;
+}
+.extension-registries li + li {
+  border-top: 1px solid var(--line);
+}
+.extension-registries span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extension-registry-form {
+  display: flex;
+  gap: 0.5rem;
+}
+.extension-registry-form .input {
+  flex: 1;
+  min-width: 0;
+}
+.extension-permissions {
+  display: grid;
+  gap: 0.5rem;
+}
+.extension-permissions label {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--panel);
+  cursor: pointer;
+}
+.extension-permissions label:has(:checked) {
+  background: color-mix(in srgb, var(--color-base-content) 11%, transparent);
+}
+.extension-permissions input {
+  flex-shrink: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+  accent-color: var(--color-primary);
+}
+.extension-permissions + .ui-hint {
+  margin-top: 0.75rem;
+}
+.extension-warnings {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--cine-quiet);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.extension-pin {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-warning);
+  font-size: 0.875rem;
+}
+.extension-pin[data-pinned] {
+  color: var(--color-success);
+}
+.extension-pin svg {
+  flex-shrink: 0;
+}
+
+@media (max-width: 44rem) {
+  .extensions-bar .ui-search {
+    flex: 1 1 100%;
+  }
+  .extension-row {
+    flex-wrap: wrap;
+  }
+  .extension-row > .ui-copy {
+    flex-basis: calc(100% - 4rem);
+  }
+  .extension-controls {
+    width: 100%;
+    height: auto;
+    padding-inline-start: 4rem;
+  }
+  .extension-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

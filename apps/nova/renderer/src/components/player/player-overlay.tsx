@@ -16,9 +16,12 @@ import { rememberShowProvider } from "@/lib/show-provider";
 import { AnimeProviderMenu } from "./anime-provider-menu";
 import type { AnimeProviderChoice } from "../../../../shared/anime";
 
+import { PlayerControls } from "./player-controls";
+import { PlayerMessage } from "./player-message";
 import { VideoLoader } from "./video-loader";
+import { useVideoElement } from "./use-video-element";
 import { getSubtitleColor, getSubtitleFont } from "./subtitle-style";
-import { bridge } from "@/lib/bridge";
+import { bridge, type NowPlaying, type PlayerCommand } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
 import { useSettings, keys } from "@/lib/queries";
 
@@ -121,6 +124,11 @@ export function PlayerOverlay() {
     if (color) void bridge.mpv.setSubtitleColor(color).catch(() => undefined);
   }, [mpv.running]);
   useSurfaceRect(surfaceRef, usingMpv);
+  const builtin = useVideoElement(
+    videoRef,
+    Boolean(source) && !usingMpv,
+    sessionId,
+  );
 
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -565,51 +573,59 @@ export function PlayerOverlay() {
     });
   }, [item, streamSourceLocator, positionRef]);
 
-  useEffect(() => {
-    if (!item) return;
+  const nowPlaying = useMemo<NowPlaying | null>(
+    () =>
+      item
+        ? {
+            title: item.title,
+            episodeLabel,
+            index,
+            total: queue.length,
+            engine: usingMpv ? "mpv" : "builtin",
+            loading: opening,
+            playbackError: failed,
+            // Chapter-derived ranges carry no id; the wire format says so
+            // rather than leaving the field absent.
+            skips:
+              skipSegments && !opening && !mpv.loading
+                ? skips.map((skip) => ({
+                    ...skip,
+                    skipId: skip.skipId ?? null,
+                  }))
+                : [],
+            autoSkip: autoSkipSegments,
+            seekStepSeconds: seekStep,
+            sessionId,
+            streamSource: streamSourceLocator,
+            activeStream: streamLocator ?? null,
+            animeProviders: canSwitchProvider ? animeProviders : undefined,
+          }
+        : null,
+    [
+      item,
+      opening,
+      failed,
+      mpv.loading,
+      episodeLabel,
+      index,
+      queue.length,
+      usingMpv,
+      skips,
+      skipSegments,
+      autoSkipSegments,
+      seekStep,
+      sessionId,
+      streamSourceLocator,
+      streamLocator,
+      canSwitchProvider,
+      animeProviders,
+    ],
+  );
 
-    void bridge.player
-      .setNowPlaying({
-        title: item.title,
-        episodeLabel,
-        index,
-        total: queue.length,
-        engine: usingMpv ? "mpv" : "builtin",
-        // Chapter-derived ranges carry no id; the wire format says so rather
-        // than leaving the field absent.
-        loading: opening,
-        playbackError: failed,
-        skips:
-          skipSegments && !opening && !mpv.loading
-            ? skips.map((skip) => ({ ...skip, skipId: skip.skipId ?? null }))
-            : [],
-        autoSkip: autoSkipSegments,
-        seekStepSeconds: seekStep,
-        sessionId,
-        streamSource: streamSourceLocator,
-        activeStream: streamLocator ?? null,
-        animeProviders: canSwitchProvider ? animeProviders : undefined,
-      })
-      .catch(() => undefined);
-  }, [
-    item,
-    opening,
-    failed,
-    mpv.loading,
-    episodeLabel,
-    index,
-    queue.length,
-    usingMpv,
-    skips,
-    skipSegments,
-    autoSkipSegments,
-    seekStep,
-    sessionId,
-    streamSourceLocator,
-    streamLocator,
-    canSwitchProvider,
-    animeProviders,
-  ]);
+  useEffect(() => {
+    if (nowPlaying)
+      void bridge.player.setNowPlaying(nowPlaying).catch(() => undefined);
+  }, [nowPlaying]);
 
   /**
    * Act on what the controls window asks for.
@@ -617,13 +633,12 @@ export function PlayerOverlay() {
    * Stepping between episodes needs the queue, which lives here rather than
    * being duplicated into the other window.
    */
-  useEffect(() => {
-    return bridge.player.onCommand((command) => {
+  const runCommand = useCallback(
+    (command: PlayerCommand) => {
       switch (command) {
-        case "retry": {
+        case "retry":
           retryPlayback();
           break;
-        }
         case "change-source":
           changeSource();
           break;
@@ -649,17 +664,22 @@ export function PlayerOverlay() {
           void navigate("/settings");
           break;
       }
-    });
-  }, [next, previous, close, navigate, retryPlayback, changeSource]);
+    },
+    [next, previous, close, navigate, retryPlayback, changeSource],
+  );
+  useEffect(() => bridge.player.onCommand(runCommand), [runCommand]);
 
   /* ---------------------------------------------------------------------- *
    * Keyboard
    * ---------------------------------------------------------------------- */
 
   // Keep shortcuts available when the catalogue window has focus, including
-  // Chromium playback and errors before mpv creates its controls window.
+  // errors before mpv creates its controls window. The built-in player's own
+  // controls are in this window and listen for themselves.
+  const controlsHere =
+    Boolean(source) && !usingMpv && !failed && !decision.needsMpv;
   useEffect(() => {
-    if (!item) return;
+    if (!item || controlsHere) return;
 
     const onKey = (event: KeyboardEvent) => {
       // Never swallow typing.
@@ -674,13 +694,12 @@ export function PlayerOverlay() {
 
       if (event.ctrlKey || event.altKey || event.metaKey) return;
 
-      const at = usingMpv ? mpv.position : (videoRef.current?.currentTime ?? 0);
+      const at = mpv.position;
 
       /** Absolute seek, for jumps to a known point. */
       const seek = (seconds: number) => {
-        const to = Math.max(0, seconds);
-        if (usingMpv) void bridge.mpv.seek(to).catch(() => undefined);
-        else if (videoRef.current) videoRef.current.currentTime = to;
+        if (usingMpv)
+          void bridge.mpv.seek(Math.max(0, seconds)).catch(() => undefined);
       };
 
       /**
@@ -692,7 +711,6 @@ export function PlayerOverlay() {
        */
       const seekBy = (delta: number) => {
         if (usingMpv) void bridge.mpv.seekBy(delta).catch(() => undefined);
-        else if (videoRef.current) videoRef.current.currentTime += delta;
       };
 
       const setVolume = (value: number) => {
@@ -702,8 +720,6 @@ export function PlayerOverlay() {
           if (clamped > 0 && mpv.muted) {
             void bridge.mpv.setMuted(false).catch(() => undefined);
           }
-        } else if (videoRef.current) {
-          videoRef.current.volume = clamped;
         }
       };
 
@@ -724,9 +740,6 @@ export function PlayerOverlay() {
             void (mpv.paused ? bridge.mpv.play() : bridge.mpv.pause()).catch(
               () => undefined,
             );
-          } else if (videoRef.current) {
-            if (videoRef.current.paused) void videoRef.current.play();
-            else videoRef.current.pause();
           }
           break;
 
@@ -747,22 +760,16 @@ export function PlayerOverlay() {
 
         case "arrowup":
           event.preventDefault();
-          setVolume(
-            (usingMpv ? mpv.volume : (videoRef.current?.volume ?? 1)) + 0.05,
-          );
+          setVolume(mpv.volume + 0.05);
           break;
         case "arrowdown":
           event.preventDefault();
-          setVolume(
-            (usingMpv ? mpv.volume : (videoRef.current?.volume ?? 1)) - 0.05,
-          );
+          setVolume(mpv.volume - 0.05);
           break;
 
         case "m":
           if (usingMpv)
             void bridge.mpv.setMuted(!mpv.muted).catch(() => undefined);
-          else if (videoRef.current)
-            videoRef.current.muted = !videoRef.current.muted;
           break;
 
         case "f":
@@ -842,6 +849,7 @@ export function PlayerOverlay() {
     return () => window.removeEventListener("keydown", onKey);
   }, [
     item,
+    controlsHere,
     usingMpv,
     mpv.position,
     seekStep,
@@ -1047,12 +1055,20 @@ export function PlayerOverlay() {
 
   if (!item) return null;
   if (!source) {
+    const finding = screenTitle
+      ? screenSources.isPending || localScreen.isPending
+      : animeSources.isPending || localAnime.isPending;
     return (
-      <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black p-4 text-white">
-        <div className="grid justify-items-center gap-4">
-          <h2 className="max-w-sm text-center font-serif text-3xl">
-            {item.title}
-          </h2>
+      <div className="fixed inset-0 z-50">
+        <PlayerMessage
+          alert={false}
+          title={item.title}
+          actions={
+            <button type="button" onClick={close}>
+              Back
+            </button>
+          }
+        >
           {animeProviders.options.length ? (
             <AnimeProviderMenu
               providers={animeProviders}
@@ -1060,26 +1076,11 @@ export function PlayerOverlay() {
               onClose={close}
             />
           ) : (
-            <>
-              <p role="status">
-                {(
-                  screenTitle
-                    ? screenSources.isPending || localScreen.isPending
-                    : animeSources.isPending || localAnime.isPending
-                )
-                  ? "Loading sources…"
-                  : "No playback sources available."}
-              </p>
-              <button
-                type="button"
-                className="rounded border border-white/30 px-4 py-2"
-                onClick={close}
-              >
-                Back
-              </button>
-            </>
+            <p role="status">
+              {finding ? "Loading sources…" : "No playback sources available."}
+            </p>
           )}
-        </div>
+        </PlayerMessage>
       </div>
     );
   }
@@ -1130,121 +1131,115 @@ export function PlayerOverlay() {
         />
       )}
 
-      {canSwitchProvider &&
-        animeProviders.options.some(({ id }) => id !== activeProvider) &&
-        (!usingMpv || fallbackSourcesOpen) && (
-          <div className="absolute right-4 top-4 z-10 text-white">
-            <button
-              type="button"
-              aria-expanded={fallbackSourcesOpen}
-              className="rounded-lg bg-black/80 px-3 py-2 text-sm hover:bg-black"
-              onClick={() =>
-                setFallbackProviderSession(
-                  fallbackSourcesOpen ? null : sessionId,
-                )
-              }
-            >
-              Source
-            </button>
-            {fallbackSourcesOpen && (
-              <div className="absolute right-0 top-full mt-2">
-                <AnimeProviderMenu
-                  providers={animeProviders}
-                  onChoose={(id) =>
-                    void choosePlaybackProvider({ id, sessionId })
-                  }
-                  onClose={() => setFallbackProviderSession(null)}
-                />
-              </div>
-            )}
-          </div>
-        )}
+      {controlsHere ? (
+        <div className="absolute inset-0">
+          <PlayerControls
+            state={builtin.state}
+            nowPlaying={nowPlaying}
+            transport={builtin.transport}
+            onCommand={runCommand}
+            onChooseProvider={(choice) => void choosePlaybackProvider(choice)}
+          />
+        </div>
+      ) : null}
 
-      {decision.needsMpv ? <MpvMissing reasons={decision.reasons} /> : null}
+      {decision.needsMpv ? (
+        <MpvMissing reasons={decision.reasons} onClose={close} />
+      ) : null}
 
-      {(opening || mpv.loading || mpv.buffering) && !error && (
+      {usingMpv && (opening || mpv.loading || mpv.buffering) && !error ? (
         <VideoLoader
-          title={item?.title}
+          title={item.title}
           episodeLabel={episodeLabel}
           buffering={!!mpv.buffering}
           bufferedSeconds={mpv.bufferedSeconds}
           downloadBytesPerSecond={mpv.downloadBytesPerSecond}
-          label={mpv.buffering ? "Buffering video" : "Preparing your episode"}
         />
-      )}
+      ) : null}
 
       {error && !decision.needsMpv ? (
-        <div
-          role="alert"
-          className="absolute inset-0 grid place-items-center bg-black p-8"
+        <PlayerMessage
+          title={playbackIssue(error).title}
+          actions={
+            <>
+              <button type="button" data-main onClick={retryPlayback}>
+                Try again
+              </button>
+              <div className="player-anchor">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      animeProviders.options.some(
+                        ({ id }) => id !== activeProvider,
+                      )
+                    )
+                      setFallbackProviderSession(sessionId);
+                    else changeSource();
+                  }}
+                >
+                  Choose another source
+                </button>
+                {fallbackSourcesOpen ? (
+                  <AnimeProviderMenu
+                    providers={animeProviders}
+                    onChoose={(id) =>
+                      void choosePlaybackProvider({ id, sessionId })
+                    }
+                    onClose={() => setFallbackProviderSession(null)}
+                  />
+                ) : null}
+              </div>
+              <button type="button" onClick={close}>
+                Close player
+              </button>
+            </>
+          }
         >
-          <div className="max-w-md text-center">
-            <p className="font-serif text-display-sm">
-              {playbackIssue(error).title}
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-base-content/55">
-              {playbackIssue(error).message}
-            </p>
-            <button
-              type="button"
-              className="mt-6 mr-3 rounded-field border border-base-content/20 px-4 py-2 text-sm"
-              onClick={retryPlayback}
-            >
-              Try again
-            </button>
-            <button
-              type="button"
-              className="mt-6 mr-3 rounded-field border border-base-content/20 px-4 py-2 text-sm"
-              onClick={() => {
-                if (
-                  animeProviders.options.some(({ id }) => id !== activeProvider)
-                )
-                  setFallbackProviderSession(sessionId);
-                else changeSource();
-              }}
-            >
-              Choose another source
-            </button>
-            <button
-              type="button"
-              onClick={close}
-              className="mt-6 rounded-field border border-base-content/20 px-4 py-2 text-sm transition-colors hover:bg-base-content/10"
-            >
-              Close player
-            </button>
-          </div>
-        </div>
+          <p>{playbackIssue(error).message}</p>
+        </PlayerMessage>
       ) : null}
     </div>
   );
 }
 
 /** Shown when a file needs mpv and it cannot be found. */
-function MpvMissing({ reasons }: { reasons: string[] }) {
+function MpvMissing({
+  reasons,
+  onClose,
+}: {
+  reasons: string[];
+  onClose: () => void;
+}) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-black p-8">
-      <div className="max-w-lg text-center">
-        <p className="font-serif text-display-sm">This file needs mpv</p>
-        <p className="mt-3 text-sm leading-relaxed text-base-content/55">
-          {reasons.length > 0
-            ? reasons.join(" ")
-            : "This file uses a format the built-in player cannot decode."}
-        </p>
-        <p className="mt-4 text-sm leading-relaxed text-base-content/55">
-          mpv normally ships with Vestra. If this build was packaged without it,
-          install mpv and it will be picked up automatically, or set its
-          location in Settings.
-        </p>
-        <button
-          type="button"
-          onClick={() =>
-            void bridge.shell.openExternal("https://mpv.io/installation/")
-          }
-          className="mt-5 rounded-field border border-base-content/20 px-4 py-2 text-sm transition-colors hover:bg-primary hover:text-primary-content"
-        >
-          Installation guide
-        </button>
-      </div>
-    </div>
+    <PlayerMessage
+      title="This file needs mpv"
+      actions={
+        <>
+          <button
+            type="button"
+            data-main
+            onClick={() =>
+              void bridge.shell.openExternal("https://mpv.io/installation/")
+            }
+          >
+            Installation guide
+          </button>
+          <button type="button" onClick={onClose}>
+            Close player
+          </button>
+        </>
+      }
+    >
+      <p>
+        {reasons.length > 0
+          ? reasons.join(" ")
+          : "This file uses a format the built-in player cannot decode."}
+      </p>
+      <p>
+        mpv normally comes with Vestra. If it is missing, install it and Vestra
+        will find it, or set its location in Settings.
+      </p>
+    </PlayerMessage>
   );
 }

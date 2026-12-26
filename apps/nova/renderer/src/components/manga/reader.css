@@ -1,0 +1,589 @@
+/* The reader borrows the player's dark controls and fills the whole window. */
+.player.reader {
+  --bar-ink: #fff;
+  --reader-top: 4.25rem;
+  --reader-bottom: 7.25rem;
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  background: #0b0d0c;
+  -webkit-app-region: no-drag;
+}
+.reader-content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Controls ---------------------------------------------------------------- */
+
+.reader-head,
+.reader-foot {
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  isolation: isolate;
+  transition: opacity 220ms ease;
+}
+.reader-head[inert],
+.reader-foot[inert] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The shade reaches past the controls without catching clicks on the page. */
+.reader-head::before,
+.reader-foot::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -3.5rem;
+  background: linear-gradient(
+    #000000f0,
+    #000000e0 40%,
+    #000000b3 58%,
+    #0000005c 76%,
+    #0000001a 91%,
+    #0000
+  );
+  pointer-events: none;
+}
+.reader-foot::before {
+  inset: -4rem 0 0;
+  background: linear-gradient(
+    to top,
+    #000000f0,
+    #000000e0 40%,
+    #000000b3 62%,
+    #00000057 78%,
+    #0000001a 91%,
+    #0000
+  );
+}
+.reader-head {
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  height: var(--reader-top);
+}
+.reader-head:not([inert]) {
+  -webkit-app-region: drag;
+}
+.reader-head button {
+  -webkit-app-region: no-drag;
+}
+.reader-head > :first-child {
+  padding-left: calc(var(--player-edge) - 0.75rem);
+}
+.reader-head > :last-child {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+.reader-title {
+  text-align: center;
+}
+.reader-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-title h2 {
+  font-size: 1.0625rem;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.reader-title p {
+  color: #ffffffd1;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.reader-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  height: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  border-radius: 1.375rem;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+.reader-link:only-child,
+.reader-link:not(:has(svg)) {
+  padding-inline: 1rem;
+}
+.reader-link svg {
+  flex-shrink: 0;
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.reader-link:is(:hover, [aria-expanded="true"]) {
+  background: #ffffff29;
+}
+.reader-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.reader-foot {
+  bottom: 0;
+  padding: 0 var(--player-edge) 1.1rem;
+}
+.reader-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+.reader-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.reader-bar > div:first-child {
+  margin-left: -0.75rem;
+}
+.reader-bar > div:last-child {
+  justify-content: flex-end;
+  margin-right: -0.6rem;
+}
+.reader-count {
+  min-width: 7rem;
+  font-size: 1rem;
+  font-weight: 660;
+  text-align: center;
+}
+.reader-next {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2.75rem;
+  padding: 0 0.85rem 0 1.2rem;
+  border-radius: 1.375rem;
+  background: #f6f4ee;
+  color: #141414;
+  font-size: 0.9375rem;
+  font-weight: 660;
+}
+[data-direction="rtl"] > .reader-next {
+  flex-direction: row-reverse;
+  padding: 0 1.2rem 0 0.85rem;
+}
+.reader-next:hover {
+  background: #fff;
+}
+.reader-next svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* Progress ---------------------------------------------------------------- */
+
+.reader-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+.reader-progress > div {
+  position: relative;
+  display: flex;
+  flex: 1;
+}
+.reader-progress > span {
+  min-width: 2.5rem;
+  color: #ffffffd1;
+  text-align: end;
+}
+.reader-range {
+  --thumb: 0.95rem;
+  --fill: calc(var(--at) * (100% - var(--thumb)) + var(--thumb) / 2);
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  appearance: none;
+  border-radius: 0.5rem;
+  background: linear-gradient(
+      to right,
+      var(--player-fill) var(--fill),
+      #ffffff52 var(--fill)
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+.reader-range::-webkit-slider-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  appearance: none;
+  border-radius: 50%;
+  background: var(--player-fill);
+  box-shadow: 0 1px 6px #0009;
+}
+.reader-preview {
+  position: absolute;
+  z-index: 50;
+  bottom: calc(100% + 0.6rem);
+  width: 9.5rem;
+  padding: 0.5rem 0.5rem 0.4rem;
+  border-radius: 0.9rem;
+  background: #171a19;
+  box-shadow:
+    inset 0 0 0 1px #ffffff1c,
+    0 18px 44px #0009;
+  text-align: center;
+  pointer-events: none;
+  translate: -50%;
+}
+.reader-preview :is(img, p) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 12rem;
+  margin-bottom: 0.35rem;
+  border-radius: 0.5rem;
+  color: #ffffffb8;
+  font-weight: 450;
+  object-fit: contain;
+}
+
+/* Panels ------------------------------------------------------------------ */
+
+.reader-chapters,
+.reader-settings {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(var(--reader-bottom) - 0.5rem);
+}
+.reader-chapters {
+  left: var(--player-edge);
+}
+.reader-settings {
+  right: var(--player-edge);
+}
+.reader .player-panel {
+  width: 23rem;
+  max-height: calc(100vh - var(--reader-top) - var(--reader-bottom));
+}
+.reader-chapters .player-panel {
+  overflow: hidden;
+}
+.reader-chapters nav {
+  flex: 1;
+  min-height: 6rem;
+  overflow-y: auto;
+  scrollbar-color: #ffffff4d #0000;
+  scrollbar-width: thin;
+}
+.reader-chapters .player-row {
+  line-height: 1.4;
+}
+.reader-chapters .player-row[aria-current] {
+  background: #ffffff1f;
+  font-weight: 640;
+}
+.reader-chapters small {
+  display: block;
+  color: #ffffffb8;
+  font-size: 0.8438rem;
+  font-weight: 450;
+}
+.reader-chapters .player-form,
+.reader-options {
+  gap: 0.6rem;
+}
+.reader-steps,
+.reader-pair {
+  display: flex;
+  gap: 0.5rem;
+}
+.reader-pair select {
+  min-width: 0;
+  font-size: 0.875rem;
+}
+.reader-steps button,
+.reader-choice button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding-inline: 0.75rem;
+  border-radius: 0.7rem;
+  background: #ffffff17;
+  font-size: 0.9rem;
+  font-weight: 580;
+  transition: background-color 120ms ease;
+}
+.reader-steps button:hover:not(:disabled),
+.reader-choice button:hover {
+  background: #ffffff29;
+}
+.reader-steps button:disabled {
+  color: #ffffff80;
+}
+:is(.reader-steps, .reader-choice) svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.reader-options {
+  gap: 1.15rem;
+}
+.reader-options h3 {
+  margin-bottom: 0.5rem;
+  font-weight: 640;
+}
+.reader-options .player-note {
+  margin-top: 0.45rem;
+}
+.reader-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.reader-choice button {
+  justify-content: flex-start;
+}
+.reader-choice button[aria-pressed="true"] {
+  background: #f6f4ee;
+  color: #141414;
+  font-weight: 640;
+}
+.reader-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  cursor: pointer;
+}
+.player-form .reader-switch input {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.6rem;
+  padding: 0;
+  border-radius: 0.8rem;
+  appearance: none;
+  background: #ffffff38;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.reader-switch input::before {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 180ms ease;
+}
+.player-form .reader-switch input:checked {
+  background: #f6f4ee;
+}
+.reader-switch input:checked::before {
+  background: #141414;
+  transform: translateX(1.15rem);
+}
+.reader-zoom {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.reader-zoom h3 {
+  margin: 0;
+}
+.reader-zoom output {
+  flex: 1;
+  color: #ffffffb8;
+}
+.reader-zoom button {
+  font-size: 0.875rem;
+  font-weight: 580;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.reader-zoom button:disabled {
+  visibility: hidden;
+}
+.player-form .reader-range {
+  height: 1.75rem;
+  padding: 0;
+  background-color: #0000;
+}
+
+.reader .player-keys dt {
+  width: 6.75rem;
+}
+
+/* Small notes over the page ----------------------------------------------- */
+
+.reader-notes {
+  position: absolute;
+  z-index: 25;
+  top: calc(var(--reader-top) + 0.75rem);
+  left: var(--player-edge);
+  display: grid;
+  gap: 0.6rem;
+  width: 22rem;
+}
+.reader-notes > div {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: #171a19;
+  box-shadow:
+    inset 0 0 0 1px #ffffff1c,
+    0 18px 44px #0009;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.reader-notes .player-actions {
+  justify-content: flex-start;
+  margin-top: 0.75rem;
+}
+.reader-notes .player-actions button {
+  min-height: 2.3rem;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+}
+
+/* Pages ------------------------------------------------------------------- */
+
+.reader-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.5rem;
+  overscroll-behavior: contain;
+  scrollbar-color: #ffffff4d #0000;
+  scrollbar-width: thin;
+}
+/* Anything you scroll starts and ends clear of the controls. */
+.reader-canvas:is([data-strip], [data-fit="width"], [data-fit="original"]) {
+  padding-block: calc(var(--reader-top) + 0.5rem) var(--reader-bottom);
+  scroll-padding-top: calc(var(--reader-top) + 0.5rem);
+}
+.player.reader .reader-canvas:focus-visible {
+  outline: none;
+}
+.reader-spread {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 100%;
+  margin-inline: auto;
+}
+.reader-spread > div {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+}
+.reader-canvas[data-fit="original"] .reader-spread > div {
+  flex: none;
+}
+/* The two halves of a spread meet in the middle, as they do on paper. */
+.reader-spread:not([data-direction="rtl"]) > div:first-child:not(:only-child),
+.reader-spread[data-direction="rtl"] > div:last-child:not(:only-child) {
+  justify-content: flex-end;
+}
+.reader-spread:not([data-direction="rtl"]) > div:last-child:not(:only-child),
+.reader-spread[data-direction="rtl"] > div:first-child:not(:only-child) {
+  justify-content: flex-start;
+}
+.reader-strip {
+  margin-inline: auto;
+}
+.reader-strip[data-gap] > div {
+  padding-bottom: 1rem;
+}
+.reader-wait,
+.reader-failed {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  height: 100%;
+  min-height: 16rem;
+  color: #ffffffb8;
+  font-size: 0.9375rem;
+}
+[data-strip] :is(.reader-wait, .reader-failed) {
+  align-content: start;
+  padding-top: min(16rem, 24vh);
+  background: #ffffff08;
+}
+.reader-failed {
+  gap: 0;
+  padding-inline: 1.5rem;
+  color: #fff;
+  text-align: center;
+}
+:is(.reader-failed, .reader-notice) h3 {
+  font-size: 1.5rem;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+:is(.reader-failed, .reader-notice) h3 + p {
+  max-width: 46ch;
+  margin-top: 0.6rem;
+  color: #ffffffb8;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.reader-notice {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: calc(var(--reader-top) + 1rem) 2rem var(--reader-bottom);
+  overflow-y: auto;
+  background: radial-gradient(ellipse at 50% 45%, #1c201e, #0b0d0c 70%);
+  text-align: center;
+}
+.reader-notice > div {
+  display: grid;
+  justify-items: center;
+  max-width: 34rem;
+}
+.reader-spinner {
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 1rem;
+  border: 3px solid #ffffff2e;
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: reader-spin 900ms linear infinite;
+}
+.reader-wait .reader-spinner {
+  margin: 0;
+}
+@keyframes reader-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-spinner {
+    animation-duration: 3s;
+  }
+}

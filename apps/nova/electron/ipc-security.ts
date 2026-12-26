@@ -39,6 +39,7 @@ export const PLAYER_CHANNELS = new Set([
   "mpv:set-subtitle-color",
   "mpv:set-subtitle-delay",
   "mpv:set-subtitle-scale",
+  "mpv:set-subtitle-position",
   "mpv:set-subtitle-visible",
   "player:get-now-playing",
   "player:command",

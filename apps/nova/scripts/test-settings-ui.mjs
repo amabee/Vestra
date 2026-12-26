@@ -37,8 +37,15 @@ try {
   const { readFile } = await import("node:fs/promises");
   const renderer = join(nova, "dist-renderer");
   const entry = await readFile(join(renderer, "index.html"), "utf8");
-  const styleLinks = [...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)]
-    .map(([, href]) => '<link rel="stylesheet" href="' + pathToFileURL(join(renderer, href)).href + '">')
+  const styleLinks = [
+    ...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g),
+  ]
+    .map(
+      ([, href]) =>
+        '<link rel="stylesheet" href="' +
+        pathToFileURL(join(renderer, href)).href +
+        '">',
+    )
     .join("");
   if (!styleLinks) throw Error("No built renderer stylesheets found.");
   await writeFile(
@@ -53,42 +60,48 @@ try {
     String.raw`const {app,BrowserWindow}=require('electron');const assert=require('node:assert/strict');app.setPath('userData',${JSON.stringify(join(scratch, "profile"))});app.commandLine.appendSwitch('disable-gpu');app.whenReady().then(async()=>{let win;try{
  win=new BrowserWindow({show:false,width:1280,height:900,webPreferences:{contextIsolation:true,nodeIntegration:false,backgroundThrottling:false,offscreen:true}});win.webContents.on("console-message", (_e,details)=>{if(details.level==="error")console.error(details.message)});await win.loadFile(${JSON.stringify(join(scratch, "index.html"))});
  const run=async s=>{try{return await win.webContents.executeJavaScript(s);}catch(e){console.error("Failed script:",s);throw e;}};const wait=async s=>{const end=Date.now()+5000;while(Date.now()<end){if(await run("Boolean("+s+")"))return;await new Promise(r=>setTimeout(r,20));}throw Error('UI did not reach '+s);};
- const section=async id=>{await run("[...document.querySelectorAll('[aria-label=\"Settings sections\"] button')].find(b=>b.textContent.startsWith("+JSON.stringify(id)+")).click()");};
- await wait("document.querySelector('[aria-label=\"Interface preview\"]')");assert.equal(await run("document.documentElement.dataset.colorMode"),'dark');
+ const section=async id=>{await run("[...document.querySelectorAll('[aria-label=\"Settings sections\"] a')].find(b=>b.textContent.startsWith("+JSON.stringify(id)+")).click()");};
+ await wait("document.querySelector('[role=group][aria-label=Theme]')");assert.equal(await run("document.documentElement.dataset.colorMode"),'dark');
  await run("[...document.querySelectorAll('[aria-label=Theme] button')].find(b=>b.textContent==='Light').click()");await wait("document.documentElement.dataset.colorMode==='light'");
  await run("document.querySelector('[aria-label=\"Glass effects\"]').click()");await wait("fixture.settings.appearance.glassEffects===false");assert.equal(await run('fixture.settings.appearance.theme'),'light');
- await run("var select=document.querySelector('[aria-label=\"Text size\"]');select.value='large';select.dispatchEvent(new Event('change',{bubbles:true}))");await wait("document.documentElement.style.fontSize==='18px'");
- await section('Application');await wait("document.querySelector('[aria-label=\"Start page\"]')");await run("var select=document.querySelector('[aria-label=\"Start page\"]');select.value='/manga';select.dispatchEvent(new Event('change',{bubbles:true}))");await wait("fixture.settings.app.startupPage==='/manga'");
- await run("fixture.reject=true;document.querySelector('[aria-label=\"Show status bar\"]').click()");await wait("document.querySelector('[role=alert]')?.textContent.includes('could not be saved')");assert.equal(await run('fixture.settings.app.showStatusBar'),true);await run('fixture.reject=false');
-
- await wait("!document.querySelector('fieldset').disabled");
+ await run("[...document.querySelectorAll('[aria-label=\"Text size\"] button')].find(b=>b.textContent==='Large').click()");await wait("document.documentElement.style.fontSize==='18px'");
+ await section('General');await wait("document.querySelector('[aria-label=\"Start page\"]')");await run("var select=document.querySelector('[aria-label=\"Start page\"]');select.value='/manga';select.dispatchEvent(new Event('change',{bubbles:true}))");await wait("fixture.settings.app.startupPage==='/manga'");
+ await run("fixture.reject=true;document.querySelector('[aria-label=\"Show status bar\"]').click()");await wait("document.querySelector('[role=alert]')?.textContent.includes('could not be saved')");assert.equal(await run('fixture.settings.app.showStatusBar'),true);await wait("document.querySelector('[aria-label=\"Show status bar\"]').checked");await run('fixture.reject=false');
+ await run("[...document.querySelectorAll('[aria-label=\"Pages in the top menu\"] button')].find(b=>b.textContent==='Films').click()");await wait("fixture.settings.appearance.unpinnedMenuItems.join()==='/films'");
+ await run("[...document.querySelectorAll('[aria-label=\"Pages in the top menu\"] button')].find(b=>b.textContent==='Films').click()");await wait("fixture.settings.appearance.unpinnedMenuItems.length===0");
+ await section('Playback');await wait("document.querySelector('[aria-label=\"Default episode source\"] option[value=fixture-source]')");
  await run("var select=document.querySelector('[aria-label=\"Default episode source\"]');select.value='fixture-source';select.dispatchEvent(new Event('change',{bubbles:true}))");await wait("fixture.settings.playback.defaultEpisodeSource==='fixture-source'");
+ await run("document.querySelector('[aria-label=\"Show opening and ending skips\"]').click()");await wait("document.querySelector('[aria-label=\"Skip openings and endings automatically\"]').disabled");
+ await run("document.querySelector('[aria-label=\"Enable watch history\"]').click()");await wait("fixture.settings.privacy.trackHistory===false");assert.equal(await run('fixture.settings.playback.autoUpdateProgress'),true);
+ await section('Browsing');await wait("document.querySelector('[aria-label=\"Blur adult content\"]')");
+ await run("fixture.before=fixture.patches.length;var range=document.querySelector('[aria-label=\"Banner opacity\"]');for(const v of ['.5','.4','.3']){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(range,v);range.dispatchEvent(new Event('input',{bubbles:true}));}");await wait("fixture.settings.appearance.bannerOpacity===0.3");assert.equal(await run('fixture.patches.length-fixture.before'),1,'A slider drag is saved once');
+ await run("document.querySelector('[aria-label=\"Anime card unwatched count\"]').click()");await wait('fixture.settings.privacy.animeUnwatchedCount===true');
+ await run("document.querySelector('[aria-label=\"Manga card unread count\"]').click()");await wait('fixture.settings.privacy.mangaUnreadCount===true');
  assert.equal(await run("document.querySelector('[aria-label=\"Blur adult content\"]').disabled"),true);
  await run("document.querySelector('[aria-label=\"Enable adult content\"]').click()");await wait("!document.querySelector('[aria-label=\"Blur adult content\"]').disabled");
  await run("document.querySelector('[aria-label=\"Blur adult content\"]').click()");await wait("fixture.settings.privacy.blurAdultContent===false");
  await run("document.querySelector('[aria-label=\"Enable adult content\"]').click()");await wait("document.querySelector('[aria-label=\"Blur adult content\"]').disabled");assert.equal(await run('fixture.settings.privacy.blurAdultContent'),false);
- await run("document.querySelector('[aria-label=\"Enable watch history\"]').click()");await wait("fixture.settings.privacy.trackHistory===false");assert.equal(await run('fixture.settings.playback.autoUpdateProgress'),true);
  const search=async text=>{await run("var input=document.querySelector('[aria-label=\"Search settings\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(text)+");input.dispatchEvent(new Event('input',{bubbles:true}))");};
  await search('Hardware decoding');await wait("document.querySelector('[aria-label=\"Hardware decoding\"]')");assert.equal(await run("document.querySelector('[aria-label=\"Start page\"]')===null"),true);
- await search('scanner');await wait("document.querySelector('[aria-label=\"Scanner configuration JSON\"]')");
+ await search('tmdb');await wait("[...document.querySelectorAll('h3')].some(h=>h.textContent==='TMDb connection' && h.offsetParent)");
+ await search('nothing here');await wait("document.querySelector('.settings-none').offsetParent");
+ await search('scanner');await wait("!document.querySelector('.settings-none').offsetParent");await wait("document.querySelector('[aria-label=\"Scanner configuration JSON\"]')");
  await run("var input=document.querySelector('[aria-label=\"Scanner configuration JSON\"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,'{');input.dispatchEvent(new Event('input',{bubbles:true}))");await wait("document.querySelector('[aria-label=\"Scanner configuration JSON\"]').getAttribute('aria-invalid')==='true'");assert.equal(await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Apply scanner configuration').disabled"),true);
  await run("var input=document.querySelector('[aria-label=\"Scanner configuration JSON\"]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(input,JSON.stringify({maxDepth:3,maxFiles:100,excludedDirectories:[]}));input.dispatchEvent(new Event('input',{bubbles:true}))");await wait("document.querySelector('[aria-label=\"Scanner configuration JSON\"]').getAttribute('aria-invalid')==='false'");await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Apply scanner configuration').click()");await wait('fixture.settings.library.scanner.maxDepth===3');
  await search('Background color');await wait("document.querySelector('[aria-label=\"Background color hex\"]')");
  await run("var input=document.querySelector('[aria-label=\"Background color hex\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'#ddeeff');input.dispatchEvent(new Event('input',{bubbles:true}))");await wait("document.documentElement.style.getPropertyValue('--color-base-100')==='#ddeeff'");assert.equal(await run("document.documentElement.style.getPropertyValue('--color-base-content')"),'#000000');
  await search('');
- await section('Application');await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList')");
+ await section('Accounts');await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList')");
  assert.equal(await run("document.querySelector('[aria-label=\"AniList access token\"]')===null && document.querySelector('[aria-label=\"AniList client ID\"]')===null"),true);
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Sign in with AniList').click()");await wait("document.body.textContent.includes('Waiting for AniList')");assert.equal(await run('fixture.signIns'),1);
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Cancel sign-in').click()");await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList' && !b.disabled)");
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Sign in with AniList').click()");await wait('fixture.signIns===2');
  await run("fixture.account={...fixture.account,connected:true,user:{id:7,name:'Account fixture',avatar:null,url:'https://anilist.co/user/7'},login:{configured:true,phase:'idle',message:null}};for(const listener of fixture.accountListeners)listener(structuredClone(fixture.account))");await wait("document.body.textContent.includes('Connected as Account fixture')");
- await run("[...document.querySelectorAll('summary')].find(s=>s.textContent==='List backups').click()");
+ await wait("document.body.textContent.includes('List backups')");
  await run("document.querySelector('[aria-label=\"Automatically back up AniList lists\"]').click()");await wait('fixture.settings.sources.anilistAutoBackup===true');
- await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Back up AniList now').click()");await wait('fixture.account.backupCount===1');
- await wait("![...document.querySelectorAll('button')].find(b=>b.textContent==='Export latest AniList backup').disabled");await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Export latest AniList backup').click()");await wait("document.body.textContent.includes('Backup exported')");
+ await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Back up now').click()");await wait('fixture.account.backupCount===1');
+ await wait("![...document.querySelectorAll('button')].find(b=>b.textContent==='Export latest').disabled");await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Export latest').click()");await wait("document.body.textContent.includes('Backup exported')");
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Disconnect AniList').click()");await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList')");assert.equal(await run('fixture.account.connected'),false);
- await run("document.querySelector('[aria-label=\"Anime card unwatched count\"]').click()");await wait('fixture.settings.privacy.animeUnwatchedCount===true');
- await run("document.querySelector('[aria-label=\"Manga card unread count\"]').click()");await wait('fixture.settings.privacy.mangaUnreadCount===true');
  await section('Torrents');await wait("document.querySelector('[aria-label=\"Download category\"]')");assert.equal(await run("document.querySelector('input[type=password]').value"),'');assert.equal(await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Test connection').disabled"),true);
  await run("document.querySelector('[aria-label=\"Enable qBittorrent\"]').click()");await wait('fixture.settings.downloads.qbittorrentEnabled===true');
  await run("[...document.querySelectorAll('a')].find(a=>a.textContent==='Open downloads').click()");await wait("document.body.textContent.includes('Fixture download')");
@@ -100,12 +113,15 @@ try {
  await section('Diagnostics');await wait("document.body.textContent.includes('Last stream failed')");assert.equal(await run("document.body.textContent.includes('taking too long') || document.body.textContent.includes('load this video in time')"),true);
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Check extension updates').click()");await wait("document.body.textContent.includes('Update 1.1.0 available')");assert.equal(await run("document.body.textContent.includes('Update 9.0.0')"),false);
  await section('Updates');await wait("document.querySelector('#app-updates')");
- await section('Interface & Appearance');await wait("document.querySelector('[aria-label=\"Interface preview\"]')");
+ await section('Appearance');await wait("document.querySelector('[role=group][aria-label=Theme]')");
  assert.equal(await run("!!document.querySelector('[aria-label=\"Navigation layout\"]')"),false,'The top menu is the only navigation');
- await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset interface').click()");await wait("document.documentElement.dataset.colorMode==='dark'");
+ const background=async color=>{await run("var hex=document.querySelector('[aria-label=\"Background color hex\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(hex,"+JSON.stringify(color)+");hex.dispatchEvent(new Event('input',{bubbles:true}))");};
+ await background('#1b2a3a');await wait("document.documentElement.dataset.colorMode==='dark'");assert.equal(await run('fixture.settings.appearance.theme'),'light','A dark background turns the ink light without changing the theme');
+ await background('#dfeadf');await wait("document.documentElement.dataset.colorMode==='light'");
+ await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset appearance').click()");await wait("document.documentElement.dataset.colorMode==='dark'");
  if(process.env.VESTRA_SETTINGS_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');fs.mkdirSync(path.dirname(process.env.VESTRA_SETTINGS_SCREENSHOT),{recursive:true});for(const width of [1280,700]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,350));fs.writeFileSync(process.env.VESTRA_SETTINGS_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
 
- if(process.env.VESTRA_ANILIST_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');await section('Application');await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList')");fs.mkdirSync(path.dirname(process.env.VESTRA_ANILIST_SCREENSHOT),{recursive:true});for(const width of [1280,700,420]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,150));await run("[...document.querySelectorAll('h3')].find(h=>h.textContent==='Local account & AniList').scrollIntoView({block:'start'})");assert.equal(await run('document.documentElement.scrollWidth<=innerWidth'),true);fs.writeFileSync(process.env.VESTRA_ANILIST_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
+ if(process.env.VESTRA_ANILIST_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');await section('Accounts');await wait("[...document.querySelectorAll('button')].some(b=>b.textContent==='Sign in with AniList')");fs.mkdirSync(path.dirname(process.env.VESTRA_ANILIST_SCREENSHOT),{recursive:true});for(const width of [1280,700,420]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,150));await run("[...document.querySelectorAll('h3')].find(h=>h.textContent==='AniList account').scrollIntoView({block:'start'})");assert.equal(await run('document.documentElement.scrollWidth<=innerWidth'),true);fs.writeFileSync(process.env.VESTRA_ANILIST_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
  await run('fixture.openTopBar()');await wait("document.querySelector('.cine-avatar')");
  await run("document.querySelector('.cine-avatar').click()");await wait("document.querySelector('.cine-profile:popover-open nav a')");
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Sign in with AniList').click()");await wait("document.body.textContent.includes('Waiting for AniList')");
@@ -117,7 +133,7 @@ try {
  for(const [width,height] of [[1280,900],[960,460]]){win.setContentSize(width,height);await new Promise(r=>setTimeout(r,80));assert.equal(await run("(()=>{const r=document.querySelector('.cine-profile').getBoundingClientRect();return r.top>=0 && r.right<=innerWidth && r.left>=0})()"),true,'Profile menu leaves the window at '+width);assert.equal(await run('document.documentElement.scrollWidth<=innerWidth'),true);assert.equal(await run("[...document.querySelectorAll('.cine-window button')].at(-1).getBoundingClientRect().right<=innerWidth"),true);}
  win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});await wait("!document.querySelector('.cine-profile:popover-open')");
  await run("document.querySelector('.cine-avatar').click()");await wait("document.querySelector('.cine-profile:popover-open button')");await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Disconnect AniList').click()");await wait("document.querySelector('.cine-avatar').getAttribute('aria-label')==='Menu'");
- assert.equal(await run("document.querySelector('.cine-profile-account a').getAttribute('href')"),'/settings?section=app');
+ assert.equal(await run("document.querySelector('.cine-profile-account a').getAttribute('href')"),'/settings?section=connections');
  console.log('PASS profile menu sign-in, cancel, live avatar, fallback, disconnect, Escape dismissal and placement at the smallest window');
  await run('fixtureRoot.unmount()');await wait('fixture.listeners.size===0 && fixture.accountListeners.size===0');console.log('PASS setting search, dependency retention, default source, scanner JSON validation, live colors, settings navigation, immediate appearance, partial persistence, failure recovery, torrent setup, health, updates and cleanup');win.destroy();app.exit(0);
  }catch(e){console.error(e);win?.destroy();app.exit(1);}});`,
