@@ -58,13 +58,19 @@ try {
       import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
       import { BookReader, MangaRoute } from './renderer/src/routes/manga';
       import { MemoryRouter, useNavigate } from 'react-router';
-      import { seriesOptionsKey } from './renderer/src/lib/manga-reader';
+      import {QuickSearch} from './renderer/src/components/search/quick-search';
+        import { seriesOptionsKey } from './renderer/src/lib/manga-reader';
+      {const none=async()=>[],defaults={
+          anime:{sources:none,snapshots:none},manga:{sources:none,recent:async()=>({entries:[]}),bookmarks:none,discover:async()=>({items:[]}),image:async()=>""},
+          screen:{sources:none,browse:async()=>({items:[]})},media:{search:async()=>({groups:[]})},playlists:{list:none},watchlist:{list:none},history:{list:none},progress:{all:async()=>({})},library:{files:none},continueShelf:{list:async()=>({})}};
+          for(const [name,calls] of Object.entries(defaults))window.readerFixture.bridge[name]={...calls,...window.readerFixture.bridge[name]};}
+        
       const f = window.readerFixture;
       localStorage.setItem(seriesOptionsKey('fixture','a'), JSON.stringify({layout:'webtoon'}));
       function Fixture() {
         f.navigate = useNavigate();f.cache=useQueryClient();
         const [book, choose] = useState(location.search.includes('details=1')?'__library__':'a'); f.choose = choose;
-        if(book==='__library__') return <main style={{height:'100vh',overflowY:'auto'}}><MangaRoute /></main>;
+        if(book==='__library__') return <main style={{height:'100vh',overflowY:'auto'}}><MangaRoute /><QuickSearch/></main>;
         return <BookReader key={book} provider="fixture" book={{id:book,title:'Fixture '+book}} onBack={() => { f.exited = true; }} />;
       }
       createRoot(document.getElementById('root')).render(<StrictMode><QueryClientProvider client={createQueryClient()}><MemoryRouter initialEntries={[location.search.includes("details=1")?"/?source=fixture&book=result-0&title=A%20Quiet%20Journey":"/"]}><Fixture /></MemoryRouter></QueryClientProvider></StrictMode>);
@@ -323,10 +329,13 @@ try {
         await until('document.activeElement?.getAttribute("aria-label")==="Continue reading A Quiet Journey"');
         console.log('PASS one-click Continue Reading resumes the saved page, chapter refresh retains it and Back returns to the shelf');
         await run('window.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"k",cancelable:true}))');
-        await until('document.querySelector(".anime-command[open]")');
-        await run('(()=>{const e=document.querySelector(".anime-command input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"quiet");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
-        await until('document.querySelector(".anime-command [role=option]")?.textContent.includes("quiet")');
-        await run('document.querySelector(".anime-command input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
+        await until('document.querySelector(".quick-search[open]")');
+        await run('(()=>{const e=document.querySelector(".quick-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"quiet");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+        assert.equal(await run('document.querySelector(".quick-search-tabs [aria-pressed=true]").textContent'),"Manga");
+        await until('[...document.querySelectorAll(".quick-search [role=option]")].at(-1)?.textContent.includes("quiet")');
+        await run('document.querySelector(".quick-search input").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true,cancelable:true}))');
+        await until('[...document.querySelectorAll(".quick-search [role=option]")].at(-1).getAttribute("aria-selected")==="true"');
+        await run('document.querySelector(".quick-search input").dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true,cancelable:true}))');
         await until('document.body.textContent.includes("Results for")');
         await until('[...document.querySelectorAll("button")].some(e=>e.getAttribute("aria-label")==="Details for A Quiet Journey")');
         assert.equal(await run('document.querySelectorAll("section[aria-labelledby=manga-continue-heading]").length'),0);

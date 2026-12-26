@@ -45,7 +45,7 @@ import {
   MangaDiscoveryShelf,
 } from "./manga-discovery";
 import { MangaFeature } from "./manga-feature";
-import { MediaCommand } from "../media/anime-command";
+import { SearchTrigger } from "@/components/search/search-trigger";
 import { AnimeCarousel } from "../media/anime-hub-cards";
 import { MangaDetailsPage } from "./manga-details";
 import { useMangaSources, useRecentManga } from "./use-recent-manga";
@@ -625,9 +625,7 @@ function MangaShelf({
                 <X size={16} />
               </button>
             )}
-            {!viewingBook && (
-              <MediaCommand kind="manga" hint onSearch={search} />
-            )}
+            {!viewingBook && <SearchTrigger kind="manga" onSearch={search} />}
           </form>
           <Link
             to="/extensions"

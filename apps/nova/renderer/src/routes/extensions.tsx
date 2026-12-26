@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderOpen, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { PERMISSION_DESCRIPTORS } from "@vestra/extension-host/permissions";
 import { extensionSupport, healthOf } from "@vestra/provider-sdk/marketplace";
 import type { ExtensionUpdateReview } from "../../../shared/extension-updates";
@@ -103,7 +103,15 @@ export function ExtensionsRoute() {
   const queryClient = useQueryClient();
   const [manifestUrl, setManifestUrl] = useState("");
   const [search, setSearch] = useState("");
-  const [kind, setKind] = useState("all");
+  // Quick search and other links can ask for one kind of source.
+  const add = useSearchParams()[0].get("add");
+  const wanted =
+    add === "anime"
+      ? "onlinestream-provider"
+      : add === "manga"
+        ? "manga-provider"
+        : null;
+  const [kind, setKind] = useState(wanted ?? "all");
   const [installedMessage, setInstalledMessage] = useState("");
   const [updateReview, setUpdateReview] =
     useState<ExtensionUpdateReview | null>(null);
@@ -112,7 +120,9 @@ export function ExtensionsRoute() {
     null,
   );
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState<ExtensionTab>("installed");
+  const [tab, setTab] = useState<ExtensionTab>(
+    wanted ? "available" : "installed",
+  );
   const managed = useQuery({
     queryKey: ["managed-sources"],
     queryFn: bridge.sources.list,
@@ -308,7 +318,16 @@ export function ExtensionsRoute() {
     install.isPending ||
     installUnpacked.isPending;
   // The filter pills belong to one list; a kind it lacks would show nothing.
-  useEffect(() => setKind("all"), [tab]);
+  const firstTab = useRef(tab);
+  useEffect(() => {
+    // The kind asked for by a link only suits the tab it opened.
+    if (tab !== firstTab.current || !wanted) setKind("all");
+  }, [tab, wanted]);
+  useEffect(() => {
+    if (!wanted) return;
+    setTab("available");
+    setKind(wanted);
+  }, [wanted]);
 
   return (
     <div className="cine-page cine-controls extensions-page">

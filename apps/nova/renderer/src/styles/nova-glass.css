@@ -33,36 +33,6 @@
   --nova-glass-accent: var(--color-primary);
 }
 
-.nova-shell :is(.anime-quick-search, dialog.anime-command) {
-  border-color: var(--nova-glass-line);
-  background: var(--nova-glass-surface);
-}
-
-:root[data-glass="on"]
-  .nova-shell
-  :is(.anime-quick-search, dialog.anime-command) {
-  background: color-mix(in srgb, var(--nova-glass-surface) 91%, transparent);
-  backdrop-filter: blur(8px);
-}
-
-.nova-shell
-  :is(.anime-quick-search:hover, .anime-command [aria-selected="true"]) {
-  color: var(--color-base-content);
-  background: var(--nova-glass-highlight);
-}
-
-.nova-shell :is(.anime-quick-search, .anime-command button):focus-visible {
-  outline-color: var(--nova-glass-accent);
-}
-
-.nova-shell .anime-command-input:focus-within {
-  box-shadow: inset 0 -2px var(--nova-glass-accent);
-}
-
-.nova-shell .anime-command [aria-selected="true"] {
-  box-shadow: none;
-}
-
 /* The hero and shelves keep the same content gutter. Artwork reaches the
    edges of the content pane and fades to solid behind the title. */
 

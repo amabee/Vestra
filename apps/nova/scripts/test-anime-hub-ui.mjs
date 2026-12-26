@@ -33,18 +33,24 @@ try {
             path: "player",
             namespace: "bridge-fixture",
           }));
-          build.onLoad({ filter: /^player$/, namespace: "bridge-fixture" }, () => ({
-            contents: "export const PlayerOverlay=()=>null;",
-            loader: "js",
-          }));
+          build.onLoad(
+            { filter: /^player$/, namespace: "bridge-fixture" },
+            () => ({
+              contents: "export const PlayerOverlay=()=>null;",
+              loader: "js",
+            }),
+          );
           build.onResolve({ filter: /^@\/lib\/bridge$/ }, () => ({
             path: "fixture",
             namespace: "bridge-fixture",
           }));
-          build.onLoad({ filter: /^fixture$/, namespace: "bridge-fixture" }, () => ({
-            contents: "export const bridge=window.fixtureBridge;",
-            loader: "js",
-          }));
+          build.onLoad(
+            { filter: /^fixture$/, namespace: "bridge-fixture" },
+            () => ({
+              contents: "export const bridge=window.fixtureBridge;",
+              loader: "js",
+            }),
+          );
         },
       },
     ],
@@ -131,7 +137,8 @@ try {
  await until('document.querySelector("dialog[open] input")===document.activeElement');
  await run('(()=>{const input=document.activeElement;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"anime & manga");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
  await until('[...document.querySelectorAll("[role=option]")].some(option=>option.textContent.includes("anime & manga"))');
- await run('document.querySelector("dialog[open] [role=option]").click()');
+ await run('[...document.querySelectorAll(".quick-search-tabs button")].find(button=>button.textContent==="Anime").click()');
+ await run('[...document.querySelectorAll("dialog[open] [role=option]")].at(-1).click()');
  await until('fixture.location.pathname==="/anime"');
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("source")'),'ext-two');
  assert.equal(await run('new URLSearchParams(fixture.location.search).get("q")'),'anime & manga');
@@ -140,13 +147,14 @@ try {
  await run('document.querySelector(".cine-top [aria-haspopup=dialog]").click()');
  await until('document.querySelector("dialog[open] [role=option]")');
  const previousMode=await run('document.documentElement.dataset.colorMode');
+ await run('(()=>{const input=document.activeElement;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"mode");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
+ await until('document.querySelector("dialog[open] [role=option]")?.textContent.includes("Switch to")');
  await run('document.querySelector("dialog[open] [role=option]").click()');
  await until('document.documentElement.dataset.colorMode!=='+JSON.stringify(previousMode));
- await run('document.querySelector(".cine-top [aria-haspopup=dialog]").click()');
- await run('(()=>{const input=document.activeElement;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"movie");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
- await until('document.querySelector("dialog[open] [role=option]")?.textContent.includes("movie")');
+ await run('(()=>{const input=document.activeElement;Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"anything");input.dispatchEvent(new Event("input",{bubbles:true}));})()');
+ await until('document.querySelector("dialog[open] [role=option]")?.textContent.includes("anything")');
  await run('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}))');
- await until('fixture.location.pathname==="/search" && fixture.location.search==="?q=movie"');
+ await until('fixture.location.pathname==="/search" && fixture.location.search==="?q=anything"');
  await run('[...document.querySelectorAll(".cine-nav a")].find(link=>link.getAttribute("href")==="/").click()');
  await until('fixture.location.pathname==="/" && document.querySelector(".nova-home")');
  await run('fixture.navigate("/?source=ext-one")');await menu('Fixture Manga');

@@ -13,8 +13,14 @@ try {
     stdin: {
       contents: `import {DEFAULT_SETTINGS} from "@vestra/types";window.fixtureDefaults=structuredClone(DEFAULT_SETTINGS);import React from 'react';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider,useQueryClient} from '@tanstack/react-query';import {MemoryRouter,Routes,Route,useNavigate,useLocation} from 'react-router';import {BrowseRoute} from './renderer/src/routes/browse';import {DetailRoute} from './renderer/src/routes/detail';import {usePlayer} from './renderer/src/lib/player-store';
     import "./renderer/src/styles/nova-glass.css";
+        import {QuickSearch} from './renderer/src/components/search/quick-search';
+        {const none=async()=>[],defaults={
+          anime:{sources:none,snapshots:none},manga:{sources:none,recent:async()=>({entries:[]}),bookmarks:none,discover:async()=>({items:[]}),image:async()=>""},
+          screen:{sources:none,browse:async()=>({items:[]})},media:{search:async()=>({groups:[]})},playlists:{list:none},watchlist:{list:none},history:{list:none},progress:{all:async()=>({})},library:{files:none},continueShelf:{list:async()=>({})}};
+          for(const [name,calls] of Object.entries(defaults))window.fixtureBridge[name]={...calls,...window.fixtureBridge[name]};}
+        
     function Probe(){fixture.navigate=useNavigate();fixture.location=useLocation();fixture.cache=useQueryClient();fixture.player=usePlayer();return null;}
-    createRoot(document.getElementById('root')).render(<React.Profiler id='screen' onRender={(_id,_phase,duration)=>{fixture.commits=(fixture.commits??0)+1;fixture.renderMs=(fixture.renderMs??0)+duration;}}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,staleTime:0}}})}><MemoryRouter initialEntries={['/films']}><Probe/><Routes><Route path='/films' element={<BrowseRoute kind='movie' title='Films' lead='Catalogue'/>}/><Route path='/series' element={<BrowseRoute kind='tv' title='Series' lead='Catalogue'/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></MemoryRouter></QueryClientProvider></React.Profiler>);`,
+    createRoot(document.getElementById('root')).render(<React.Profiler id='screen' onRender={(_id,_phase,duration)=>{fixture.commits=(fixture.commits??0)+1;fixture.renderMs=(fixture.renderMs??0)+duration;}}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,staleTime:0}}})}><MemoryRouter initialEntries={['/films']}><Probe/><QuickSearch/><Routes><Route path='/films' element={<BrowseRoute kind='movie' title='Films' lead='Catalogue'/>}/><Route path='/series' element={<BrowseRoute kind='tv' title='Series' lead='Catalogue'/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></MemoryRouter></QueryClientProvider></React.Profiler>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -121,8 +127,8 @@ try {
     assert.equal(await run('getComputedStyle(document.querySelector(".cine-hero .cine-hero-fill")).objectFit'),'cover');
     assert.equal(await run('document.querySelector(".cine-hero").dataset.art==="wide" && document.querySelector(".cine-hero .cine-hero-fill").naturalWidth===800'),true);
     await run('document.querySelector(".screen-search .anime-quick-search").click()');
-    await until('document.querySelector(".anime-command[open]")');
-    await run('document.querySelector(".anime-command button").click()');
+    await until('document.querySelector(".quick-search[open]")');
+    await run('document.querySelector(".quick-search-close").click()');
     assert.equal(await run('document.querySelector(".cine-hero .cine-lead").textContent'),'A short synopsis from the source.');
     const featuredShow=await run('document.querySelector(".cine-hero .cine-title").textContent');
     await run('document.querySelector(".anime-switcher [aria-current]").focus();document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}))');
@@ -130,12 +136,17 @@ try {
     assert.notEqual(selectedShow,featuredShow);
     await until('document.querySelector(".cine-hero").dataset.art==="poster" && document.querySelector(".cine-hero-poster img")?.naturalWidth');
     await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,cancelable:true}))');
-    await until('document.querySelector(".anime-command[open]")');
-    assert.equal(await run('document.querySelector(".anime-command").getAttribute("aria-label")'),'TV shows command palette');
-    const optionPoint=await run('(()=>{const r=document.querySelector(".anime-command [role=option]").getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()');
+    await until('document.querySelector(".quick-search[open]")');
+    assert.equal(await run('document.querySelector(".quick-search-tabs [aria-pressed=true]").textContent'),'Films and TV');
+    await until('document.querySelector(".quick-search [role=option] b")');
+    assert.equal(await run('document.querySelector(".quick-search [role=listbox] [role=group]").getAttribute("aria-label")'),'Continue');
+    await run('(()=>{const e=document.querySelector(".quick-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,'+JSON.stringify(selectedShow)+');e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+    await until('document.querySelector(".quick-search [aria-label^=Films] [role=option]")');
+    await new Promise(r=>setTimeout(r,300));
+    const optionPoint=await run('(()=>{const r=document.querySelector(".quick-search [aria-label^=Films] [role=option]").getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()');
     win.webContents.sendInputEvent({type:"mouseDown",button:"left",clickCount:1,...optionPoint});
     win.webContents.sendInputEvent({type:"mouseUp",button:"left",clickCount:1,...optionPoint});
-    await until('fixture.location.pathname.startsWith("/media/") && !document.querySelector(".anime-command[open]")');
+    await until('fixture.location.pathname.startsWith("/media/") && !document.querySelector(".quick-search[open]")');
     await run('fixture.navigate(-1)');
     await until('document.querySelector(".cine-hero .cine-title")?.textContent==='+JSON.stringify(selectedShow));
     console.log('PASS TV featured carousel, Ctrl+K and a real pointer click on a palette result');
@@ -239,10 +250,15 @@ try {
     const slideTitle=await run('document.querySelector(".cine-hero .cine-title").textContent');
     assert.equal(slideTitle,"Stress title 1 1");
     await run('document.querySelector(".anime-quick-search").focus();window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,cancelable:true}))');
-    await until('document.querySelector(".anime-command[open]")');
-    assert.equal(await run('document.querySelector(".anime-command [role=option]").textContent.trim()'),'Stress title 1 0');
-    await run('[...document.querySelectorAll(".anime-command [role=option]")].find(row=>row.textContent==="Switch to light mode").click()');
+    await until('document.querySelector(".quick-search[open]")');
+    await until('document.querySelector(".quick-search [role=option] b")');
+    await run('document.querySelector(".quick-search-tabs button").click()');
+    await run('(()=>{const e=document.querySelector(".quick-search input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,"light");e.dispatchEvent(new Event("input",{bubbles:true}));})()');
+    const themeRow='[...document.querySelectorAll(".quick-search [role=option]")].find(row=>row.querySelector("b").textContent==="Switch to light mode")';
+    await until(themeRow);
+    await run(themeRow+'.click()');
     await until('fixture.cache.getQueryData(["settings"])?.appearance.theme==="light"');
+    await run('document.querySelector(".quick-search-close").click()');
     await run('document.querySelector("main").scrollTop=3500');
     await until('document.querySelector(".screen-virtual-grid .screen-card .cine-card-name")?.textContent!=="Stress title 1 0"');
     const opened=await run('(()=>{const main=document.querySelector("main");const poster=[...document.querySelectorAll(".screen-virtual-grid .screen-card")].find(el=>el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().top<700);const link=poster.querySelector("a");const saved={key:link.dataset.screenReturn,top:main.scrollTop};link.click();return saved})()');

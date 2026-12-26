@@ -17,7 +17,8 @@ import { ScreenTitleGrid } from "./screen-title-grid";
 import type { ScreenKind } from "../../../../shared/screen";
 import { bridge } from "@/lib/bridge";
 import { keys, useSettings, useWatchlist } from "@/lib/queries";
-import { MediaCommand, screenDetailsHref } from "./anime-command";
+import { SearchTrigger } from "@/components/search/search-trigger";
+import { screenDetailsHref } from "@/lib/title-links";
 import { AnimePoster } from "./anime-hub-cards";
 import { CineHero, CineTitle } from "./cine-hero";
 import { screenPosterUrl } from "./screen-artwork";
@@ -242,12 +243,7 @@ export function ScreenWorkspace({ kind }: { kind: ScreenKind }) {
                 <X size={16} aria-hidden="true" />
               </button>
             )}
-            <MediaCommand
-              hint
-              kind={kind}
-              items={items}
-              onOpenTitle={remember}
-            />
+            <SearchTrigger kind={kind} items={items} onOpenTitle={remember} />
           </form>
         </div>
       </div>

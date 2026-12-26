@@ -17,7 +17,7 @@ import {
   FeaturedSwitcher,
 } from "@/components/media/anime-bar";
 import { AnimeHero } from "@/components/media/anime-hero";
-import { animeDetailsHref } from "@/components/media/anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 import { AnimeCarousel, AnimePoster } from "@/components/media/anime-hub-cards";
 import {
   useAnimeHub,

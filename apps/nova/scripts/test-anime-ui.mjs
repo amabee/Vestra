@@ -17,9 +17,15 @@ try {
         import {BrowseRoute} from './renderer/src/routes/browse';
         import {DetailRoute} from './renderer/src/routes/detail'; import {PluginsRoute} from './renderer/src/routes/plugins'; import {ExtensionsRoute} from './renderer/src/routes/extensions';
         import {usePlayer} from './renderer/src/lib/player-store';
+        import {QuickSearch} from './renderer/src/components/search/quick-search';
+        {const none=async()=>[],defaults={
+          anime:{sources:none,snapshots:none},manga:{sources:none,recent:async()=>({entries:[]}),bookmarks:none,discover:async()=>({items:[]}),image:async()=>""},
+          screen:{sources:none,browse:async()=>({items:[]})},media:{search:async()=>({groups:[]})},playlists:{list:none},watchlist:{list:none},history:{list:none},progress:{all:async()=>({})},library:{files:none},continueShelf:{list:async()=>({})}};
+          for(const [name,calls] of Object.entries(defaults))window.fixtureBridge[name]={...calls,...window.fixtureBridge[name]};}
+        
         import "./renderer/src/styles/nova-glass.css";
     function Probe(){window.fixture.cache=useQueryClient();window.fixture.navigate=useNavigate();window.fixture.location=useLocation();window.fixture.player=usePlayer();return null;}
-        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/plugins' element={<PluginsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
+        createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={['/anime']}><Probe/><QuickSearch/><main><Routes><Route path='/anime' element={<BrowseRoute kind='anime' title='Anime' lead='Fixture'/>}/><Route path='/extensions' element={<ExtensionsRoute/>}/><Route path='/plugins' element={<PluginsRoute/>}/><Route path='/media/:source/:kind/:id' element={<DetailRoute/>}/></Routes></main></MemoryRouter></QueryClientProvider>);`,
       resolveDir: nova,
       loader: "tsx",
     },
@@ -114,8 +120,9 @@ try {
         const selectedFeature=await run('document.querySelector(".cine-hero .cine-title").textContent');
         assert.notEqual(selectedFeature,firstFeature);
         await run('document.querySelector("main").style.cssText="height:80vh;overflow:auto";document.querySelector("main").scrollTop=220;document.querySelector(".anime-quick-search").focus({preventScroll:true});window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",ctrlKey:true,cancelable:true}))');
-        await until('document.querySelector("dialog.anime-command[open]")');
-        await run('document.querySelector(".anime-command [role=option]").click()');
+        await until('document.querySelector("dialog.quick-search[open]")');
+        await until('document.querySelector(".quick-search [role=option] .quick-search-copy small")');
+        await run('document.querySelector(".quick-search [role=option]").click()');
         await until('document.querySelector(".episodes")');
         await run('fixture.navigate(-1)');
         await until('document.querySelector(".cine-hero .cine-title")?.textContent==='+JSON.stringify(selectedFeature));

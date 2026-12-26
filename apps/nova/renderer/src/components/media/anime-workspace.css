@@ -110,12 +110,6 @@
 .cine-page .anime-hub-search > button[type="button"]:hover {
   background: color-mix(in srgb, currentColor 14%, transparent);
 }
-/* The shared glass style paints this button as a panel of its own. */
-:root[data-glass] .nova-shell .anime-hub-search > .anime-quick-search {
-  background: none;
-  color: inherit;
-  backdrop-filter: none;
-}
 .anime-hub-search .anime-quick-search kbd {
   padding: 0;
   border: 0;

@@ -18,7 +18,7 @@ import { useEpisodeStatus } from "./use-episode-status";
 import { episodeRows, sourceOrder } from "../../../../shared/episodes";
 import type { AnimeSourceEpisodes } from "../../../../shared/anime";
 import { PluginToolDialog } from "../plugins/PluginToolDialog";
-import { animeDetailsHref } from "./anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 import { PlaylistPicker } from "./playlist-picker";
 import { AniListListControl } from "./anilist-list-control";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

@@ -29,7 +29,10 @@ export function useMyMedia({
   origin,
   full = false,
 }: {
-  hub: ReturnType<typeof useAnimeHub>;
+  hub: Pick<
+    ReturnType<typeof useAnimeHub>,
+    "sources" | "hasLocal" | "provider"
+  >;
   controls: ReturnType<typeof useAnimeHubActions>;
   /** Where Back returns to from a title opened here. */
   origin: "home" | "library";

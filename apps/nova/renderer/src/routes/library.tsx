@@ -17,7 +17,7 @@ import {
   useAnimeHub,
   useAnimeHubActions,
 } from "@/components/media/anime-hub-context";
-import { screenDetailsHref } from "@/components/media/anime-command";
+import { screenDetailsHref } from "@/lib/title-links";
 import { AnimeUnwatchedBadge } from "@/components/media/completion-badges";
 import { useScreenReturn } from "@/components/media/use-screen-return";
 import { MoreMenu } from "@/components/ui/more-menu";

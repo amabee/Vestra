@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { mediaKey, type MediaItem } from "@vestra/types";
 import { Link } from "react-router";
 import { MoreMenu } from "@/components/ui/more-menu";
-import { animeDetailsHref } from "./anime-command";
+import { animeDetailsHref } from "@/lib/title-links";
 import { AnimePoster } from "./anime-hub-cards";
 
 export function AnimeTile({

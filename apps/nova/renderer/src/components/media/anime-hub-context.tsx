@@ -12,12 +12,8 @@ import { PlaylistPicker } from "./playlist-picker";
 import type { MediaItem, WatchlistStatus } from "@vestra/types";
 import "./anime-hub.css";
 
-export function useAnimeHub() {
-  const [params, setParams] = useSearchParams();
-  const latestParams = useRef(params);
-  useEffect(() => {
-    latestParams.current = params;
-  }, [params]);
+/** Where anime plays from, going by the setting and then the last one used. */
+export function useAnimeSource() {
   const sources = useQuery({
     queryKey: ["anime-sources"],
     queryFn: bridge.anime.sources,
@@ -28,12 +24,23 @@ export function useAnimeHub() {
   const preferred = settings?.playback.defaultEpisodeSource;
   const hasLocal = !!files.data?.length;
   const provider =
-    params.get("source") ??
-    (preferred &&
+    preferred &&
     (sources.data?.some((s) => s.id === preferred) ||
       (preferred === "local" && hasLocal))
       ? preferred
-      : preferredAnimeSource(sources.data, hasLocal));
+      : preferredAnimeSource(sources.data, hasLocal);
+  return { sources, hasLocal, provider };
+}
+
+/** The same, with the page's address deciding first. */
+export function useAnimeHub() {
+  const [params, setParams] = useSearchParams();
+  const latestParams = useRef(params);
+  useEffect(() => {
+    latestParams.current = params;
+  }, [params]);
+  const { sources, hasLocal, provider: usual } = useAnimeSource();
+  const provider = params.get("source") ?? usual;
   const patch = (values: Record<string, string>) => {
     // Router functional setters do not queue like React state setters.
     const next = new URLSearchParams(latestParams.current);
