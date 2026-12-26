@@ -48,19 +48,47 @@ const blocked = new Set([
   "noscript",
 ]);
 
+const headings = "h1,h2,h3,h4,h5,h6";
+const text = (node: Element) => node.textContent?.trim() ?? "";
+
+/** The update window has its own title, and is past needing install steps. */
+function trimForWindow(content: DocumentFragment) {
+  const first = content.firstElementChild;
+  if (
+    first?.matches(headings) &&
+    /^(what['’]s new|vestra( nova)? v?\d[\d.]*)$/i.test(text(first))
+  )
+    first.remove();
+  const install = Array.from(content.children).find(
+    (element) => element.matches(headings) && /^windows$/i.test(text(element)),
+  );
+  while (install?.nextSibling && !isHeading(install.nextSibling))
+    install.nextSibling.remove();
+  install?.remove();
+}
+const isHeading = (node: Node) =>
+  node instanceof Element && node.matches(headings);
+
+/** A list whose every point opens with a bold name reads as named changes. */
+function isHighlights(element: Element) {
+  return (
+    element.localName === "ul" &&
+    element.children.length > 1 &&
+    Array.from(element.children).every((item) => {
+      const start = Array.from(item.childNodes).find(
+        (node) => node.nodeType !== Node.TEXT_NODE || node.textContent?.trim(),
+      );
+      return start instanceof Element && start.matches("strong,b");
+    })
+  );
+}
+
 /** Updater notes are remote HTML. Rebuild an allowlisted React tree, never mount it. */
-function renderNotes(notes: string, omitTitle: boolean): ReactNode {
+function renderNotes(notes: string, inWindow: boolean): ReactNode {
   // Template contents stay inert, including image and frame resource loading.
   const template = document.createElement("template");
   template.innerHTML = notes.slice(0, 6000);
-  const first = template.content.firstElementChild;
-  if (
-    omitTitle &&
-    first?.matches("h1,h2,h3,h4,h5,h6") &&
-    /^what['’]s new$/i.test(first.textContent?.trim() ?? "")
-  ) {
-    first.remove();
-  }
+  if (inWindow) trimForWindow(template.content);
   let remaining = 2000;
   const render = (
     node: Node,
@@ -114,7 +142,7 @@ function renderNotes(notes: string, omitTitle: boolean): ReactNode {
     return allowed.has(tag) ? (
       createElement(
         tag,
-        { key },
+        { key, className: isHighlights(element) ? "highlights" : undefined },
         tag === "br" || tag === "hr" ? undefined : children,
       )
     ) : (
@@ -128,14 +156,14 @@ function renderNotes(notes: string, omitTitle: boolean): ReactNode {
 
 export function ReleaseNotes({
   notes,
-  omitTitle = false,
+  inWindow = false,
 }: {
   notes: string;
-  omitTitle?: boolean;
+  inWindow?: boolean;
 }) {
   const content = useMemo(
-    () => renderNotes(notes, omitTitle),
-    [notes, omitTitle],
+    () => renderNotes(notes, inWindow),
+    [notes, inWindow],
   );
   return (
     <div

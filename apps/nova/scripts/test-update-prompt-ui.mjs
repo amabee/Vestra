@@ -103,7 +103,7 @@ async function runner(config) {
       "document.getElementById('other').close();document.querySelector('[aria-haspopup=dialog]').focus();document.dispatchEvent(new Event('visibilitychange'))",
     );
     await wait(
-      "document.querySelector('.nova-update-dialog[open]')&&document.querySelector('.nova-update-brand img').naturalWidth",
+      "document.querySelector('.nova-update-dialog[open]')&&document.querySelector('.nova-update-companion img').naturalWidth&&document.querySelector('.nova-update-mascot').naturalWidth",
     );
     assert.equal(await run("fixture.downloads+fixture.installs"), 0);
     assert.equal(
@@ -126,11 +126,38 @@ async function runner(config) {
     );
     assert.equal(
       await run("document.querySelector('dialog[open] h2').textContent"),
-      "Update available",
+      "Vestra 0.2.8",
     );
     assert.equal(
-      await run("Boolean(document.querySelector('.nova-update-trim'))"),
-      false,
+      await run("document.querySelector('.nova-update-words p').textContent"),
+      "A new version is available. You have 0.2.7.",
+    );
+    assert.equal(
+      await run(
+        "document.querySelectorAll('.nova-update-dialog[data-christmas],.nova-update-notes .highlights').length",
+      ),
+      0,
+      "Only a list of named changes is laid out as highlights",
+    );
+    assert.equal(
+      await run(
+        "getComputedStyle(document.querySelector('.nova-update-star')).visibility",
+      ),
+      "hidden",
+      "The line is quiet until there is a download",
+    );
+    // Notes as they are really published, with their own title and install steps.
+    await run(
+      `fixture.push({version:'1.1.0',releaseNotes:${JSON.stringify(config.published)}})`,
+    );
+    await wait(
+      "document.querySelector('.nova-update-dialog h2').textContent==='Vestra 1.1'",
+    );
+    assert.deepEqual(
+      await run(
+        "[document.querySelectorAll('.nova-update-notes .highlights > li').length,document.querySelectorAll('.nova-update-notes h2').length,/installer|code-signed/.test(document.querySelector('.nova-update-notes').textContent),document.querySelector('.nova-update-notes').textContent.includes('carry over')]",
+      ),
+      [6, 0, false, true],
     );
     await wait(
       "document.querySelector('.nova-update-card').style.transform === ''",
@@ -140,6 +167,50 @@ async function runner(config) {
     await run("document.documentElement.dataset.colorMode='light'");
     await capture("available-light", 1040, 850);
     await run("document.documentElement.dataset.colorMode='dark'");
+    await capture("available-small", 960, 640);
+    await run(
+      "fixture.push({phase:'downloading',progress:{percent:62,transferred:94*1048576,total:152*1048576,bytesPerSecond:3*1048576}})",
+    );
+    await wait(
+      "document.querySelector('.nova-update-hint strong')?.textContent==='62%, less than a minute left'",
+    );
+    await wait(
+      "Math.abs(document.querySelector('.nova-update-star').getBoundingClientRect().left-document.querySelector('.nova-update-line').getBoundingClientRect().left-document.querySelector('.nova-update-line').offsetWidth*.62)<6",
+    );
+    await capture("downloading", 1040, 850);
+    // The button under the pointer changes when a download finishes.
+    await run(
+      "document.querySelector('.nova-update-main').focus();fixture.push({phase:'downloaded',progress:null})",
+    );
+    await wait(
+      "document.querySelector('.nova-update-main').textContent==='Restart and install'",
+    );
+    await run("document.querySelector('.nova-update-main').click()");
+    assert.equal(
+      await run("fixture.installs"),
+      0,
+      "A press meant for Keep browsing must not restart the app",
+    );
+    assert.equal(
+      await run(
+        "document.activeElement===document.querySelector('.nova-update-main')",
+      ),
+      true,
+    );
+    await pause(1700);
+    await capture("ready-after-download", 1040, 850);
+    await run(
+      `fixture.push({phase:'available',version:'0.2.8',releaseNotes:${JSON.stringify(config.notes)}})`,
+    );
+    // The header button left during the download, so open it afresh.
+    await run("document.querySelector('.nova-update-close').click()");
+    await wait(
+      "!document.querySelector('.nova-update-dialog[open]')&&document.querySelector('[aria-haspopup=dialog]')?.textContent.includes('0.2.8')",
+    );
+    await run(
+      "document.querySelector('[aria-haspopup=dialog]').focus();document.querySelector('[aria-haspopup=dialog]').click()",
+    );
+    await wait("document.querySelector('.nova-update-dialog[open]')");
     await run(
       "document.querySelector('dialog[open]').dispatchEvent(new Event('cancel',{cancelable:true}))",
     );
@@ -162,29 +233,22 @@ async function runner(config) {
     await run(
       "fixture.month=11;document.querySelector('[aria-haspopup=dialog]').click()",
     );
-    const checkTrim = async () => {
-      await wait("Boolean(document.querySelector('dialog[open] .nova-update-trim'))");
-      assert.deepEqual(
-        await run(`(() => {
-          const trim = document.querySelector('.nova-update-trim');
-          const art = trim.getBoundingClientRect();
-          const header = document.querySelector('.nova-update-bar').getBoundingClientRect();
-          const hero = document.querySelector('.nova-update-hero h2').getBoundingClientRect();
-          return {
-            spansDivider: Math.abs(art.left - header.left) < 1 && Math.abs(art.right - header.right) < 1,
-            overlapsDivider: art.top < header.bottom && art.bottom > header.bottom,
-            aboveTitle: art.bottom < hero.top,
-            hasArtwork: getComputedStyle(trim).backgroundImage !== 'none',
-          };
-        })()`),
-        { spansDivider: true, overlapsDivider: true, aboveTitle: true, hasArtwork: true },
-        "The garland must span the header divider, above the title",
+    const checkWinter = async () => {
+      await wait(
+        "document.querySelector('.nova-update-dialog[open][data-christmas] .nova-update-companion img')?.naturalWidth",
+      );
+      assert.equal(
+        await run(
+          "getComputedStyle(document.querySelector('.nova-update-scenery > div')).backgroundImage.includes('christmas')",
+        ),
+        true,
+        "December changes the scene",
       );
     };
     win.setContentSize(390, 650);
-    await checkTrim();
+    await checkWinter();
     await capture("available-christmas", 1040, 850);
-    await checkTrim();
+    await checkWinter();
     await run(
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Download update').click()",
     );
@@ -210,13 +274,27 @@ async function runner(config) {
     });
     await run("fixture.push({phase:'downloaded',message:null,progress:null})");
     await wait(
-      "document.querySelector('.nova-update-dialog[open] h2')?.textContent==='Update ready to install'",
+      "document.querySelector('.nova-update-dialog[open] .nova-update-words p')?.textContent==='Ready to install.'",
     );
     assert.equal(
       await run(
         "getComputedStyle(document.querySelector('.nova-update-card')).transform",
       ),
       "none",
+    );
+    assert.equal(
+      await run("document.querySelectorAll('.nova-update-flake').length"),
+      0,
+      "Nothing drifts when motion is reduced",
+    );
+    assert.equal(
+      await run(`(() => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(".nova-update-words h2"));
+        return range.getBoundingClientRect().right <= document.querySelector(".nova-update-mascot").getBoundingClientRect().left;
+      })()`),
+      true,
+      "A three-part version stops short of the mascot",
     );
     await capture("ready-desktop", 1040, 850);
     win.webContents.debugger.detach();
@@ -225,22 +303,22 @@ async function runner(config) {
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Restart and install').click()",
     );
     await wait("fixture.installs===1");
-    await run("sessionStorage.setItem('fixture-installed','yes');sessionStorage.setItem('fixture-month','11')");
+    await run(
+      "sessionStorage.setItem('fixture-installed','yes');sessionStorage.setItem('fixture-month','11')",
+    );
     await win.reload();
     await wait(
       "document.querySelector('dialog[open] h2')?.textContent==='What’s new'",
     );
-    await checkTrim();
+    await checkWinter();
     assert.equal(
       await run("fixture.notesRequests"),
       0,
       "Downloaded notes should survive the upgrade offline",
     );
     assert.equal(
-      await run(
-        "document.querySelector('.nova-update-version strong').textContent",
-      ),
-      "v0.2.8",
+      await run("document.querySelector('.nova-update-words p').textContent"),
+      "You are now on Vestra 0.2.8.",
     );
     assert.equal(
       await run(
@@ -253,7 +331,8 @@ async function runner(config) {
       false,
       "Duplicate What’s New heading should be removed",
     );
-    await capture("just-installed", 420, 760);
+    await capture("just-installed", 1040, 850);
+    await capture("just-installed-compact", 420, 760);
     await run(
       "[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent==='Done').click()",
     );
@@ -280,7 +359,7 @@ async function runner(config) {
     await run("fixtureRoot.unmount()");
     await wait("fixture.listeners.size===0");
     console.log(
-      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, December trim, progress/retry, explicit restart, reduced motion, and once-per-version notes after automatic and manual installs",
+      "PASS update modal: playback/visibility/modal deferral, focus/Escape, safe notes, published notes, December scene, moving line, progress/retry, explicit restart, reduced motion, and once-per-version notes after automatic and manual installs",
     );
     win.destroy();
     app.exit(0);
@@ -328,6 +407,8 @@ try {
   if (!css) throw Error("Build the renderer before testing the update modal.");
   const notes =
     '<h2>What’s new</h2><ul><li><strong>Complete manga ports</strong> in Foundry.</li><li>Better support for manga image CDNs.</li></ul><img src="https://notes.invalid/tracker"><script>window.fixtureAttack=1</script>';
+  const published =
+    "<h2>Vestra 1.1</h2>\n<ul>\n<li><strong>Press Play and it plays.</strong> Vestra picks a source for you, and tries the next one if it does not start. You can still choose your own in the player.</li>\n<li><strong>One search for everything.</strong> Press Ctrl+K anywhere to find titles, pages and settings, or to pick up what you were watching or reading.</li>\n<li><strong>Up next.</strong> The next episode is offered near the end of the current one, and the next chapter when you finish a chapter.</li>\n<li><strong>No more endless loading.</strong> Slow videos let you switch source or go back, look for a faster server, and stop after 45 seconds.</li>\n<li><strong>Clean up your downloads.</strong> Delete saved videos and chapters, and clear entries whose files are gone.</li>\n<li><strong>An easier start.</strong> A short setup suggests sources for what you like, with an optional AniList sign-in.</li>\n</ul>\n<p>Your settings, progress and extensions carry over.</p>\n<h2>Windows</h2>\n<p>Use <strong>Check for updates</strong> in Nova or download the Windows x64 installer below. The installer is not code-signed, so Windows may ask you to confirm before it runs.</p>";
   await writeFile(
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra"><head><meta name="viewport" content="width=device-width,initial-scale=1">${css}</head><body style="padding:2rem"><div id="root"></div><dialog id="other">Other task</dialog><script>
@@ -340,7 +421,7 @@ try {
   );
   await writeFile(
     join(scratch, "runner.cjs"),
-    `(${runner.toString()})(${JSON.stringify({ scratch, screenshots: process.env.VESTRA_UPDATE_SCREENSHOTS ?? null })});`,
+    `(${runner.toString()})(${JSON.stringify({ scratch, notes, published, screenshots: process.env.VESTRA_UPDATE_SCREENSHOTS ?? null })});`,
   );
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;

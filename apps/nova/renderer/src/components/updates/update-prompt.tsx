@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowDownToLine, Check, RotateCw, X } from "lucide-react";
+import { ArrowDownToLine, RotateCw, X } from "lucide-react";
 import { bridge } from "@/lib/bridge";
 import { usePlayer } from "@/lib/player-store";
-import wordmark from "@/resources/startup/vestra-wordmark.webp";
+import christmasTraveler from "@/resources/startup/christmas-traveler.webp";
+import mascot from "@/resources/startup/mascot.webp";
+import moonlitCharacter from "@/resources/startup/moonlit-character.webp";
 import { isChristmasSeason } from "@/lib/christmas-season";
-import { playEntrance } from "@/lib/entrance-motion";
+import { timeLeft } from "@/lib/time-left";
 import { ReleaseNotes } from "./release-notes";
+import { flareStar, moveStar, playOpening } from "./update-motion";
 import {
   updatePromptEvent,
   useAppUpdates,
@@ -15,6 +18,12 @@ import "./update-prompt.css";
 
 const seenVersionKey = "vestra.whats-new.seen-version";
 const pendingNotesKey = "vestra.whats-new.pending-notes";
+/** Long enough to notice that a button has just become "Restart and install". */
+const NEW_BUTTON_MS = 800;
+
+/** 1.1.0 is spoken of as 1.1, and 1.1.2 keeps its last number. */
+const shortVersion = (version: string) => version.replace(/\.0$/, "");
+const megabytes = (bytes: number) => Math.round(bytes / 1048576);
 
 /** An announcement, never an automatic download or restart. */
 export function UpdatePrompt() {
@@ -25,6 +34,8 @@ export function UpdatePrompt() {
   const [installedNotes, setInstalledNotes] = useState<string | null>(null);
   const seen = useRef(new Set<string>());
   const dialog = useRef<HTMLDialogElement>(null);
+  const line = useRef<HTMLDivElement>(null);
+  const christmas = isChristmasSeason();
   const titleId = useId();
   const descriptionId = useId();
   const version = state?.version;
@@ -34,6 +45,7 @@ export function UpdatePrompt() {
     Boolean(currentVersion) && phase !== "disabled";
   const installed = open === "installed";
   const dialogVersion = installed ? currentVersion : version;
+  const shown = open !== null && Boolean(dialogVersion);
 
   useEffect(() => {
     if (!currentVersion || !installedUpdatesEnabled) return;
@@ -122,30 +134,41 @@ export function UpdatePrompt() {
 
   useEffect(() => {
     const element = dialog.current;
-    if (!open || !dialogVersion || !element) return;
+    if (!shown || !element) return;
     const previousFocus = document.activeElement;
     element.showModal();
-    const stopEntrance = playEntrance(element, (timeline) => {
-      timeline.fromTo(
-        ".nova-update-card",
-        { opacity: 0.65, y: 7 },
-        { opacity: 1, y: 0, duration: 0.24, clearProps: "opacity,transform" },
-      );
-    });
+    const stopMotion = playOpening(element, christmas);
     return () => {
-      stopEntrance();
+      stopMotion();
       element.close();
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected)
         previousFocus.focus({ preventScroll: true });
     };
-  }, [open, dialogVersion]);
+  }, [shown, christmas]);
+
+  const arrived = phase === "downloaded" || phase === "installing";
+  const percent = arrived ? 100 : (state?.progress?.percent ?? 0);
+  useEffect(() => {
+    if (open === "available" && line.current) moveStar(line.current, percent);
+  }, [open, percent]);
+
+  const readyAt = useRef(0);
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    const finished =
+      lastPhase.current === "downloading" && phase === "downloaded";
+    lastPhase.current = phase;
+    // Without a line on screen there is no window, so no button has changed.
+    if (!finished || !line.current) return;
+    readyAt.current = Date.now();
+    flareStar(line.current);
+  }, [phase]);
 
   if (!open || !state || !dialogVersion) return null;
   const ready = phase === "downloaded";
   const downloading = phase === "downloading";
   const installing = phase === "installing";
-  const busy = command.isPending || downloading || installing;
-  const christmas = isChristmasSeason();
+  const failed = phase === "error" || Boolean(command.error);
   const dismiss = () => {
     if (installed) {
       try {
@@ -163,12 +186,29 @@ export function UpdatePrompt() {
     }
     setOpen(null);
   };
+  const name = `Vestra ${shortVersion(dialogVersion)}`;
+  const title = installed ? "What’s new" : name;
+  const notes = installed ? installedNotes : state.releaseNotes;
+  const { progress } = state;
+  const left =
+    progress && progress.bytesPerSecond > 0
+      ? timeLeft(
+          (progress.total - progress.transferred) / progress.bytesPerSecond,
+        )
+      : null;
+  const act = () => {
+    if (installed || downloading) return dismiss();
+    if (ready && Date.now() - readyAt.current < NEW_BUTTON_MS) return;
+    command.mutate(ready ? "install" : "download");
+  };
   return (
     <dialog
       ref={dialog}
       className="nova-update-dialog"
+      data-christmas={christmas || undefined}
+      data-long-title={installed || title.length > 10 || undefined}
       aria-labelledby={titleId}
-      aria-describedby={installed ? undefined : descriptionId}
+      aria-describedby={descriptionId}
       onCancel={(event) => {
         event.preventDefault();
         dismiss();
@@ -178,47 +218,62 @@ export function UpdatePrompt() {
       }}
     >
       <div className="nova-update-card">
-        <header className="nova-update-bar">
-          <span className="nova-update-brand">
-            <img src={wordmark} alt="" />
-            Vestra Nova
-          </span>
+        <header className="nova-update-hero">
+          <div className="nova-update-art" aria-hidden="true">
+            <div className="nova-update-scenery">
+              <div />
+            </div>
+            <div className="nova-update-light" />
+            <div className="nova-update-dim" />
+            <div className="nova-update-companion">
+              <img
+                src={christmas ? christmasTraveler : moonlitCharacter}
+                alt=""
+              />
+            </div>
+            <div className="nova-update-shade" />
+            <div className="nova-update-drift" />
+            <img className="nova-update-mascot" src={mascot} alt="" />
+          </div>
+          <div className="nova-update-words">
+            <h2 id={titleId}>{title}</h2>
+            <p id={descriptionId} role="status">
+              {installed
+                ? `You are now on ${name}.`
+                : installing
+                  ? "Restarting to install…"
+                  : ready
+                    ? "Ready to install."
+                    : downloading
+                      ? "Downloading. You can keep browsing."
+                      : phase === "error"
+                        ? "The update needs another try."
+                        : `A new version is available. You have ${shortVersion(state.currentVersion)}.`}
+            </p>
+          </div>
           <button
-            className="nova-update-close btn btn-sm btn-circle btn-ghost"
+            type="button"
+            className="nova-update-close"
             onClick={dismiss}
             aria-label={
               installed ? "Close What’s new" : "Close update announcement"
             }
           >
-            <X className="size-4" />
+            <X aria-hidden="true" />
           </button>
         </header>
-        {christmas && <div className="nova-update-trim" aria-hidden="true" />}
-        <div className="nova-update-hero">
-          <div>
-            <span className="nova-update-eyebrow">
-              {installed ? "Update installed" : "Software update"}
-            </span>
-            <h2 id={titleId}>
-              {installed
-                ? "What’s new"
-                : installing
-                  ? "Installing update"
-                  : ready
-                    ? "Update ready to install"
-                    : "Update available"}
-            </h2>
-            <div className="nova-update-version">
-              {!installed && (
-                <>
-                  <span>v{state.currentVersion}</span>
-                  <span aria-hidden="true">→</span>
-                </>
-              )}
-              <strong>v{dialogVersion}</strong>
-              {ready && !installed && (
-                <Check className="size-3.5" aria-label="Downloaded" />
-              )}
+        <div
+          ref={line}
+          className="nova-update-line"
+          data-moving={(!installed && (downloading || arrived)) || undefined}
+          aria-hidden="true"
+        >
+          <div className="nova-update-fill" />
+          <div className="nova-update-runner">
+            <div className="nova-update-star">
+              <svg viewBox="-20 -20 40 40">
+                <path d="M0-19 3.6-3.6 19 0 3.6 3.6 0 19-3.6 3.6-19 0-3.6-3.6Z" />
+              </svg>
             </div>
           </div>
         </div>
@@ -226,15 +281,13 @@ export function UpdatePrompt() {
           className="nova-update-notes"
           aria-label="What’s new in this update"
         >
-          {!installed && <h3>What’s new</h3>}
-          {(installed ? installedNotes : state.releaseNotes) ? (
-            <ReleaseNotes
-              notes={(installed ? installedNotes : state.releaseNotes) ?? ""}
-              omitTitle
-            />
-          ) : installed ? (
+          {notes ? (
+            <ReleaseNotes notes={notes} inWindow />
+          ) : (
             <p>
+              Release notes could not be loaded.{" "}
               <button
+                type="button"
                 className="link"
                 onClick={() => {
                   void bridge.shell
@@ -244,87 +297,78 @@ export function UpdatePrompt() {
                     .catch(() => undefined);
                 }}
               >
-                View release notes on GitHub
+                View them on GitHub
               </button>
-            </p>
-          ) : (
-            <p>
-              Fresh improvements are on their way. Release details will appear
-              here when available.
             </p>
           )}
         </section>
-        {installed ? (
-          <div className="nova-update-bottom nova-update-actions">
-            <button className="btn btn-primary" onClick={dismiss}>
-              Done
-            </button>
-          </div>
-        ) : (
-          <div className="nova-update-bottom">
-            {downloading && (
-              <div className="nova-update-download" role="status">
-                <div>
-                  <span>Bringing the good stuff…</span>
-                  <strong>{Math.round(state.progress?.percent ?? 0)}%</strong>
-                </div>
-                <progress
-                  className="progress progress-primary w-full"
-                  aria-label="Update download progress"
-                  max={100}
-                  value={state.progress?.percent ?? 0}
-                />
-                {state.progress && (
-                  <p>
-                    {(state.progress.transferred / 1048576).toFixed(1)} /{" "}
-                    {(state.progress.total / 1048576).toFixed(1)} MB ·{" "}
-                    {(state.progress.bytesPerSecond / 1048576).toFixed(1)} MB/s
-                  </p>
-                )}
-              </div>
-            )}
-            {(phase === "error" || command.error) && (
-              <p role="alert" className="nova-update-error">
-                {state.message ??
-                  "The update controls couldn’t be reached. Please try again."}
-              </p>
-            )}
-            <p id={descriptionId} className="nova-update-hint" role="status">
-              {installing
-                ? "Restarting to install…"
-                : ready
-                  ? "Restarting will close playback and open readers."
-                  : downloading
-                    ? "Keep browsing. We’ll let you know when it’s ready."
-                    : "Download now, restart when it suits you."}
-            </p>
-            <div className="nova-update-actions">
-              <button className="btn btn-ghost" onClick={dismiss}>
-                {downloading ? "Keep browsing" : "Later"}
-              </button>
-              <button
-                className="btn btn-primary"
-                disabled={busy}
-                onClick={() => command.mutate(ready ? "install" : "download")}
-              >
-                {ready || installing ? (
-                  <RotateCw className="size-4" />
-                ) : (
-                  <ArrowDownToLine className="size-4" />
-                )}
-                {installing
-                  ? "Restarting…"
-                  : downloading
-                    ? "Downloading…"
-                    : ready
-                      ? "Restart and install"
-                      : phase === "error"
-                        ? "Retry download"
-                        : "Download update"}
-              </button>
+        <footer className="nova-update-foot">
+          {downloading ? (
+            <div className="nova-update-hint">
+              <progress
+                className="sr-only"
+                aria-label="Update download progress"
+                max={100}
+                value={percent}
+              />
+              <strong>
+                {[`${Math.round(percent)}%`, left].filter(Boolean).join(", ")}
+              </strong>
+              {progress && (
+                <span>
+                  {megabytes(progress.transferred)} of{" "}
+                  {megabytes(progress.total)} MB
+                </span>
+              )}
             </div>
-          </div>
-        )}
+          ) : failed && !installed ? (
+            <p role="alert" className="nova-update-hint nova-update-error">
+              {state.message ??
+                "The update controls couldn’t be reached. Please try again."}
+            </p>
+          ) : (
+            <p className="nova-update-hint">
+              {installed
+                ? null
+                : ready || installing
+                  ? "Restarting closes anything you are watching or reading."
+                  : "Download now, restart when it suits you."}
+            </p>
+          )}
+          {!installed && !downloading && (
+            <button
+              type="button"
+              className="nova-update-button"
+              onClick={dismiss}
+            >
+              Later
+            </button>
+          )}
+          {/* One button throughout, so the keyboard keeps its place. */}
+          <button
+            type="button"
+            className="nova-update-button nova-update-main"
+            disabled={command.isPending || installing}
+            onClick={act}
+          >
+            {installed || downloading ? null : ready || installing ? (
+              <RotateCw aria-hidden="true" />
+            ) : (
+              <ArrowDownToLine aria-hidden="true" />
+            )}
+            {installed
+              ? "Done"
+              : installing
+                ? "Restarting…"
+                : downloading
+                  ? "Keep browsing"
+                  : ready
+                    ? "Restart and install"
+                    : phase === "error"
+                      ? "Retry download"
+                      : "Download update"}
+          </button>
+        </footer>
       </div>
     </dialog>
   );
