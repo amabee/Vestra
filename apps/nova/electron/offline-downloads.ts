@@ -1,12 +1,26 @@
 import { createHash } from "node:crypto";
-import { realpath, stat } from "node:fs/promises";
-import { basename, isAbsolute, relative, resolve, sep } from "node:path";
+import { realpath, rmdir, stat, unlink } from "node:fs/promises";
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  relative,
+  resolve,
+  sep,
+} from "node:path";
 import { isVideoFile, parseMediaFilename } from "@vestra/core/filename";
-import { getProgress, getSettings, type StorageDriver } from "@vestra/storage";
+import {
+  clearProgress,
+  getProgress,
+  getSettings,
+  type StorageDriver,
+} from "@vestra/storage";
 import type { MediaItem, Torrent, TorrentFile } from "@vestra/types";
 import { z } from "zod";
 import type {
   OfflineDownload,
+  OfflineRemoval,
+  OfflineRemoved,
   OfflineVideo,
 } from "../shared/offline-downloads";
 import { mangaArchiveEntries } from "./offline-manga-archive";
@@ -47,17 +61,58 @@ function isWithin(root: string, path: string) {
   );
 }
 
+/** The file as it is on disk, whether or not it is still intact. */
+async function findFile(root: string, file: SavedFile) {
+  const path = await realpath(file.path);
+  const stats = await stat(path);
+  return isWithin(root, path) && stats.isFile()
+    ? { path, mtimeMs: stats.mtimeMs, size: stats.size }
+    : null;
+}
+
 async function checkFile(root: string, file: SavedFile) {
+  const found = await findFile(root, file).catch(() => null);
+  return found?.size === file.sizeBytes ? found : null;
+}
+
+const errorCode = (error: unknown) => (error as NodeJS.ErrnoException)?.code;
+
+/** Files Vestra fetched itself are named by their own entry, or as a chapter. */
+const isTorrent = ({ hash, files }: SavedDownload) =>
+  files.some((file) => file.id !== "download-" + hash && !file.chapter);
+
+/** Deletes one saved file and says how much came back. */
+async function deleteFile(root: string, file: SavedFile) {
+  let found;
   try {
-    const path = await realpath(file.path);
-    if (!isWithin(root, path)) return null;
-    const stats = await stat(path);
-    return stats.isFile() && stats.size === file.sizeBytes
-      ? { path, mtimeMs: stats.mtimeMs }
-      : null;
-  } catch {
-    return null;
+    found = await findFile(root, file);
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return 0;
+    throw error;
   }
+  if (!found) throw Error("It is no longer inside its download folder.");
+  try {
+    await unlink(found.path);
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return 0;
+    throw ["EBUSY", "EPERM", "EACCES"].includes(errorCode(error) ?? "")
+      ? Error("It is open in another program, or Windows is protecting it.")
+      : error;
+  }
+  // Take the folders it leaves empty. A folder with anything in it stays.
+  for (
+    let folder = dirname(found.path);
+    isWithin(root, folder);
+    folder = dirname(folder)
+  )
+    if (
+      !(await rmdir(folder).then(
+        () => true,
+        () => false,
+      ))
+    )
+      break;
+  return found.size;
 }
 
 export class OfflineDownloads {
@@ -71,22 +126,32 @@ export class OfflineDownloads {
   async list(): Promise<OfflineDownload[]> {
     await this.writes;
     const downloads: OfflineDownload[] = [];
-    for (const { hash, title, root, files } of await this.read()) {
+    for (const entry of await this.read()) {
+      const { hash, title, root, files } = entry;
       const checked: OfflineDownload["files"] = [];
       for (let i = 0; i < files.length; i += 16) {
         checked.push(
           ...(await Promise.all(
-            files.slice(i, i + 16).map(async (file) => ({
-              id: file.id,
-              name: file.name,
-              kind: file.kind,
-              sizeBytes: file.sizeBytes,
-              available: !!(await checkFile(root, file)),
-            })),
+            files.slice(i, i + 16).map(async (file) => {
+              const found = await findFile(root, file).catch(() => null);
+              return {
+                id: file.id,
+                name: file.name,
+                kind: file.kind,
+                sizeBytes: file.sizeBytes,
+                available: found?.size === file.sizeBytes,
+                bytesOnDisk: found?.size ?? 0,
+              };
+            }),
           )),
         );
       }
-      downloads.push({ hash, title, files: checked });
+      downloads.push({
+        hash,
+        title,
+        torrent: isTorrent(entry),
+        files: checked,
+      });
     }
     return downloads;
   }
@@ -94,6 +159,84 @@ export class OfflineDownloads {
   async download(hash: string) {
     await this.writes;
     return (await this.read()).find((row) => row.hash === hash);
+  }
+
+  /** Whether qBittorrent, rather than Vestra, put these files on the disk. */
+  async fromTorrent(hash: string) {
+    const entry = await this.download(hash);
+    if (!entry) throw Error("This is no longer in your saved downloads.");
+    return isTorrent(entry);
+  }
+
+  /**
+   * Take files off the list, deleting them unless asked to keep them.
+   *
+   * A file that cannot be deleted stays listed, so nothing is left on the disk
+   * that the page no longer mentions.
+   */
+  async remove({
+    hash,
+    files: ids,
+    keepFiles = false,
+  }: OfflineRemoval): Promise<OfflineRemoved> {
+    const result: OfflineRemoved = { removed: 0, freedBytes: 0, failed: [] };
+    await this.drop(async (entry, file) => {
+      if (entry.hash !== hash || (ids && !ids.includes(file.id))) return false;
+      if (!keepFiles)
+        try {
+          result.freedBytes += await deleteFile(entry.root, file);
+        } catch (error) {
+          result.failed.push({
+            name: file.name,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+          return false;
+        }
+      result.removed++;
+      return true;
+    });
+    return result;
+  }
+
+  /** Forget entries whose file is gone. Never deletes anything. */
+  async clearMissing() {
+    let removed = 0;
+    await this.drop(async (_entry, file) => {
+      const gone = await stat(file.path).then(
+        () => false,
+        (error) => ["ENOENT", "ENOTDIR"].includes(errorCode(error) ?? ""),
+      );
+      if (gone) removed++;
+      return gone;
+    });
+    return removed;
+  }
+
+  private async drop(
+    test: (entry: SavedDownload, file: SavedFile) => Promise<boolean>,
+  ) {
+    const work = this.writes.then(async () => {
+      const dropped: SavedFile[] = [];
+      const kept: SavedDownload[] = [];
+      for (const entry of await this.read()) {
+        const files: SavedFile[] = [];
+        for (const file of entry.files)
+          (await test(entry, file)) ? dropped.push(file) : files.push(file);
+        if (files.length) kept.push({ ...entry, files });
+      }
+      if (!dropped.length) return;
+      await this.driver.write(storageKey, indexSchema.parse(kept));
+      // Otherwise Continue watching would still offer a video that is gone.
+      for (const file of dropped)
+        if (file.kind === "video")
+          await clearProgress(
+            this.driver,
+            { source: "local", sourceId: file.id, kind: "local-video" },
+            file.id,
+          ).catch(() => undefined);
+    });
+    this.writes = work.catch(() => undefined);
+    await work;
   }
 
   async hasManga() {

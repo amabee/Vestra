@@ -1,8 +1,17 @@
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  getProgress,
   MemoryDriver,
   saveProgress,
   type StorageDriver,
@@ -84,6 +93,121 @@ it("lists and plays a direct episode without a qBittorrent transfer", async () =
   expect((await library.video("download-" + direct)).source.fileId).toBe(
     "download-" + direct,
   );
+});
+
+describe("deleting saved downloads", () => {
+  const book = "c".repeat(64);
+  const chapterIds = ["d", "e"].map((digit) => "download-" + digit.repeat(64));
+
+  async function savedBook() {
+    const { folder } = await fixture();
+    const driver = new MemoryDriver();
+    const library = offlineDownloads(driver);
+    for (const [index, id] of chapterIds.entries()) {
+      const path = join(folder, `${index}.cbz`);
+      await writeFile(path, comic);
+      await library.addManga(book, "Book", folder, path, id, {
+        name: `Chapter ${index + 1}`,
+        number: String(index + 1),
+        index,
+      });
+    }
+    return { folder, driver, library };
+  }
+
+  it("deletes one chapter, then the rest, and leaves other files alone", async () => {
+    const { folder, driver, library } = await savedBook();
+    const reader = mangaReader(driver);
+    await reader.resolveBook(OFFLINE_MANGA_SOURCE, book, "Book");
+    await reader.chapters(OFFLINE_MANGA_SOURCE, book);
+    await reader.pages(OFFLINE_MANGA_SOURCE, book, chapterIds[1]!);
+    await reader.save(OFFLINE_MANGA_SOURCE, book, chapterIds[1]!, 0);
+    expect((await reader.recent(OFFLINE_MANGA_SOURCE)).entries).toHaveLength(1);
+    expect(await library.fromTorrent(book)).toBe(false);
+    expect(
+      await library.remove({ hash: book, files: [chapterIds[0]!] }),
+    ).toEqual({ removed: 1, freedBytes: comic.byteLength, failed: [] });
+    expect((await library.list())[0]?.files.map((file) => file.id)).toEqual([
+      chapterIds[1],
+    ]);
+    await library.remove({ hash: book });
+    expect(await library.list()).toEqual([]);
+    expect((await readdir(folder)).sort()).toEqual([chapter, episode].sort());
+    expect((await reader.recent(OFFLINE_MANGA_SOURCE)).entries).toEqual([]);
+  });
+
+  it("clears only what is gone, and a changed file can still be deleted", async () => {
+    const { folder, library } = await savedBook();
+    await rm(join(folder, "0.cbz"));
+    await writeFile(join(folder, "1.cbz"), "short");
+    const files = (await library.list())[0]!.files;
+    expect(files.map((file) => [file.available, file.bytesOnDisk])).toEqual([
+      [false, 5],
+      [false, 0],
+    ]);
+    expect(await library.clearMissing()).toBe(1);
+    expect(await library.clearMissing()).toBe(0);
+    expect(await readdir(folder)).toContain("1.cbz");
+    expect((await library.remove({ hash: book })).freedBytes).toBe(5);
+    expect(await library.list()).toEqual([]);
+  });
+
+  it("forgets the place in a deleted video, and folders it leaves empty", async () => {
+    const { folder, transfer } = await fixture();
+    await mkdir(join(folder, "Show", "Season"), { recursive: true });
+    await writeFile(join(folder, "Show", "Season", episode), "video fixture");
+    const driver = new MemoryDriver();
+    const library = offlineDownloads(driver);
+    await library.index(transfer, [
+      torrentFileSchema.parse({
+        index: 0,
+        name: `Show/Season/${episode}`,
+        sizeBytes: 13,
+        progress: 1,
+      }),
+    ]);
+    expect(await library.fromTorrent(hash)).toBe(true);
+    const { id } = (await library.list())[0]!.files[0]!;
+    const { item } = await library.video(id);
+    await saveProgress(driver, {
+      ref: item,
+      episodeId: id,
+      positionSeconds: 50,
+      durationSeconds: 100,
+    });
+    await library.remove({ hash });
+    expect(await getProgress(driver, item, id)).toBeNull();
+    expect((await readdir(folder)).sort()).toEqual([chapter, episode].sort());
+  });
+
+  it("can forget a download and keep its files", async () => {
+    const { folder, transfer, files } = await fixture();
+    const library = new OfflineDownloads(new MemoryDriver());
+    await library.index(transfer, files);
+    expect(await library.remove({ hash, keepFiles: true })).toMatchObject({
+      removed: 2,
+      freedBytes: 0,
+    });
+    expect(await library.list()).toEqual([]);
+    expect(await readdir(folder)).toHaveLength(2);
+  });
+
+  it("never follows a link out of the download folder", async () => {
+    const { folder, library } = await savedBook();
+    const outside = await fixture();
+    await rm(join(folder, "0.cbz"));
+    await mkdir(join(outside.folder, "real"));
+    await symlink(
+      join(outside.folder, "real"),
+      join(folder, "0.cbz"),
+      "junction",
+    );
+    const result = await library.remove({ hash: book });
+    expect(result.removed).toBe(1);
+    expect(result.failed.map((file) => file.name)).toEqual(["Chapter 1"]);
+    expect(await readdir(outside.folder)).toContain("real");
+    expect((await library.list())[0]?.files).toHaveLength(1);
+  });
 });
 
 describe("offline torrent files", () => {

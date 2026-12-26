@@ -154,6 +154,43 @@ export function registerTorrentIpc() {
   handleIpc("torrents:offline-video", (_event, raw) =>
     offlineDownloads(getDriver()).video(downloadId.parse(raw)),
   );
+  handleIpc("torrents:offline-clear-missing", () =>
+    offlineDownloads(getDriver()).clearMissing(),
+  );
+  handleIpc("torrents:offline-remove", async (_event, raw) => {
+    const request = z
+      .object({
+        hash: torrentHash,
+        files: z.array(downloadId).min(1).max(5000).optional(),
+        keepFiles: z.boolean().optional(),
+      })
+      .parse(raw);
+    const library = offlineDownloads(getDriver());
+    if (request.keepFiles || !(await library.fromTorrent(request.hash)))
+      return library.remove(request);
+    // qBittorrent reports an error for files deleted behind its back, so a
+    // transfer it still has is deleted there, as a whole.
+    if (request.files)
+      throw Error("Files from a torrent can only be deleted together.");
+    const { category } = await settings().catch(() => {
+      throw Error(
+        "qBittorrent looks after these files. Turn on its connection in Settings to delete them.",
+      );
+    });
+    const transfer = (await qbittorrent.listTorrents()).find(
+      (row) => row.hash.toLowerCase() === request.hash,
+    );
+    if (!transfer) return library.remove(request);
+    if (transfer.category !== category)
+      throw Error(
+        "This transfer is outside Vestra's download category. Delete it in qBittorrent.",
+      );
+    await qbittorrent.deleteTorrents([transfer.hash], true);
+    return {
+      ...(await library.remove({ ...request, keepFiles: true })),
+      freedBytes: transfer.sizeBytes,
+    };
+  });
   handleIpc("torrents:verify-offline", async (_event, raw) => {
     const hash = torrentHash.parse(raw);
     const { category } = await settings();

@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { BookOpen, Film, Play, RefreshCw } from "lucide-react";
+import { BookOpen, Film, Play, RefreshCw, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import mascot from "../../resources/icon/mascot.png";
 import { bridge } from "@/lib/bridge";
@@ -9,6 +10,7 @@ import {
   type OfflineDownload,
   type OfflineDownloadFile,
 } from "../../../../shared/offline-downloads";
+import { DeleteDownload, useRefreshSaved } from "./delete-download";
 
 export const offlineDownloadsKey = ["offline-downloads"];
 
@@ -30,6 +32,33 @@ export function OfflineDownloads() {
     mutationFn: bridge.torrents.offlineVideo,
     onError: () => void downloads.refetch(),
   });
+  const refresh = useRefreshSaved();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [deleting, setDeleting] = useState<{
+    download: OfflineDownload;
+    file?: OfflineDownloadFile;
+  } | null>(null);
+  const [message, setMessage] = useState("");
+  const clear = useMutation({
+    mutationFn: async () => {
+      const count = await bridge.torrents.offlineClearMissing();
+      await refresh();
+      return count;
+    },
+    onSuccess: (count) => done(`Cleared ${count} from the list.`),
+  });
+  // The button that was pressed has gone with its row.
+  function done(text: string) {
+    setDeleting(null);
+    setMessage(text);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+  const saved = downloads.data?.flatMap((download) => download.files) ?? [];
+  const onDisk = saved.reduce((sum, file) => sum + file.bytesOnDisk, 0);
+  const gone = saved.filter((file) => !file.bytesOnDisk).length;
+  const elsewhere = downloads.data?.some(
+    ({ torrent, files }) => torrent && files.some((file) => !file.bytesOnDisk),
+  );
   function play(file: OfflineDownloadFile) {
     const sessionId = usePlayer.getState().sessionId;
     video.mutate(file.id, {
@@ -44,8 +73,13 @@ export function OfflineDownloads() {
     <section className="ui-group" aria-labelledby="offline-downloads-heading">
       <header className="ui-group-head">
         <div>
-          <h2 id="offline-downloads-heading">Saved on this computer</h2>
-          <p>These work without the internet.</p>
+          <h2 id="offline-downloads-heading" ref={heading} tabIndex={-1}>
+            Saved on this computer
+          </h2>
+          <p>
+            These work without the internet.
+            {onDisk > 0 && ` They take up ${fileSize(onDisk)}.`}
+          </p>
         </div>
         <button
           type="button"
@@ -81,6 +115,33 @@ export function OfflineDownloads() {
           {video.error.message}
         </p>
       )}
+      <p role="status" className={message ? "cine-notice" : "sr-only"}>
+        {message}
+      </p>
+      {gone > 0 && (
+        <div className="cine-notice">
+          <span>
+            {gone === 1
+              ? "1 saved file is not on this computer any more."
+              : `${gone} saved files are not on this computer any more.`}
+            {elsewhere &&
+              " If they are on another drive, connect it and check again."}
+          </span>
+          <button
+            type="button"
+            className="cine-link"
+            disabled={clear.isPending}
+            onClick={() => clear.mutate()}
+          >
+            Clear {gone === 1 ? "it" : "them"} from the list
+          </button>
+          {clear.error && (
+            <span role="alert" className="ui-error">
+              {clear.error.message}
+            </span>
+          )}
+        </div>
+      )}
       {downloads.data?.length === 0 && (
         <div className="downloads-empty">
           <img src={mascot} alt="" />
@@ -109,28 +170,44 @@ export function OfflineDownloads() {
               download={download}
               opening={video.isPending}
               onPlay={play}
+              onDelete={(file) => {
+                setMessage("");
+                setDeleting({ download, file });
+              }}
             />
           ))}
         </ul>
+      )}
+      {deleting && (
+        <DeleteDownload
+          {...deleting}
+          onClose={() => setDeleting(null)}
+          onDone={done}
+        />
       )}
     </section>
   );
 }
 
 function SavedDownload({
-  download: { hash, title, files },
+  download: { hash, title, torrent, files },
   opening,
   onPlay,
+  onDelete,
 }: {
   download: OfflineDownload;
   opening: boolean;
   onPlay: (file: OfflineDownloadFile) => void;
+  /** Without a file, all of it. */
+  onDelete: (file?: OfflineDownloadFile) => void;
 }) {
   const manga = files.some((file) => file.kind === "manga");
   const mangaReady = files.some(
     (file) => file.kind === "manga" && file.available,
   );
   const missing = files.filter((file) => !file.available).length;
+  const damaged = files.some((file) => !file.available && file.bytesOnDisk);
+  const problem = damaged ? "changed or incomplete" : "missing";
   const only = files.length === 1 ? files[0] : undefined;
   const noun = files.every((file) => file.kind === "manga")
     ? "chapter"
@@ -190,14 +267,19 @@ function SavedDownload({
               : `${files.length} ${noun}${files.length === 1 ? "" : "s"}`}
           </span>
           <span>
-            {fileSize(files.reduce((sum, file) => sum + file.sizeBytes, 0))}
+            {fileSize(
+              files.reduce((sum, file) => sum + file.bytesOnDisk, 0) ||
+                files.reduce((sum, file) => sum + file.sizeBytes, 0),
+            )}
           </span>
         </p>
         {missing > 0 && (
           <p className="ui-warning">
             {missing === files.length
-              ? "Missing or incomplete. The files were moved, changed or deleted."
-              : `${missing} missing or incomplete.`}
+              ? damaged
+                ? "Changed or incomplete, so it can no longer be opened."
+                : "Missing. The files were moved or deleted."
+              : `${missing} ${problem}.`}
           </p>
         )}
         {files.length > 1 && (
@@ -213,36 +295,60 @@ function SavedDownload({
               {files.map((file) => (
                 <li key={file.id}>
                   <span title={file.name}>{shortName(file.name)}</span>
-                  {file.available ? (
-                    action(file, "btn btn-ghost")
-                  ) : (
-                    <em>Missing or incomplete</em>
-                  )}
+                  <div>
+                    {file.available ? (
+                      action(file, "btn btn-ghost")
+                    ) : (
+                      <em>{file.bytesOnDisk ? "Damaged" : "Missing"}</em>
+                    )}
+                    {!torrent && (
+                      <button
+                        type="button"
+                        className="cine-tool"
+                        aria-label={`Delete ${shortName(file.name)}`}
+                        title="Delete"
+                        onClick={() => onDelete(file)}
+                      >
+                        <Trash2 size={17} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           </details>
         )}
       </div>
-      {mangaReady ? (
-        <Link
-          to={mangaHref()}
-          state={{ mangaParent: "downloads" }}
-          className="btn"
-          aria-label={`Read or resume ${title}`}
+      <div className="ui-actions">
+        {mangaReady ? (
+          <Link
+            to={mangaHref()}
+            state={{ mangaParent: "downloads" }}
+            className="btn"
+            aria-label={`Read or resume ${title}`}
+          >
+            <BookOpen aria-hidden="true" />
+            Read
+          </Link>
+        ) : (
+          only && action(only, "btn")
+        )}
+        <button
+          type="button"
+          className="cine-tool"
+          aria-label={`Delete ${title}`}
+          title={files.length > 1 ? "Delete all" : "Delete"}
+          onClick={() => onDelete()}
         >
-          <BookOpen aria-hidden="true" />
-          Read
-        </Link>
-      ) : (
-        only && action(only, "btn")
-      )}
+          <Trash2 size={19} aria-hidden="true" />
+        </button>
+      </div>
     </li>
   );
 }
 
 /** Torrent files are named by path; the folder is noise in a list. */
-function shortName(name: string) {
+export function shortName(name: string) {
   return name.split("/").at(-1) || name;
 }
 

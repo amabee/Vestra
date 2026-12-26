@@ -115,6 +115,7 @@ try {
       path: parsed.pathname,
       cookie: options.headers?.Cookie,
       method: options.method,
+      body: String(options.body ?? ""),
     });
     if (parsed.pathname.endsWith("/auth/login"))
       return new Response("Ok.", {
@@ -244,6 +245,53 @@ try {
       requests.filter((row) => row.path.endsWith("/torrents/pause")).length,
       1,
     );
+    // A torrent's files go through qBittorrent while it still has them.
+    const saved = (hash) => ({
+      hash,
+      title: "Saved",
+      root: scratch,
+      files: [
+        {
+          id: "download-" + hash.slice(0, 1).repeat(63) + "f",
+          name: "Saved.mkv",
+          path: join(scratch, hash.slice(0, 1) + ".mkv"),
+          kind: "video",
+          sizeBytes: 5,
+        },
+      ],
+    });
+    const finished = "c".repeat(40);
+    const index = "offline-downloads-v1";
+    await writeFile(join(scratch, "c.mkv"), "video");
+    await api.getDriver().write(index, [own, other, finished].map(saved));
+    const deletes = () =>
+      requests.filter((row) => row.path.endsWith("/torrents/delete"));
+    await assert.rejects(
+      invoke("torrents:offline-remove", { hash: other }),
+      /outside/,
+    );
+    await assert.rejects(
+      invoke("torrents:offline-remove", {
+        hash: own,
+        files: [saved(own).files[0].id],
+      }),
+      /together/,
+    );
+    assert.equal(deletes().length, 0);
+    assert.equal(
+      (await invoke("torrents:offline-remove", { hash: own })).freedBytes,
+      100,
+    );
+    assert.equal(deletes().length, 1);
+    assert.equal(deletes()[0].body, `hashes=${own}&deleteFiles=true`);
+    assert.deepEqual(
+      await invoke("torrents:offline-remove", { hash: finished }),
+      { removed: 1, freedBytes: 5, failed: [] },
+      "Files of a transfer it no longer has are deleted here",
+    );
+    await invoke("torrents:offline-remove", { hash: other, keepFiles: true });
+    assert.equal(deletes().length, 1);
+    assert.deepEqual(await api.getDriver().read(index), []);
     delete globalThis.stopFailure;
     delete globalThis.addFails;
   } finally {

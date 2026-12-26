@@ -193,6 +193,8 @@ interface RawBridge {
     downloadEpisode: (value: unknown) => Promise<unknown>;
     offlineList: () => Promise<unknown>;
     offlineVideo: (id: string) => Promise<unknown>;
+    offlineRemove: (value: unknown) => Promise<unknown>;
+    offlineClearMissing: () => Promise<unknown>;
     searchPlugins: () => Promise<unknown>;
     search: (value: unknown) => Promise<unknown>;
     verifyOffline: (hash: string) => Promise<unknown>;
@@ -831,6 +833,14 @@ export const bridge = {
       (await raw().torrents.offlineVideo(
         id,
       )) as import("../../../shared/offline-downloads").OfflineVideo,
+    offlineRemove: async (
+      value: import("../../../shared/offline-downloads").OfflineRemoval,
+    ) =>
+      (await raw().torrents.offlineRemove(
+        value,
+      )) as import("../../../shared/offline-downloads").OfflineRemoved,
+    offlineClearMissing: async () =>
+      (await raw().torrents.offlineClearMissing()) as number,
     searchPlugins: async () =>
       (await raw().torrents.searchPlugins()) as { id: string; name: string }[],
     search: async (value: { query: string; plugin: string }) =>
