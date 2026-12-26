@@ -21,11 +21,50 @@ const {
   visiblePages,
   chapterSequence,
   navigationKey,
+  nextChapter,
+  missingBetween,
   parseReaderOptions,
   seriesOptionsKey,
   isVerticalLayout,
   recommendLayout,
 } = createRequire(import.meta.url)(join(scratch, "reader.cjs"));
+test("the next chapter is the next number, in the same language and hands", () => {
+  const row = (id, chapter, language, scanlator) => ({
+    id,
+    title: "",
+    chapter,
+    index: 0,
+    language,
+    scanlator,
+  });
+  const rows = [
+    row("1a", "1", "en", "A"),
+    row("1b", "1", "en", "B"),
+    row("1f", "1", "fr", "C"),
+    row("2f", "2", "fr", "C"),
+    row("2b", "2", "en", "B"),
+    row("2a", "2", "en", "A"),
+    row("3b", "3", "en", "B"),
+  ];
+  assert.equal(nextChapter(rows, "1a").id, "2a");
+  assert.equal(nextChapter(rows, "1b").id, "2b");
+  assert.equal(nextChapter(rows, "2a").id, "3b", "another translator goes on");
+  assert.equal(nextChapter(rows, "1f").id, "2f");
+  assert.equal(nextChapter(rows, "3b"), null);
+  assert.equal(nextChapter(rows, "gone"), null);
+  const unnumbered = [row("x", ""), row("y", "")];
+  assert.equal(nextChapter(unnumbered, "x").id, "y");
+});
+test("chapters a source leaves out are named", () => {
+  const gap = (from, to) => missingBetween({ chapter: from }, { chapter: to });
+  assert.equal(gap("12", "13"), null);
+  assert.equal(gap("12", "12.5"), null);
+  assert.equal(gap("12.5", "13"), null);
+  assert.equal(gap("12", "14"), "Chapter 13");
+  assert.equal(gap("12", "16"), "Chapters 13 to 15");
+  assert.equal(gap("Extra", "14"), null);
+  assert.equal(gap("", "14"), null);
+});
 test("double pages preserve cover and final odd page without skipping", () => {
   const options = { layout: "double", firstPageAlone: true };
   assert.deepEqual(visiblePages(0, 6, options), [0]);

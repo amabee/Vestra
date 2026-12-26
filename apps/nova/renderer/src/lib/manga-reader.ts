@@ -88,6 +88,52 @@ export function chapterSequence(
     )
     .toSorted((a, b) => a.index - b.index);
 }
+export const chapterName = (chapter: MangaChapter) =>
+  chapter.title || `Chapter ${chapter.chapter}`;
+
+/**
+ * The chapter to read after this one.
+ *
+ * A source can list the same chapter several times, by translator and by
+ * language. The next one is the next number, in the language being read, and
+ * from the same translator where they carried on.
+ */
+export function nextChapter(
+  chapters: MangaChapter[],
+  current: string,
+): MangaChapter | null {
+  const at = chapters.findIndex((row) => row.id === current);
+  const from = chapters[at];
+  if (!from) return null;
+  const later = chapters
+    .slice(at + 1)
+    .filter((row) => !row.chapter || row.chapter !== from.chapter);
+  const readable = later.filter((row) => row.language === from.language);
+  const first = readable[0] ?? later[0];
+  if (!first) return null;
+  return (
+    (readable.length ? readable : later).find(
+      (row) =>
+        !!row.chapter &&
+        row.chapter === first.chapter &&
+        row.scanlator === from.scanlator,
+    ) ?? first
+  );
+}
+
+/** Whole chapters skipped between two, as "Chapter 13" or "Chapters 13 to 15". */
+export function missingBetween(
+  chapter: MangaChapter,
+  next: MangaChapter,
+): string | null {
+  if (!chapter.chapter.trim() || !next.chapter.trim()) return null;
+  const first = Math.floor(Number(chapter.chapter)) + 1;
+  const last = Math.ceil(Number(next.chapter)) - 1;
+  if (!Number.isFinite(first) || !Number.isFinite(last) || last < first)
+    return null;
+  return first === last ? `Chapter ${first}` : `Chapters ${first} to ${last}`;
+}
+
 export function navigationKey(
   key: string,
   direction: ReaderOptions["direction"],

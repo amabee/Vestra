@@ -265,9 +265,30 @@ try {
         await run('[...document.querySelectorAll("[data-reader-pagination] button")].find(e=>e.textContent.trim()==="Next chapter").click()');
         await until('document.querySelector("[data-reader-title]").nextElementSibling.textContent==="Chapter 2"');
         console.log('PASS the last page offers the next chapter');
+        // Turning past the last page of the last chapter says so, and turns back.
+        const end='document.querySelector("[data-reader-end]")';
+        const endButton=(label)=>'[...document.querySelectorAll("[data-reader-end] button")].find(e=>e.textContent.trim()==='+JSON.stringify(label)+')';
+        await key('End');
+        assert.equal(await run('!!'+end),false);
+        await key('ArrowLeft');await until(end);
+        assert.match(await run(end+'.textContent'),/You have read the latest chapter/);
+        assert.equal(await run('document.activeElement.textContent.startsWith("Back to ")'),true);
+        await key('ArrowLeft');await pause(80);assert.equal(await run('!!'+end),true,'There is nowhere further to go');
+        await key('ArrowRight');await until('!'+end);
+        // From the first chapter the same turn leads on, but not while the key is held.
+        await key('ArrowLeft');await until(end);await run(endButton('Choose chapter')+'.click()');await until('document.querySelector("#reader-chapters")');
+        await run('[...document.querySelectorAll("#reader-chapters .player-row")][0].click()');
+        await until('document.querySelector("[data-reader-title]").nextElementSibling.textContent==="Chapter 1" && document.querySelector(".reader-count")');
+        await key('End');await key('ArrowLeft');await until(end);
+        assert.match(await run(end+'.textContent'),/You finished Chapter 1Next is Chapter 2\\./);
+        await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",repeat:true,bubbles:true,cancelable:true}))');await pause(80);
+        assert.equal(await run('!!'+end),true);
+        await key('ArrowLeft');await until('document.querySelector("[data-reader-title]").nextElementSibling.textContent==="Chapter 2"');
+        console.log('PASS turning past the last page shows what comes next, then goes there');
         console.log('PASS tall images recommend Webtoon and editable settings retain their keys');
         await run('window.readerFixture.choose("a")');
         await until('document.querySelector("[aria-label^=Vertical]")');
+        assert.equal(await run('!!document.querySelector("[data-strip] [data-reader-end]")'),true);
         console.log('PASS a second series keeps its own defaults and the first restores Webtoon mode');
         await run('window.readerFixture.choose("__library__")');
         await until('document.querySelector("[data-manga-library]")');

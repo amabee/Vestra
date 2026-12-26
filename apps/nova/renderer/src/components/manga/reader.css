@@ -535,14 +535,14 @@
   color: #fff;
   text-align: center;
 }
-:is(.reader-failed, .reader-notice) h3 {
+:is(.reader-failed, .reader-notice, .reader-end) h3 {
   font-size: 1.5rem;
   font-weight: 680;
   letter-spacing: -0.02em;
   line-height: 1.25;
   text-wrap: balance;
 }
-:is(.reader-failed, .reader-notice) h3 + p {
+:is(.reader-failed, .reader-notice, .reader-end) h3 + p {
   max-width: 46ch;
   margin-top: 0.6rem;
   color: #ffffffb8;
@@ -564,6 +564,22 @@
   display: grid;
   justify-items: center;
   max-width: 34rem;
+}
+.reader-end {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: min(32rem, 70vh);
+  padding: 2rem;
+  text-align: center;
+}
+.reader-end h3 + p + p {
+  margin-top: 0.35rem;
+  color: #ffffffb8;
+}
+.reader-canvas[data-ended] {
+  display: grid;
+  background: radial-gradient(ellipse at 50% 45%, #1c201e, #0b0d0c 70%);
 }
 .reader-spinner {
   width: 2rem;
