@@ -47,6 +47,7 @@ import {
 import { AppUpdatesPanel } from "@/components/updates/app-updates";
 import { bridge, type SettingsPatch } from "@/lib/bridge";
 import { keys, useSettings } from "@/lib/queries";
+import "@/styles/controls.css";
 import "./settings.css";
 
 const SECTIONS = [
@@ -151,13 +152,13 @@ export function SettingsRoute() {
   const shown = query ? SECTIONS : [active];
 
   return (
-    <div className="cine-page settings-page">
+    <div className="cine-page cine-controls settings-page">
       <header className="cine-heading settings-heading">
         <h1>Settings</h1>
         <span role="status" className="settings-saved">
           {save.isPending ? "Saving…" : save.isSuccess ? "Saved" : ""}
         </span>
-        <div className="settings-search">
+        <div className="ui-search">
           <Search size={17} aria-hidden="true" />
           <input
             type="search"

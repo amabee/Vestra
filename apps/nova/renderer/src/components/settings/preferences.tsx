@@ -163,7 +163,8 @@ export function AppearancePreferences({ settings, update }: Props) {
       </SettingsGroup>
       <div className="settings-foot">
         <p>
-          Puts every look and layout setting back, including Browsing and the top menu.
+          Puts every look and layout setting back, including Browsing and the
+          top menu.
         </p>
         <button
           type="button"
@@ -230,7 +231,7 @@ function ImageRow({
           </button>
         )}
         {pick.error && (
-          <span role="alert" className="settings-error">
+          <span role="alert" className="ui-error">
             Could not open that image.
           </span>
         )}
@@ -463,7 +464,7 @@ export function GeneralPreferences({ settings, update }: Props) {
           wide
         >
           <div
-            className="settings-pills"
+            className="ui-pills"
             role="group"
             aria-label="Pages in the top menu"
           >
@@ -704,11 +705,11 @@ export function LibraryPreferences({ settings: s, update }: Props) {
           onChange={(e) => setDraft(e.target.value)}
         />
         {problem && (
-          <p id="scanner-error" role="alert" className="settings-error">
+          <p id="scanner-error" role="alert" className="ui-error">
             {problem}
           </p>
         )}
-        <div className="settings-actions">
+        <div className="ui-actions">
           <button
             type="button"
             className="btn btn-primary"
@@ -735,11 +736,11 @@ export function LibraryPreferences({ settings: s, update }: Props) {
           </button>
         </div>
         <div className="settings-split">
-          <p className="settings-hint">
+          <p className="ui-hint">
             Move your scan settings to another computer. Folder paths, accounts
             and credentials are left out.
           </p>
-          <div className="settings-actions">
+          <div className="ui-actions">
             <button
               type="button"
               className="btn"
@@ -759,11 +760,11 @@ export function LibraryPreferences({ settings: s, update }: Props) {
           </div>
         </div>
         {transfer.error && (
-          <p role="alert" className="settings-error">
+          <p role="alert" className="ui-error">
             {transfer.error.message}
           </p>
         )}
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           {message}
         </p>
       </SettingsBlock>

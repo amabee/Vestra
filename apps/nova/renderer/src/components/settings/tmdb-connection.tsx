@@ -46,7 +46,7 @@ export function TmdbConnection() {
     >
       <p
         role="status"
-        className="settings-state"
+        className="ui-state"
         data-state={connected ? "on" : "off"}
       >
         {status.isPending
@@ -56,18 +56,18 @@ export function TmdbConnection() {
             : "Not configured"}
       </p>
       {status.data?.loadError && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           Saved credentials could not be opened. Enter them again or remove the
           saved connection.
         </p>
       )}
       {status.error && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Could not read connection settings.
         </p>
       )}
       <form
-        className="settings-form"
+        className="ui-form"
         onSubmit={(e) => {
           e.preventDefault();
           setMessage("");
@@ -100,7 +100,7 @@ export function TmdbConnection() {
             disabled={save.isPending}
           />
         </label>
-        <div className="settings-actions">
+        <div className="ui-actions">
           <button
             className="btn btn-primary"
             disabled={
@@ -127,18 +127,18 @@ export function TmdbConnection() {
         </div>
       </form>
       {status.data && !status.data.encryptionAvailable && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           Secure storage is unavailable. Configure TMDB_ACCESS_TOKEN or
           TMDB_API_KEY in the environment.
         </p>
       )}
       {save.error && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           {save.error.message}
         </p>
       )}
       {message && (
-        <p role="status" className="settings-success">
+        <p role="status" className="ui-success">
           {message}
         </p>
       )}

@@ -94,8 +94,8 @@ export function AniListConnection({
             {value?.user?.name?.[0]?.toUpperCase() ?? <UserRound />}
           </span>
         )}
-        <div className="settings-copy">
-          <p role="status" className="settings-label">
+        <div className="ui-copy">
+          <p role="status" className="ui-label">
             {status.isPending
               ? "Checking account…"
               : value?.connected
@@ -106,7 +106,7 @@ export function AniListConnection({
                     ? "Your saved account could not be opened"
                     : "Not connected"}
           </p>
-          <p className="settings-hint">
+          <p className="ui-hint">
             {signingIn ? (
               "Approve access in your browser. Vestra connects by itself."
             ) : value?.user ? (
@@ -120,7 +120,7 @@ export function AniListConnection({
             )}
           </p>
         </div>
-        <div className="settings-actions">
+        <div className="ui-actions">
           {!value?.connected && (
             <button
               className="btn btn-primary"
@@ -163,33 +163,31 @@ export function AniListConnection({
         </div>
       </div>
       {value?.login?.message && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           {value.login.message}
         </p>
       )}
       {value?.login?.configured === false && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           AniList sign-in is unavailable in this build. Please update Vestra.
         </p>
       )}
       {value && !value.encryptionAvailable && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Secure storage is unavailable. Account connection and backups are
           disabled.
         </p>
       )}
       {(value?.connected || value?.user) && (
         <div className="settings-split">
-          <div className="settings-copy">
-            <h4 className="settings-label">List sync</h4>
-            <p role="status" className="settings-hint">
+          <div className="ui-copy">
+            <h4 className="ui-label">List sync</h4>
+            <p role="status" className="ui-hint">
               Last sync: {date(value.sync?.lastSyncAt)},{" "}
               {value.sync?.pending ?? 0} pending
             </p>
             {value.sync?.retryAt && (
-              <p className="settings-hint">
-                Next retry: {date(value.sync.retryAt)}
-              </p>
+              <p className="ui-hint">Next retry: {date(value.sync.retryAt)}</p>
             )}
           </div>
           <button
@@ -205,17 +203,17 @@ export function AniListConnection({
             {value.sync?.syncing ? "Syncing…" : "Sync AniList now"}
           </button>
           {!!value.sync?.unmatched && (
-            <p className="settings-warning">
+            <p className="ui-warning">
               {value.sync.unmatched} titles need an exact AniList match. Open
               the matching catalogue title to link the reading source.
             </p>
           )}
           {value.sync?.lastError && (
-            <p role="alert" className="settings-warning">
+            <p role="alert" className="ui-warning">
               {value.sync.lastError}
             </p>
           )}
-          <details className="settings-more">
+          <details className="ui-more">
             <summary>What syncs</summary>
             <p>
               Titles you save, and episodes or numbered chapters you finish, are
@@ -228,19 +226,19 @@ export function AniListConnection({
       )}
       {(value?.connected || value?.user) && (
         <div className="settings-split">
-          <div className="settings-copy">
-            <h4 className="settings-label">List backups</h4>
-            <p className="settings-hint">
+          <div className="ui-copy">
+            <h4 className="ui-label">List backups</h4>
+            <p className="ui-hint">
               Last backup: {date(value?.lastBackupAt)},{" "}
               {value?.backupCount ?? 0} saved
             </p>
             {value?.nextBackupAttemptAt && (
-              <p className="settings-hint">
+              <p className="ui-hint">
                 Next retry: {date(value.nextBackupAttemptAt)}
               </p>
             )}
           </div>
-          <div className="settings-actions">
+          <div className="ui-actions">
             <button
               className="btn btn-ghost"
               disabled={action.isPending || !value?.backupCount}
@@ -265,9 +263,9 @@ export function AniListConnection({
             </button>
           </div>
           <label className="settings-nested">
-            <span className="settings-copy">
-              <span className="settings-label">Back up automatically</span>
-              <span className="settings-hint">
+            <span className="ui-copy">
+              <span className="ui-label">Back up automatically</span>
+              <span className="ui-hint">
                 Once a day while Vestra is open. The seven latest encrypted
                 copies are kept, even if you disconnect.
               </span>
@@ -276,7 +274,7 @@ export function AniListConnection({
               aria-label="Automatically back up AniList lists"
               type="checkbox"
               role="switch"
-              className="settings-switch"
+              className="ui-switch"
               checked={settings.sources.anilistAutoBackup}
               onChange={(e) =>
                 update({ sources: { anilistAutoBackup: e.target.checked } })
@@ -286,16 +284,16 @@ export function AniListConnection({
         </div>
       )}
       {value?.lastBackupError && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           {value.lastBackupError}
         </p>
       )}
       {(action.error || status.error) && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           {(action.error || status.error)?.message}
         </p>
       )}
-      <p role="status" className="settings-hint">
+      <p role="status" className="ui-hint">
         {notice}
       </p>
     </SettingsBlock>

@@ -78,17 +78,17 @@ export function SourceHealthPanel() {
       }
     >
       {health.isPending && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           Reading extension status…
         </p>
       )}
       {health.error && (
-        <p role="alert" className="settings-hint">
+        <p role="alert" className="ui-hint">
           Could not read extension status. Try refreshing.
         </p>
       )}
       {health.data?.length === 0 && (
-        <p className="settings-hint">No extensions installed yet.</p>
+        <p className="ui-hint">No extensions installed yet.</p>
       )}
       {!!health.data?.length && (
         <ul className="settings-sources">
@@ -108,9 +108,9 @@ export function SourceHealthPanel() {
             return (
               <li key={row.id}>
                 <Icon data-tone={tone} aria-hidden="true" />
-                <div className="settings-copy">
-                  <p className="settings-label">{row.name}</p>
-                  <p className="settings-hint">
+                <div className="ui-copy">
+                  <p className="ui-label">{row.name}</p>
+                  <p className="ui-hint">
                     {row.kind === "compatibility"
                       ? "Compatibility import"
                       : row.kind === "service"
@@ -119,7 +119,7 @@ export function SourceHealthPanel() {
                     {row.version ? `, version ${row.version}` : ""}
                   </p>
                   {row.observation && (
-                    <p className="settings-hint">
+                    <p className="ui-hint">
                       {failed
                         ? playbackIssue(
                             new PlaybackFailure(
@@ -134,7 +134,7 @@ export function SourceHealthPanel() {
                     </p>
                   )}
                 </div>
-                <span className="settings-tag" data-tone={tone}>
+                <span className="ui-tag" data-tone={tone}>
                   {!row.enabled
                     ? "Disabled"
                     : !row.loaded
@@ -152,7 +152,7 @@ export function SourceHealthPanel() {
           })}
         </ul>
       )}
-      <div className="settings-actions">
+      <div className="ui-actions">
         <button
           className="btn"
           disabled={updates.isPending}
@@ -167,12 +167,12 @@ export function SourceHealthPanel() {
         </Link>
       </div>
       {updates.error && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Could not check extension updates. Try again.
         </p>
       )}
       {updates.data && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           {Object.keys(updates.data.versions).length
             ? "New versions are available. Review updates in Extensions."
             : "No newer stable versions found for matching native registry listings."}
@@ -222,22 +222,22 @@ export function PlaybackDiagnosticsPanel() {
       }
     >
       {copy.isSuccess && (
-        <p role="status" className="settings-success">
+        <p role="status" className="ui-success">
           Report copied. Review it before sharing.
         </p>
       )}
       {(copy.error || events.error) && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Could not read or copy the report. Try again.
         </p>
       )}
       {events.isPending && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           Loading diagnostics…
         </p>
       )}
       {events.data?.length === 0 && (
-        <p className="settings-hint">
+        <p className="ui-hint">
           No playback failures recorded in this session.
         </p>
       )}

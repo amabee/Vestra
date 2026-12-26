@@ -23,9 +23,9 @@ export function SettingsGroup({
   const section = useContext(SettingsGroupContext);
   return (
     <SettingsGroupContext.Provider value={`${section} ${title}`}>
-      <section className="settings-group">
+      <section className="ui-group">
         <GroupHead title={title} note={note} actions={actions} />
-        <div className="settings-panel">{children}</div>
+        <div className="ui-panel">{children}</div>
       </section>
     </SettingsGroupContext.Provider>
   );
@@ -51,12 +51,12 @@ export function SettingsBlock({
   return (
     <section
       id={id}
-      className="settings-group"
+      className="ui-group"
       aria-label={title}
       data-settings-match
     >
       <GroupHead title={title} note={note} actions={actions} />
-      <div className="settings-panel" data-padded>
+      <div className="ui-panel" data-padded>
         {children}
       </div>
     </section>
@@ -73,12 +73,12 @@ function GroupHead({
   actions?: ReactNode;
 }) {
   return (
-    <header className="settings-group-head">
+    <header className="ui-group-head">
       <div>
         <h3>{title}</h3>
         {note && <p>{note}</p>}
       </div>
-      {actions && <div className="settings-actions">{actions}</div>}
+      {actions && <div className="ui-actions">{actions}</div>}
     </header>
   );
 }
@@ -115,9 +115,9 @@ function RowText({
   description?: ReactNode;
 }) {
   return (
-    <span className="settings-copy">
-      <span className="settings-label">{label}</span>
-      {description && <span className="settings-hint">{description}</span>}
+    <span className="ui-copy">
+      <span className="ui-label">{label}</span>
+      {description && <span className="ui-hint">{description}</span>}
     </span>
   );
 }
@@ -140,7 +140,7 @@ export function ToggleRow({
     <label className="settings-row">
       <RowText label={label} description={description} />
       <input
-        className="settings-switch"
+        className="ui-switch"
         aria-label={label}
         role="switch"
         type="checkbox"
@@ -206,7 +206,7 @@ export function ChoiceRow<T extends string>({
 }) {
   return (
     <SettingRow label={label} description={description}>
-      <div className="settings-choice" role="group" aria-label={label}>
+      <div className="ui-choice" role="group" aria-label={label}>
         {options.map(([option, name]) => (
           <button
             key={option}
@@ -315,7 +315,7 @@ export function ColorRow({
         {value && (
           <button
             type="button"
-            className="settings-link"
+            className="ui-link"
             aria-label={`Reset ${label.toLowerCase()}`}
             onClick={reset}
           >
@@ -343,7 +343,7 @@ export function ColorRow({
           onBlur={() => setTyped(null)}
         />
         {invalid && (
-          <span id={help} className="settings-error">
+          <span id={help} className="ui-error">
             Use six digits, like #1f6f5c
           </span>
         )}
@@ -368,7 +368,7 @@ export function TextRow({
   return (
     <SettingRow label={label} description={description}>
       <form
-        className="settings-inline-form"
+        className="ui-inline-form"
         onSubmit={(event) => {
           event.preventDefault();
           if (changed) change(draft.trim());

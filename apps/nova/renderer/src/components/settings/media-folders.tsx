@@ -132,20 +132,20 @@ export function MediaFolders() {
             return (
               <li key={folder.id}>
                 <Folder aria-hidden="true" />
-                <span className="settings-copy">
-                  <span className="settings-label">
+                <span className="ui-copy">
+                  <span className="ui-label">
                     {name ?? folder.path}
                     {index === 0 && folders.length > 1 && (
-                      <span className="settings-tag">Primary</span>
+                      <span className="ui-tag">Primary</span>
                     )}
                     {missing && (
-                      <span className="settings-tag" data-tone="warning">
+                      <span className="ui-tag" data-tone="warning">
                         Not found, titles kept
                       </span>
                     )}
                   </span>
                   <span
-                    className="settings-hint settings-path"
+                    className="ui-hint settings-path"
                     data-selectable
                     title={folder.path}
                   >
@@ -168,11 +168,11 @@ export function MediaFolders() {
         </ul>
       )}
       {folders.length === 0 && (
-        <p className="settings-hint">
+        <p className="ui-hint">
           No folders yet. Add one, then scan it to build your library.
         </p>
       )}
-      <div className="settings-actions">
+      <div className="ui-actions">
         <button
           type="button"
           className={folders.length ? "btn" : "btn btn-primary"}
@@ -184,12 +184,12 @@ export function MediaFolders() {
         </button>
       </div>
       {failure && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           {failure.message}
         </p>
       )}
       {rematched && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           {rematched.matched} matched, {rematched.unmatched} unmatched,{" "}
           {rematched.reidentified} re-identified
           {rematched.remapped > 0
@@ -198,7 +198,7 @@ export function MediaFolders() {
         </p>
       )}
       {summary && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           {summary.scanned} scanned, {summary.added} added, {summary.removed}{" "}
           removed, {summary.matched} matched, {summary.unmatched} unmatched
           {summary.errors.length > 0 ? `, ${summary.errors.length} errors` : ""}

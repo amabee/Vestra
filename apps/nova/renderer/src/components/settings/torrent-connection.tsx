@@ -41,7 +41,7 @@ export function TorrentConnection() {
       }
     >
       <form
-        className="settings-form"
+        className="ui-form"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate(value);
@@ -49,7 +49,7 @@ export function TorrentConnection() {
       >
         <fieldset
           disabled={save.isPending || config.isPending}
-          className="settings-pair"
+          className="ui-pair"
         >
           <label data-wide>
             Web UI address
@@ -87,11 +87,11 @@ export function TorrentConnection() {
             />
           </label>
         </fieldset>
-        <p className="settings-hint">
+        <p className="ui-hint">
           Saved credentials are encrypted on this computer. Passwords are never
           returned to the interface.
         </p>
-        <div className="settings-actions">
+        <div className="ui-actions">
           <button
             className="btn btn-primary"
             disabled={
@@ -129,36 +129,33 @@ export function TorrentConnection() {
         </div>
       </form>
       {config.isPending && (
-        <p role="status" className="settings-hint">
+        <p role="status" className="ui-hint">
           Reading connection…
         </p>
       )}
       {config.data && !config.data.encryptionAvailable && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           Secure storage is unavailable. Environment configuration can still be
           used.
         </p>
       )}
       {(config.error || config.data?.loadError) && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           Could not read the saved connection. Enter it again.
         </p>
       )}
       {save.error && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Could not save the connection. Check the address and secure storage.
         </p>
       )}
       {save.isSuccess && (
-        <p role="status" className="settings-success">
+        <p role="status" className="ui-success">
           Connection settings saved.
         </p>
       )}
       {test.data && (
-        <p
-          role={test.data.connected ? "status" : "alert"}
-          className="settings-hint"
-        >
+        <p role={test.data.connected ? "status" : "alert"} className="ui-hint">
           {test.data.connected
             ? `Connected to qBittorrent ${test.data.version}.`
             : (test.data.error ??
@@ -166,7 +163,7 @@ export function TorrentConnection() {
         </p>
       )}
       {test.error && (
-        <p role="alert" className="settings-hint">
+        <p role="alert" className="ui-hint">
           Could not test the connection. Try again.
         </p>
       )}
@@ -247,7 +244,7 @@ function TrackerConnection({
       }
     >
       <form
-        className="settings-form"
+        className="ui-form"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate({ remove: false });
@@ -266,7 +263,7 @@ function TrackerConnection({
             required
           />
         </label>
-        <div className="settings-actions">
+        <div className="ui-actions">
           <button
             className="btn btn-primary"
             disabled={
@@ -290,17 +287,17 @@ function TrackerConnection({
         </div>
       </form>
       {status.data?.configured && (
-        <p role="status" className="settings-success">
+        <p role="status" className="ui-success">
           {name} connected.
         </p>
       )}
       {status.data && !status.data.encryptionAvailable && (
-        <p role="alert" className="settings-warning">
+        <p role="alert" className="ui-warning">
           Secure storage is unavailable.
         </p>
       )}
       {(save.isError || status.isError || status.data?.loadError) && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           {save.error?.message.replace(
             /^Error invoking remote method '[^']+': Error: /,
             "",

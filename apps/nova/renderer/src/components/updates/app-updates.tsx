@@ -55,19 +55,19 @@ export function AppUpdatesPanel() {
       note="Vestra checks for new versions by itself. You choose when to download and restart."
     >
       <div className="settings-version">
-        <div className="settings-copy">
+        <div className="ui-copy">
           <p className="settings-version-name">
             Vestra Nova{" "}
             {state?.currentVersion && <span>{state.currentVersion}</span>}
           </p>
           <p role="status">{label}</p>
           {state?.lastCheckedAt && (
-            <p className="settings-hint">
+            <p className="ui-hint">
               Last checked {new Date(state.lastCheckedAt).toLocaleString()}
             </p>
           )}
         </div>
-        <div className="settings-actions">
+        <div className="ui-actions">
           <button
             type="button"
             className="btn"
@@ -117,7 +117,7 @@ export function AppUpdatesPanel() {
             value={state.progress.percent}
             aria-label="Update download progress"
           />
-          <p className="settings-hint">
+          <p className="ui-hint">
             {Math.round(state.progress.percent)}%,{" "}
             {(state.progress.transferred / 1048576).toFixed(1)} of{" "}
             {(state.progress.total / 1048576).toFixed(1)} MB at{" "}
@@ -128,7 +128,7 @@ export function AppUpdatesPanel() {
       {state?.message && (
         <p
           className={
-            state.phase === "error" ? "settings-error" : "settings-hint"
+            state.phase === "error" ? "ui-error" : "ui-hint"
           }
           role={state.phase === "error" ? "alert" : undefined}
         >
@@ -136,24 +136,24 @@ export function AppUpdatesPanel() {
         </p>
       )}
       {(query.error || command.error) && (
-        <p role="alert" className="settings-error">
+        <p role="alert" className="ui-error">
           Update controls could not be reached. Restart the app and try again.
         </p>
       )}
       {state?.phase === "downloaded" && (
-        <p className="settings-hint">
+        <p className="ui-hint">
           Restart when you’re ready. Playback and open readers will close.
         </p>
       )}
       {state?.releaseNotes && (
-        <details className="settings-more">
+        <details className="ui-more">
           <summary>What’s new</summary>
           <ReleaseNotes notes={state.releaseNotes} />
         </details>
       )}
       <button
         type="button"
-        className="settings-link"
+        className="ui-link"
         onClick={() =>
           void bridge.shell.openExternal(
             "https://github.com/amabee/Vestra/releases",
