@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { SlidersHorizontal } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
-import { bridge } from "@/lib/bridge";
-import { Page, PageHeader } from "@/components/layout/page";
 import { PluginPanelView } from "@/components/plugins/plugin-panel-view";
+import { bridge } from "@/lib/bridge";
+
 export function PluginsRoute() {
   const [params, setParams] = useSearchParams();
   const list = useQuery({
@@ -11,10 +12,19 @@ export function PluginsRoute() {
     refetchInterval: 3000,
     staleTime: 0,
   });
+  // Panels with a context are about one title. They only open for it.
+  const withPages = (list.data ?? []).filter((entry) =>
+    entry.panels.some((view) => !view.context),
+  );
+  const onTitles = (list.data ?? []).filter(
+    (entry) => !withPages.includes(entry),
+  );
   const plugin =
-    list.data?.find((p) => p.id === params.get("plugin")) ?? list.data?.[0];
+    list.data?.find((entry) => entry.id === params.get("plugin")) ??
+    withPages[0];
   const panel =
-    plugin?.panels.find((p) => p.id === params.get("panel")) ??
+    plugin?.panels.find((view) => view.id === params.get("panel")) ??
+    plugin?.panels.find((view) => !view.context) ??
     plugin?.panels[0];
   const rawId =
     panel?.context === "anilist-manga"
@@ -27,81 +37,124 @@ export function PluginsRoute() {
     Number(rawId) <= 2147483647
       ? Number(rawId)
       : undefined;
-  const animeId = panel?.context === "anilist-anime" ? mediaId : undefined;
-  const mangaId = panel?.context === "anilist-manga" ? mediaId : undefined;
+  const tabs =
+    plugin && !withPages.includes(plugin) ? [...withPages, plugin] : withPages;
+  const views =
+    plugin?.panels.filter((view) => !view.context || view === panel) ?? [];
   return (
-    <Page>
-      <PageHeader title="Plugins" lead="Tools that make Vestra yours." />
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Link className="btn btn-ghost btn-sm" to="/extensions">
+    <div className="cine-page cine-controls plugins-page">
+      <header className="cine-heading">
+        <h1>Plugins</h1>
+        <Link className="btn" to="/extensions">
+          <SlidersHorizontal aria-hidden="true" />
           Manage plugins
         </Link>
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() => void list.refetch()}
-          disabled={list.isFetching}
-        >
-          Refresh plugins
-        </button>
-      </div>
-      {list.isPending ? (
-        <p role="status" className="mt-8">
-          Loading plugins…
-        </p>
-      ) : list.error ? (
-        <div role="alert" className="mt-8">
-          <p>Could not load plugins: {list.error.message}</p>
-          <button
-            className="btn btn-sm mt-3"
-            onClick={() => void list.refetch()}
-          >
-            Retry plugins
-          </button>
-        </div>
-      ) : !plugin || !panel ? (
-        <section className="mt-8 rounded-box border rule bg-base-200/40 p-6">
-          <h2 className="text-xl">No enabled plugins yet</h2>
-          <p className="mt-3 text-base-content/60">
-            Install and enable a native plugin from Foundry in Extensions, after
-            reviewing its permissions.
-          </p>
-          <Link className="btn btn-primary btn-sm mt-5" to="/extensions">
-            Browse extensions and plugins
-          </Link>
-        </section>
-      ) : (
-        <>
-          <nav aria-label="Plugin panels" className="mt-8 flex flex-wrap gap-2">
-            {list.data?.flatMap((p) =>
-              p.panels
-                .filter(
-                  (view) =>
-                    !view.context ||
-                    (p.id === plugin.id && view.id === panel.id),
-                )
-                .map((view) => (
-                  <button
-                    className={`btn btn-sm ${p.id === plugin.id && view.id === panel.id ? "btn-primary" : "btn-ghost"}`}
-                    key={p.id + ":" + view.id}
-                    aria-pressed={p.id === plugin.id && view.id === panel.id}
-                    onClick={() => setParams({ plugin: p.id, panel: view.id })}
-                  >
-                    {p.name}
-                    {p.panels.length > 1 ? ` / ${view.title}` : ""}
-                  </button>
-                )),
-            )}
+      </header>
+      <div className="plugins-body">
+        {tabs.length > 1 && (
+          <nav aria-label="Plugins" className="ui-tabs">
+            {tabs.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                aria-current={entry === plugin ? "page" : undefined}
+                onClick={() => setParams({ plugin: entry.id })}
+              >
+                {entry.name}
+              </button>
+            ))}
           </nav>
+        )}
+        {plugin && views.length > 1 && (
+          <div
+            role="group"
+            aria-label={`${plugin.name} pages`}
+            className="cine-pills"
+          >
+            {views.map((view) => (
+              <button
+                key={view.id}
+                type="button"
+                className="cine-pill-toggle"
+                aria-pressed={view === panel}
+                onClick={() => setParams({ plugin: plugin.id, panel: view.id })}
+              >
+                {view.title}
+              </button>
+            ))}
+          </div>
+        )}
+        {list.isPending ? (
+          <div role="status" className="ui-panel ui-loading">
+            <span className="sr-only">Loading plugins…</span>
+            <i />
+            <i />
+            <i />
+          </div>
+        ) : list.error ? (
+          <div role="alert" className="ui-empty">
+            <h2>Your plugins did not load</h2>
+            <p>{list.error.message}</p>
+            <button
+              type="button"
+              className="btn"
+              disabled={list.isFetching}
+              onClick={() => void list.refetch()}
+            >
+              Try again
+            </button>
+          </div>
+        ) : plugin && panel?.context && mediaId === undefined ? (
+          <div className="ui-empty">
+            <h2>{plugin.name} works on a title's page</h2>
+            <p>
+              {panel.context === "anilist-manga"
+                ? "Open any manga, then choose this under Manga tools."
+                : "Open any anime, then choose this under Anime tools."}
+            </p>
+            <Link
+              className="btn"
+              to={panel.context === "anilist-manga" ? "/manga" : "/anime"}
+            >
+              {panel.context === "anilist-manga"
+                ? "Browse manga"
+                : "Browse anime"}
+            </Link>
+          </div>
+        ) : plugin && panel ? (
           <PluginPanelView
             key={plugin.id + ":" + panel.id + ":" + (mediaId ?? "")}
-            animeId={animeId}
-            mangaId={mangaId}
+            animeId={panel.context === "anilist-anime" ? mediaId : undefined}
+            mangaId={panel.context === "anilist-manga" ? mediaId : undefined}
             id={plugin.id}
             panelId={panel.id}
             title={panel.title}
           />
-        </>
-      )}
-    </Page>
+        ) : onTitles.length ? (
+          <div className="ui-empty">
+            <h2>Your plugins work on title pages</h2>
+            <p>
+              Open an anime or manga and look in its tools menu for{" "}
+              {onTitles.map((entry) => entry.name).join(", ")}.
+            </p>
+            <Link className="btn" to="/anime">
+              Browse anime
+            </Link>
+          </div>
+        ) : (
+          <div className="ui-empty">
+            <h2>No plugins turned on</h2>
+            <p>
+              Plugins add extras such as anime news, airing times, theme songs
+              and reviews. You choose what each one may do before it is
+              installed.
+            </p>
+            <Link className="btn btn-primary" to="/extensions">
+              Find plugins
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

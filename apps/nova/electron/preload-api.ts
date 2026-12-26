@@ -13,8 +13,17 @@ import { ipcRenderer } from "electron";
  * the renderer can narrow these itself.
  */
 
+/** Electron prefixes every failure with the channel name, which means nothing to
+ * the person reading it. */
 const invoke = (channel: string, ...args: unknown[]): Promise<unknown> =>
-  ipcRenderer.invoke(channel, ...args);
+  ipcRenderer.invoke(channel, ...args).catch((error: unknown) => {
+    throw new Error(
+      (error instanceof Error ? error.message : String(error)).replace(
+        /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/,
+        "",
+      ),
+    );
+  });
 
 export const api = {
   startup: {

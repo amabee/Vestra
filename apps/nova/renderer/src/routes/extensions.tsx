@@ -493,7 +493,7 @@ export function ExtensionsRoute() {
             </p>
           )}
           {installed.data?.length === 0 && (
-            <div className="extension-empty">
+            <div className="ui-empty">
               <h2>No extensions yet</h2>
               <p>
                 Extensions give Vestra places to stream anime, films and shows,
@@ -660,14 +660,14 @@ export function ExtensionsRoute() {
               </button>
             </div>
           ) : browse.isFetching && !browse.data ? (
-            <div role="status" className="extension-grid extension-loading">
+            <div role="status" className="extension-grid ui-loading">
               <span className="sr-only">Loading extensions…</span>
               {Array.from({ length: 8 }, (_, index) => (
                 <i key={index} />
               ))}
             </div>
           ) : registries.data?.length === 0 && !browse.data?.entries.length ? (
-            <div className="extension-empty">
+            <div className="ui-empty">
               <h2>Nowhere to browse yet</h2>
               <p>
                 A registry is a web address that lists extensions. Add one you
@@ -682,7 +682,7 @@ export function ExtensionsRoute() {
               </button>
             </div>
           ) : browse.data?.entries.length === 0 ? (
-            <div className="extension-empty">
+            <div className="ui-empty">
               <h2>Nothing listed</h2>
               <p>Your registries did not return any extensions.</p>
               <button
@@ -915,7 +915,7 @@ export function ExtensionsRoute() {
 
 function NoMatches({ onReset }: { onReset: () => void }) {
   return (
-    <div className="extension-empty" role="status">
+    <div className="ui-empty" role="status">
       <h2>No matching extensions</h2>
       <p>Try another name or category.</p>
       <button type="button" className="btn" onClick={onReset}>
@@ -966,11 +966,7 @@ function ExtensionTabs({
   onChange: (tab: ExtensionTab) => void;
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Extension sections"
-      className="extension-tabs"
-    >
+    <div role="tablist" aria-label="Extension sections" className="ui-tabs">
       {EXTENSION_TABS.map((entry, index) => {
         const active = entry.id === tab;
         const count = counts[entry.id];

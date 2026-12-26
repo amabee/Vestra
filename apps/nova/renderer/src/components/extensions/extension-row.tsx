@@ -81,7 +81,7 @@ export function ExtensionFact({
 
 export function ExtensionRowsLoading() {
   return (
-    <div role="status" className="ui-panel extension-loading">
+    <div role="status" className="ui-panel ui-loading">
       <span className="sr-only">Loading extensions…</span>
       <i />
       <i />

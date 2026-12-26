@@ -220,7 +220,7 @@ export function ProviderExtensions({
         />
       )}
       {sources.data?.length === 0 && (
-        <div className="extension-empty">
+        <div className="ui-empty">
           <h3>No provider scripts</h3>
           <p>
             You only need this if you already have a script for another app.

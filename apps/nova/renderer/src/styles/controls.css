@@ -1,5 +1,5 @@
-/* Panels, fields and buttons for pages people manage things on: Settings and
-   Extensions. Put .cine-controls next to .cine-page to use them. */
+/* Panels, fields and buttons for pages people manage things on: Settings,
+   Extensions and Plugins. Put .cine-controls next to .cine-page to use them. */
 
 .cine-controls {
   --panel: color-mix(in srgb, var(--color-base-content) 4.5%, transparent);
@@ -416,6 +416,80 @@
   color: var(--color-warning);
 }
 
+/* Tabs --------------------------------------------------------------------- */
+
+.ui-tabs {
+  display: flex;
+  min-width: 0;
+  margin-inline-start: -0.85rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ui-tabs button {
+  flex-shrink: 0;
+  height: 2.5rem;
+  padding: 0 0.85rem;
+  border-radius: 1.25rem;
+  color: var(--cine-quiet);
+  font-size: 0.9688rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.ui-tabs button:hover {
+  color: var(--color-base-content);
+}
+.ui-tabs :is([aria-selected="true"], [aria-current]) {
+  background: color-mix(in srgb, var(--color-base-content) 13%, transparent);
+  color: var(--color-base-content);
+}
+.ui-tabs span {
+  margin-inline-start: 0.45rem;
+  font-size: 0.8125rem;
+  opacity: 0.8;
+}
+.cine-page .ui-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Empty and loading ------------------------------------------------------- */
+
+.ui-empty {
+  max-width: 34rem;
+  padding: 1.5rem 0 3rem;
+}
+.cine-page .ui-empty :is(h2, h3) {
+  margin-bottom: 0.4rem;
+  font: 620 1.375rem/1.3 var(--font-sans);
+  letter-spacing: -0.015em;
+}
+.ui-empty p {
+  color: var(--cine-quiet);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.ui-empty .btn {
+  margin-top: 1.1rem;
+}
+.ui-loading i {
+  display: block;
+  height: 5.25rem;
+  border-radius: 1.1rem;
+  background: var(--panel);
+  animation: ui-wait 1.4s ease-in-out infinite alternate;
+}
+.ui-panel.ui-loading {
+  background: none;
+  box-shadow: none;
+}
+.ui-panel.ui-loading i + i {
+  margin-top: 0.5rem;
+}
+@keyframes ui-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
 /* Dialogs ------------------------------------------------------------------ */
 
 .ui-dialog {
@@ -459,6 +533,16 @@
   font: 640 1.375rem/1.25 var(--font-sans);
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+}
+.ui-dialog-head > .ui-copy {
+  flex: 1;
+}
+.ui-dialog-head .cine-tool {
+  align-self: flex-start;
+  margin: -0.35rem -0.6rem 0 0;
+}
+.ui-dialog[data-wide] {
+  width: min(46rem, calc(100vw - 2rem));
 }
 .ui-dialog-body {
   display: grid;

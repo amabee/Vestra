@@ -21,38 +21,6 @@ main:has(> .extensions-page) {
   margin-top: 1.25rem;
   padding-inline: var(--cine-gutter);
 }
-.extension-tabs {
-  display: flex;
-  min-width: 0;
-  margin-inline-start: -0.85rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.extension-tabs button {
-  flex-shrink: 0;
-  height: 2.5rem;
-  padding: 0 0.85rem;
-  border-radius: 1.25rem;
-  color: var(--cine-quiet);
-  font-size: 0.9688rem;
-  font-weight: 560;
-  cursor: pointer;
-}
-.extension-tabs button:hover {
-  color: var(--color-base-content);
-}
-.extension-tabs [aria-selected="true"] {
-  background: color-mix(in srgb, var(--color-base-content) 13%, transparent);
-  color: var(--color-base-content);
-}
-.extension-tabs span {
-  margin-inline-start: 0.45rem;
-  font-size: 0.8125rem;
-  opacity: 0.8;
-}
-.cine-page .extension-tabs button:focus-visible {
-  outline-offset: -2px;
-}
 .extensions-body {
   display: grid;
   gap: 1.5rem;
@@ -260,6 +228,10 @@ main:has(> .extensions-page) {
   margin-inline-start: -1.05rem;
 }
 
+.extension-grid.ui-loading i {
+  height: 11.5rem;
+}
+
 /* Registries and dialogs -------------------------------------------------- */
 
 .extension-registries li {
@@ -331,48 +303,6 @@ main:has(> .extensions-page) {
 }
 .extension-pin svg {
   flex-shrink: 0;
-}
-
-/* Empty and loading ------------------------------------------------------- */
-
-.extension-empty {
-  max-width: 34rem;
-  padding: 1.5rem 0 3rem;
-}
-.cine-page .extension-empty :is(h2, h3) {
-  margin-bottom: 0.4rem;
-  font: 620 1.375rem/1.3 var(--font-sans);
-  letter-spacing: -0.015em;
-}
-.extension-empty p {
-  color: var(--cine-quiet);
-  font-size: 0.9375rem;
-  line-height: 1.55;
-}
-.extension-empty .btn {
-  margin-top: 1.1rem;
-}
-.extension-loading i {
-  display: block;
-  height: 5.25rem;
-  border-radius: 1.1rem;
-  background: var(--panel);
-  animation: extension-wait 1.4s ease-in-out infinite alternate;
-}
-.extension-grid.extension-loading i {
-  height: 11.5rem;
-}
-.ui-panel.extension-loading {
-  background: none;
-  box-shadow: none;
-}
-.ui-panel.extension-loading i + i {
-  margin-top: 0.5rem;
-}
-@keyframes extension-wait {
-  to {
-    opacity: 0.45;
-  }
 }
 
 @media (max-width: 44rem) {

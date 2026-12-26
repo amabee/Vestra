@@ -1,0 +1,211 @@
+/* Plugin panels, on the Plugins page and in the tools on a title's page. The
+   words and links are the plugin's own; the layout is always Vestra's. */
+
+.plugins-page {
+  padding-bottom: 5rem;
+}
+.plugins-page > .cine-heading {
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+}
+.plugins-body {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  padding-inline: var(--cine-gutter);
+}
+.plugins-body > * {
+  min-width: 0;
+}
+main:has(> .plugins-page) {
+  scrollbar-gutter: stable;
+}
+.plugin-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.plugins-body > .plugin-panel {
+  margin-top: 0.75rem;
+}
+.plugin-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.cine-page .plugin-panel-head h2 {
+  font: 640 1.625rem/1.25 var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+.cine-page .ui-dialog .plugin-panel-head h2 {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+}
+.plugin-panel-head .ui-hint {
+  max-width: 70ch;
+}
+.plugin-none {
+  padding-block: 1rem 2rem;
+  color: var(--cine-quiet);
+}
+.plugin-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+}
+
+/* Lists ------------------------------------------------------------------- */
+
+/* Words read badly across a wide window. News uses all of it for pictures. */
+.plugin-panel:not(:has(.news-grid)) {
+  max-width: 64rem;
+}
+
+.plugin-list li {
+  padding: 1rem 1.25rem;
+}
+.plugin-list li + li {
+  border-top: 1px solid var(--line);
+}
+.plugin-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.plugin-item > .ui-copy {
+  flex: 1;
+}
+.plugin-item > :is(.btn, .cine-tool) {
+  flex-shrink: 0;
+}
+.plugin-item > .cine-tool {
+  margin-inline-end: -0.5rem;
+}
+.cine-page .plugin-item h3 {
+  margin: 0;
+  font: 600 1rem/1.4 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.plugin-text {
+  max-width: 72ch;
+  margin-top: 0.5rem;
+  color: color-mix(in srgb, var(--color-base-content) 82%, transparent);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.plugin-list video {
+  width: 100%;
+  max-width: 42rem;
+  max-height: 24rem;
+  margin-top: 0.9rem;
+  border-radius: 0.85rem;
+  background: #000;
+}
+
+/* News -------------------------------------------------------------------- */
+
+.news-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  gap: 2rem 1.25rem;
+}
+.news-grid article {
+  position: relative;
+}
+.news-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--panel);
+  color: var(--cine-quiet);
+}
+.news-picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 500ms var(--cine-ease);
+}
+.news-grid article:hover img {
+  transform: scale(1.03);
+}
+.news-copy {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+.cine-page .news-copy h3 {
+  font: 620 1.0625rem/1.35 var(--font-sans);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.news-copy h3 button {
+  text-align: start;
+  cursor: pointer;
+}
+/* The whole story is the target, with one stop for the keyboard. */
+.news-copy h3 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+}
+.cine-page .news-copy h3 button:focus-visible {
+  outline: none;
+}
+.news-copy h3 button:focus-visible::after {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.news-copy p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--cine-quiet);
+  font-size: 0.9063rem;
+  line-height: 1.5;
+}
+.news-copy .plugin-meta {
+  color: var(--cine-quiet);
+  font-size: 0.8438rem;
+}
+
+@media (min-width: 56rem) {
+  .news-grid > li:first-child {
+    grid-column: 1 / -1;
+  }
+  .news-grid > li:first-child article {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 2.25rem;
+  }
+  .news-grid > li:first-child .news-copy {
+    gap: 0.8rem;
+    margin: 0;
+  }
+  .cine-page .news-grid > li:first-child h3 {
+    font-size: clamp(1.625rem, 2.4vw, 2.25rem);
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .news-grid > li:first-child p {
+    font-size: 1rem;
+    -webkit-line-clamp: 5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-picture img {
+    transition: none;
+  }
+}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { X } from "lucide-react";
+import "@/styles/controls.css";
 
 /**
  * A modal with a fixed title and buttons around a scrolling middle.
@@ -12,6 +14,8 @@ export function Dialog({
   art,
   subtitle,
   busy = false,
+  wide,
+  closeLabel,
   onClose,
   onSubmit,
   footer,
@@ -21,10 +25,14 @@ export function Dialog({
   art?: ReactNode;
   subtitle?: ReactNode;
   busy?: boolean;
+  wide?: boolean;
+  /** Adds a close button and lets a click outside close it. For viewing only:
+   * a dialog holding unsaved choices should not vanish on a stray click. */
+  closeLabel?: string;
   onClose: () => void;
   /** Makes the dialog one form, so Enter works from any field. */
   onSubmit?: (event: FormEvent) => void;
-  footer: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,6 +43,11 @@ export function Dialog({
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, []);
+  // Close first: until then the page behind is inert and cannot take focus.
+  const dismiss = () => {
+    dialog.current?.close();
+    onClose();
+  };
   const inside = (
     <>
       <header className="ui-dialog-head">
@@ -43,20 +56,42 @@ export function Dialog({
           <h2>{title}</h2>
           {subtitle && <p className="ui-hint">{subtitle}</p>}
         </div>
+        {closeLabel && (
+          <button
+            type="button"
+            className="cine-tool"
+            aria-label={closeLabel}
+            title={closeLabel}
+            onClick={dismiss}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        )}
       </header>
       <div className="ui-dialog-body">{children}</div>
-      <footer className="ui-dialog-foot">{footer}</footer>
+      {footer && <footer className="ui-dialog-foot">{footer}</footer>}
     </>
   );
   return (
     <dialog
       ref={dialog}
-      className="ui-dialog"
+      className="ui-dialog cine-controls"
+      data-wide={wide || undefined}
       aria-label={title}
+      onClick={(event) => {
+        if (!closeLabel || event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < box.left ||
+          event.clientX > box.right ||
+          event.clientY < box.top ||
+          event.clientY > box.bottom
+        )
+          dismiss();
+      }}
       onCancel={(event) => {
-        // The owner unmounts this; a second native close would race it.
         event.preventDefault();
-        if (!busy) onClose();
+        if (!busy) dismiss();
       }}
     >
       {onSubmit ? (
