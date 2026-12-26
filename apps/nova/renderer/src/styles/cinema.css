@@ -306,6 +306,26 @@
   display: none;
 }
 
+/* "Media screen blurred background": the artwork stays behind the whole page. */
+:root[data-media-blurred-background="on"][data-glass="on"]
+  :is(.anime-details, .manga-info)
+  > .cine-ambient {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0.3;
+  filter: blur(60px) saturate(1.2);
+  transform: scale(1.15);
+}
+:root[data-color-mode="light"][data-media-blurred-background="on"][data-glass="on"]
+  :is(.anime-details, .manga-info)
+  > .cine-ambient {
+  opacity: 0.2;
+}
+
 .cine-title {
   max-width: 17ch;
   padding-bottom: 0.06em;

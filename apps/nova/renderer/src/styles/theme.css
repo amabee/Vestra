@@ -325,10 +325,6 @@
   :is(.anime-poster img, .anime-backdrop img, .anime-episode-thumb img) {
   filter: blur(18px);
 }
-.settings-row:has(input:disabled) {
-  opacity: 0.5;
-}
-
 .media-count-badge {
   display: inline-flex;
   width: fit-content;

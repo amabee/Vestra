@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 import { bridge } from "@/lib/bridge";
+import { SettingsBlock } from "./controls";
 export function TorrentConnection() {
   const client = useQueryClient();
   const config = useQuery({
@@ -29,14 +30,18 @@ export function TorrentConnection() {
   });
   const test = useMutation({ mutationFn: bridge.torrents.test });
   return (
-    <section className="settings-section">
-      <h2 className="font-serif text-2xl">qBittorrent connection</h2>
-      <p className="mt-2 max-w-xl text-sm text-base-content/55">
-        Enable the Web User Interface in your qBittorrent app, then enter its
-        address here. Save before testing.
-      </p>
+    <SettingsBlock
+      title="qBittorrent connection"
+      keywords="torrents downloads client web ui address username password"
+      note="Turn on the Web User Interface in qBittorrent, then enter its address here."
+      actions={
+        <Link to="/downloads" className="btn btn-ghost">
+          Open downloads
+        </Link>
+      }
+    >
       <form
-        className="mt-5 grid gap-4"
+        className="settings-form"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate(value);
@@ -44,34 +49,34 @@ export function TorrentConnection() {
       >
         <fieldset
           disabled={save.isPending || config.isPending}
-          className="grid gap-4 sm:grid-cols-2"
+          className="settings-pair"
         >
-          <label className="grid gap-2 text-sm sm:col-span-2">
+          <label data-wide>
             Web UI address
             <input
               type="url"
               required
-              className="input w-full"
+              className="input"
               value={value.url}
               onChange={(e) => setDraft({ ...value, url: e.target.value })}
             />
           </label>
-          <label className="grid gap-2 text-sm">
+          <label>
             Username
             <input
               required
               autoComplete="off"
-              className="input w-full"
+              className="input"
               value={value.username}
               onChange={(e) => setDraft({ ...value, username: e.target.value })}
             />
           </label>
-          <label className="grid gap-2 text-sm">
+          <label>
             Password
             <input
               type="password"
               autoComplete="new-password"
-              className="input w-full"
+              className="input"
               value={value.password}
               onChange={(e) => setDraft({ ...value, password: e.target.value })}
               placeholder={
@@ -82,13 +87,13 @@ export function TorrentConnection() {
             />
           </label>
         </fieldset>
-        <p className="text-xs text-base-content/45">
+        <p className="settings-hint">
           Saved credentials are encrypted on this computer. Passwords are never
           returned to the interface.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="settings-actions">
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary"
             disabled={
               save.isPending ||
               config.isPending ||
@@ -100,7 +105,7 @@ export function TorrentConnection() {
           </button>
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn"
             disabled={
               !config.data?.configured ||
               test.isPending ||
@@ -114,48 +119,45 @@ export function TorrentConnection() {
           {config.data?.saved && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-ghost"
               disabled={save.isPending}
               onClick={() => save.mutate(null)}
             >
               Remove saved connection
             </button>
           )}
-          <Link to="/downloads" className="btn btn-ghost btn-sm">
-            Open downloads
-          </Link>
         </div>
       </form>
       {config.isPending && (
-        <p role="status" className="mt-3 text-sm">
+        <p role="status" className="settings-hint">
           Reading connection…
         </p>
       )}
       {config.data && !config.data.encryptionAvailable && (
-        <p role="alert" className="mt-3 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           Secure storage is unavailable. Environment configuration can still be
           used.
         </p>
       )}
       {(config.error || config.data?.loadError) && (
-        <p role="alert" className="mt-3 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           Could not read the saved connection. Enter it again.
         </p>
       )}
       {save.error && (
-        <p role="alert" className="mt-3 text-sm text-error">
+        <p role="alert" className="settings-error">
           Could not save the connection. Check the address and secure storage.
         </p>
       )}
       {save.isSuccess && (
-        <p role="status" className="mt-3 text-sm text-success">
+        <p role="status" className="settings-success">
           Connection settings saved.
         </p>
       )}
       {test.data && (
         <p
           role={test.data.connected ? "status" : "alert"}
-          className="mt-3 text-sm"
+          className="settings-hint"
         >
           {test.data.connected
             ? `Connected to qBittorrent ${test.data.version}.`
@@ -164,11 +166,11 @@ export function TorrentConnection() {
         </p>
       )}
       {test.error && (
-        <p role="alert" className="mt-3 text-sm">
+        <p role="alert" className="settings-hint">
           Could not test the connection. Try again.
         </p>
       )}
-    </section>
+    </SettingsBlock>
   );
 }
 
@@ -223,37 +225,38 @@ function TrackerConnection({
     },
   });
   return (
-    <section className="settings-section">
-      <h2 className="font-serif text-2xl">{name} connection</h2>
-      <p className="mt-2 text-sm text-base-content/55">
-        Enter your own {name} API key to search from Downloads. Nova stores the
-        key encrypted on this device.
-      </p>
-      {keyGuide && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-link btn-sm px-0"
-            onClick={() => void bridge.shell.openExternal(keyGuide)}
-          >
-            Get a free API key
-          </button>
-          <Link to="/extensions" className="btn btn-link btn-sm">
-            Find TorrentClaw in Extensions
-          </Link>
-        </div>
-      )}
+    <SettingsBlock
+      title={`${name} connection`}
+      keywords="torrents search api key"
+      note={`Search ${name} from Downloads with your own API key. It is encrypted on this computer.`}
+      actions={
+        keyGuide && (
+          <>
+            <Link to="/extensions" className="btn btn-ghost">
+              Find in Extensions
+            </Link>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void bridge.shell.openExternal(keyGuide)}
+            >
+              Get a free API key
+            </button>
+          </>
+        )
+      }
+    >
       <form
-        className="mt-4 grid max-w-xl gap-3"
+        className="settings-form"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate({ remove: false });
         }}
       >
-        <label className="grid gap-2 text-sm">
+        <label>
           {name} API key
           <input
-            className="input w-full"
+            className="input"
             type="password"
             autoComplete="new-password"
             value={token}
@@ -263,9 +266,9 @@ function TrackerConnection({
             required
           />
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="settings-actions">
           <button
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary"
             disabled={
               save.isPending ||
               !token.trim() ||
@@ -277,7 +280,7 @@ function TrackerConnection({
           {(status.data?.configured || status.data?.loadError) && (
             <button
               type="button"
-              className="btn btn-ghost btn-sm"
+              className="btn btn-ghost"
               disabled={save.isPending}
               onClick={() => save.mutate({ remove: true })}
             >
@@ -287,23 +290,23 @@ function TrackerConnection({
         </div>
       </form>
       {status.data?.configured && (
-        <p role="status" className="mt-3 text-sm text-success">
+        <p role="status" className="settings-success">
           {name} connected.
         </p>
       )}
       {status.data && !status.data.encryptionAvailable && (
-        <p role="alert" className="mt-3 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           Secure storage is unavailable.
         </p>
       )}
       {(save.isError || status.isError || status.data?.loadError) && (
-        <p role="alert" className="mt-3 text-sm text-error">
+        <p role="alert" className="settings-error">
           {save.error?.message.replace(
             /^Error invoking remote method '[^']+': Error: /,
             "",
           ) ?? "Could not read the saved connection."}
         </p>
       )}
-    </section>
+    </SettingsBlock>
   );
 }

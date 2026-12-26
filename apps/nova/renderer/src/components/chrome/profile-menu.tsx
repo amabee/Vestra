@@ -133,7 +133,7 @@ export function ProfileMenu({
           )}
           <Link
             className="btn btn-ghost btn-sm"
-            to="/settings?section=app"
+            to="/settings?section=connections"
             data-close
           >
             Account & backup settings

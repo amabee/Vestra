@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
+import { UserRound } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Settings, SettingsPatch } from "@vestra/types";
 import { bridge } from "@/lib/bridge";
-import { useSettingMatch } from "./search";
+import { SettingsBlock } from "./controls";
 const accountKey = ["anilist-account"];
 const date = (value: number | null | undefined) =>
-  value ? new Date(value).toLocaleString() : "Never";
+  value
+    ? new Date(value).toLocaleString([], {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "Never";
 export function AniListConnection({
   settings,
   update,
@@ -13,9 +19,6 @@ export function AniListConnection({
   settings: Settings;
   update: (patch: SettingsPatch) => void;
 }) {
-  const matches = useSettingMatch(
-    "Local account AniList connect disconnect backup status automatic lists",
-  );
   const cache = useQueryClient();
   useEffect(
     () =>
@@ -69,225 +72,232 @@ export function AniListConnection({
     },
     onSettled: () => cache.invalidateQueries({ queryKey: accountKey }),
   });
-  if (!matches) return null;
   const value = status.data;
   const signingIn =
     value?.login?.phase === "waiting" || value?.login?.phase === "connecting";
+  const retryBlocked = (at?: number | null) => (at ?? 0) > Date.now();
   return (
-    <section className="settings-section" data-settings-search-match={matches}>
-      <h3 className="font-serif text-2xl">Local account & AniList</h3>
-      <p className="my-3 text-sm text-base-content/60">
-        {value?.connected
-          ? "Your anime and manga lists sync with AniList. Pending changes and list backups are encrypted on this computer."
-          : "Sign in to sync your anime and manga lists and keep encrypted backups."}
-      </p>
-      <p role="status" className="my-3 text-sm">
-        {status.isPending
-          ? "Checking account…"
-          : value?.connected
-            ? `Connected as ${value.user?.name}`
-            : value?.needsReconnect
-              ? "Authorization expired or revoked. Reconnect to resume backups."
-              : value?.loadError
-                ? "Saved account could not be decrypted. Reconnect or disconnect to reset it."
-                : "Not connected"}
-      </p>
-      {value?.user && (
-        <a
-          className="link text-sm"
-          href={value.user.url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {value.user.name} · AniList #{value.user.id}
-        </a>
-      )}
-      {!value?.connected && (
-        <div className="my-4 flex flex-wrap items-center gap-3">
-          <button
-            className="btn btn-primary btn-sm"
-            disabled={
-              status.isPending ||
-              action.isPending ||
-              !value?.encryptionAvailable ||
-              value?.login?.configured === false ||
-              signingIn
-            }
-            onClick={() => action.mutate({ kind: "sign-in" })}
-          >
-            {value?.login?.phase === "connecting"
-              ? "Finishing sign-in…"
-              : signingIn
-                ? "Waiting for AniList…"
+    <SettingsBlock
+      title="AniList account"
+      keywords="local account connect disconnect sign in sync backup status automatic lists"
+      note={
+        value?.connected
+          ? "Your anime and manga lists sync with AniList."
+          : "Sign in to sync your anime and manga lists and keep encrypted backups."
+      }
+    >
+      <div className="settings-account">
+        {value?.user?.avatar ? (
+          <img src={value.user.avatar} alt="" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="settings-avatar" aria-hidden="true">
+            {value?.user?.name?.[0]?.toUpperCase() ?? <UserRound />}
+          </span>
+        )}
+        <div className="settings-copy">
+          <p role="status" className="settings-label">
+            {status.isPending
+              ? "Checking account…"
+              : value?.connected
+                ? `Connected as ${value.user?.name}`
                 : value?.needsReconnect
-                  ? "Reconnect with AniList"
-                  : "Sign in with AniList"}
-          </button>
-          {signingIn && (
+                  ? "AniList needs you to sign in again"
+                  : value?.loadError
+                    ? "Your saved account could not be opened"
+                    : "Not connected"}
+          </p>
+          <p className="settings-hint">
+            {signingIn ? (
+              "Approve access in your browser. Vestra connects by itself."
+            ) : value?.user ? (
+              <a href={value.user.url} target="_blank" rel="noreferrer">
+                View profile on AniList
+              </a>
+            ) : value?.loadError ? (
+              "Reconnect, or disconnect to reset it."
+            ) : (
+              "Opens AniList in your browser."
+            )}
+          </p>
+        </div>
+        <div className="settings-actions">
+          {!value?.connected && (
             <button
-              className="btn btn-ghost btn-sm"
+              className="btn btn-primary"
+              disabled={
+                status.isPending ||
+                action.isPending ||
+                !value?.encryptionAvailable ||
+                value?.login?.configured === false ||
+                signingIn
+              }
+              onClick={() => action.mutate({ kind: "sign-in" })}
+            >
+              {value?.login?.phase === "connecting"
+                ? "Finishing sign-in…"
+                : signingIn
+                  ? "Waiting for AniList…"
+                  : value?.needsReconnect
+                    ? "Reconnect with AniList"
+                    : "Sign in with AniList"}
+            </button>
+          )}
+          {!value?.connected && signingIn && (
+            <button
+              className="btn btn-ghost"
               disabled={action.isPending}
               onClick={() => action.mutate({ kind: "cancel-sign-in" })}
             >
               Cancel sign-in
             </button>
           )}
-          <p className="text-sm text-base-content/50">
-            {signingIn
-              ? "Approve access in your browser. Vestra will connect automatically."
-              : "Sign in in your browser. Vestra connects when you approve access."}
-          </p>
+          {(value?.connected || value?.needsReconnect || value?.loadError) && (
+            <button
+              className="btn btn-ghost"
+              disabled={action.isPending}
+              onClick={() => action.mutate({ kind: "disconnect" })}
+            >
+              Disconnect AniList
+            </button>
+          )}
         </div>
-      )}
+      </div>
       {value?.login?.message && (
-        <p role="alert" className="my-3 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           {value.login.message}
         </p>
       )}
       {value?.login?.configured === false && (
-        <p role="alert" className="my-3 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           AniList sign-in is unavailable in this build. Please update Vestra.
         </p>
       )}
       {value && !value.encryptionAvailable && (
-        <p role="alert" className="mt-3 text-error text-sm">
+        <p role="alert" className="settings-error">
           Secure storage is unavailable. Account connection and backups are
           disabled.
         </p>
       )}
-      {(value?.connected || value?.needsReconnect || value?.loadError) && (
-        <div className="my-3">
-          {" "}
-          <button
-            className="btn btn-ghost btn-sm"
-            disabled={action.isPending}
-            onClick={() => {
-              action.mutate({ kind: "disconnect" });
-            }}
-          >
-            Disconnect AniList
-          </button>
-        </div>
-      )}
       {(value?.connected || value?.user) && (
-        <div className="mt-4 border-t rule pt-3">
-          <h4 className="font-medium">List sync</h4>
-          <p className="my-2 text-sm text-base-content/60">
-            Watchlist and reading shelf additions are saved to AniList. Playlist
-            additions save the title as planned; playlist names and ordering
-            stay in Vestra. Watching and reading update progress when an episode
-            or numbered chapter is completed. Existing AniList lists appear in
-            Vestra automatically.
-          </p>
+        <div className="settings-split">
+          <div className="settings-copy">
+            <h4 className="settings-label">List sync</h4>
+            <p role="status" className="settings-hint">
+              Last sync: {date(value.sync?.lastSyncAt)},{" "}
+              {value.sync?.pending ?? 0} pending
+            </p>
+            {value.sync?.retryAt && (
+              <p className="settings-hint">
+                Next retry: {date(value.sync.retryAt)}
+              </p>
+            )}
+          </div>
           <button
-            className="btn btn-sm"
+            className="btn"
             disabled={
               action.isPending ||
               !value.connected ||
               value.sync?.syncing ||
-              (value.sync?.retryAt ?? 0) > Date.now()
+              retryBlocked(value.sync?.retryAt)
             }
             onClick={() => action.mutate({ kind: "sync" })}
           >
             {value.sync?.syncing ? "Syncing…" : "Sync AniList now"}
           </button>
-          <p role="status" className="my-2 text-sm">
-            Last sync: {date(value.sync?.lastSyncAt)} ·{" "}
-            {value.sync?.pending ?? 0} pending
-          </p>
           {!!value.sync?.unmatched && (
-            <p className="text-sm text-warning">
+            <p className="settings-warning">
               {value.sync.unmatched} titles need an exact AniList match. Open
               the matching catalogue title to link the reading source.
             </p>
           )}
-          {value.sync?.retryAt && (
-            <p className="text-sm">Next retry: {date(value.sync.retryAt)}</p>
-          )}
           {value.sync?.lastError && (
-            <p role="alert" className="text-sm text-warning">
+            <p role="alert" className="settings-warning">
               {value.sync.lastError}
             </p>
           )}
+          <details className="settings-more">
+            <summary>What syncs</summary>
+            <p>
+              Titles you save, and episodes or numbered chapters you finish, are
+              sent to AniList. Titles added to a playlist are saved there as
+              planned, while playlist names and order stay in Vestra. Lists you
+              already have on AniList appear here automatically.
+            </p>
+          </details>
         </div>
       )}
       {(value?.connected || value?.user) && (
-        <details className="mt-4 border-t rule pt-3">
-          <summary className="cursor-pointer text-sm text-base-content/60">
-            List backups
-          </summary>
-          {(value?.connected || value?.needsReconnect || value?.loadError) && (
-            <div className="flex flex-wrap gap-2 my-4">
-              <button
-                className="btn btn-sm"
-                disabled={
-                  action.isPending ||
-                  !value?.connected ||
-                  value?.backingUp ||
-                  (value?.nextBackupAttemptAt ?? 0) > Date.now()
-                }
-                onClick={() => action.mutate({ kind: "backup" })}
-              >
-                {value?.backingUp ||
-                (action.isPending && action.variables?.kind === "backup")
-                  ? "Backing up…"
-                  : "Back up AniList now"}
-              </button>
-              <button
-                className="btn btn-sm"
-                disabled={action.isPending || !value?.backupCount}
-                onClick={() => action.mutate({ kind: "export" })}
-              >
-                Export latest AniList backup
-              </button>
-            </div>
-          )}
-          <label className="settings-row">
-            <span>
-              <span className="text-sm font-medium">
-                Automatically back up AniList lists
-              </span>
-              <span className="block text-sm text-base-content/50 mt-1">
-                Back up once a day while Vestra is open. Keep the seven latest
-                encrypted snapshots per account. Disconnecting removes the token
-                and keeps existing backups.
+        <div className="settings-split">
+          <div className="settings-copy">
+            <h4 className="settings-label">List backups</h4>
+            <p className="settings-hint">
+              Last backup: {date(value?.lastBackupAt)},{" "}
+              {value?.backupCount ?? 0} saved
+            </p>
+            {value?.nextBackupAttemptAt && (
+              <p className="settings-hint">
+                Next retry: {date(value.nextBackupAttemptAt)}
+              </p>
+            )}
+          </div>
+          <div className="settings-actions">
+            <button
+              className="btn btn-ghost"
+              disabled={action.isPending || !value?.backupCount}
+              onClick={() => action.mutate({ kind: "export" })}
+            >
+              Export latest
+            </button>
+            <button
+              className="btn"
+              disabled={
+                action.isPending ||
+                !value?.connected ||
+                value?.backingUp ||
+                retryBlocked(value?.nextBackupAttemptAt)
+              }
+              onClick={() => action.mutate({ kind: "backup" })}
+            >
+              {value?.backingUp ||
+              (action.isPending && action.variables?.kind === "backup")
+                ? "Backing up…"
+                : "Back up now"}
+            </button>
+          </div>
+          <label className="settings-nested">
+            <span className="settings-copy">
+              <span className="settings-label">Back up automatically</span>
+              <span className="settings-hint">
+                Once a day while Vestra is open. The seven latest encrypted
+                copies are kept, even if you disconnect.
               </span>
             </span>
             <input
               aria-label="Automatically back up AniList lists"
               type="checkbox"
               role="switch"
-              className="toggle toggle-primary"
+              className="settings-switch"
               checked={settings.sources.anilistAutoBackup}
               onChange={(e) =>
                 update({ sources: { anilistAutoBackup: e.target.checked } })
               }
             />
           </label>
-          <p className="mt-3 text-sm text-base-content/60">
-            Last successful backup: {date(value?.lastBackupAt)} ·{" "}
-            {value?.backupCount ?? 0} saved
-          </p>
-          {value?.nextBackupAttemptAt && (
-            <p className="text-sm">
-              Next retry: {date(value.nextBackupAttemptAt)}
-            </p>
-          )}
-        </details>
+        </div>
       )}
       {value?.lastBackupError && (
-        <p role="alert" className="mt-2 text-sm text-warning">
+        <p role="alert" className="settings-warning">
           {value.lastBackupError}
         </p>
       )}
       {(action.error || status.error) && (
-        <p role="alert" className="mt-2 text-sm text-error">
+        <p role="alert" className="settings-error">
           {(action.error || status.error)?.message}
         </p>
       )}
-      <p role="status" className="mt-2 text-sm">
+      <p role="status" className="settings-hint">
         {notice}
       </p>
-    </section>
+    </SettingsBlock>
   );
 }
