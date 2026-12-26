@@ -24,7 +24,12 @@ import {
   type WatchlistStatus,
 } from "@vestra/types";
 
-import { readDocument, writeDocument, type StorageDriver } from "./driver";
+import {
+  editDocument,
+  readDocument,
+  writeDocument,
+  type StorageDriver,
+} from "./driver";
 
 /**
  * Document-level repositories over a StorageDriver.
@@ -71,8 +76,14 @@ const recentSearchesDocSchema = z.object({
 
 const EMPTY_WATCHLIST = { version: 1 as const, entries: [] };
 const EMPTY_HISTORY = { version: 1 as const, entries: [] };
-const EMPTY_PROGRESS = { version: 1 as const, entries: {} };
-const EMPTY_BOOKMARKS = { version: 1 as const, entries: {} };
+const EMPTY_PROGRESS = {
+  version: 1 as const,
+  entries: {} as Record<string, WatchProgress>,
+};
+const EMPTY_BOOKMARKS = {
+  version: 1 as const,
+  entries: {} as Record<string, EpisodeBookmark>,
+};
 const EMPTY_LIBRARY = { version: 1 as const, files: [] };
 const EMPTY_SEARCHES = { version: 1 as const, entries: [] };
 
@@ -103,13 +114,40 @@ export async function saveSettings(
   return writeDocument(driver, STORAGE_KEYS.settings, settingsSchema, settings);
 }
 
+/**
+ * Change the stored settings as one step.
+ *
+ * Unlike `getSettings`, this refuses to continue when the file cannot be read,
+ * so a passing disk error never saves the defaults over someone's settings.
+ */
+export async function editSettings(
+  driver: StorageDriver,
+  change: (current: Settings) => Settings,
+): Promise<Settings> {
+  // Settings recover field by field, so the raw document is accepted here and
+  // the result is still validated before it is written.
+  let saved = settingsSchema.parse({});
+  await editDocument<unknown>(
+    driver,
+    STORAGE_KEYS.settings,
+    z.unknown(),
+    {},
+    async (raw) => {
+      if (!settingsSchema.safeParse(raw).success)
+        await driver.preserve?.(STORAGE_KEYS.settings);
+      saved = settingsSchema.parse(change(recoverSettings(raw)));
+      return saved;
+    },
+  );
+  return saved;
+}
+
 /** Shallow-merge a partial update into the stored settings. */
 export async function updateSettings(
   driver: StorageDriver,
   patch: Partial<Settings>,
 ): Promise<Settings> {
-  const current = await getSettings(driver);
-  return saveSettings(driver, { ...current, ...patch });
+  return editSettings(driver, (current) => ({ ...current, ...patch }));
 }
 
 /* =============================================================================
@@ -136,22 +174,39 @@ export async function isInWatchlist(
   return entries.some((entry) => isSameMedia(entry.ref, ref));
 }
 
-export async function addToWatchlist(
+/** Change the saved list as one step. Return null to leave it as it is. */
+async function editWatchlist(
   driver: StorageDriver,
-  item: MediaItem,
-  status: WatchlistStatus = "planned",
+  change: (entries: WatchlistEntry[]) => WatchlistEntry[] | null,
 ): Promise<WatchlistEntry[]> {
-  const entries = await getWatchlist(driver);
+  const doc = await editDocument(
+    driver,
+    STORAGE_KEYS.watchlist,
+    watchlistDocSchema,
+    EMPTY_WATCHLIST,
+    (current) => {
+      const entries = change(current.entries);
+      return entries && { version: 1 as const, entries };
+    },
+  );
+  return doc.entries;
+}
+
+const refOf = (item: MediaItem): MediaRef => ({
+  source: item.source,
+  kind: item.kind,
+  sourceId: item.sourceId,
+});
+
+function withEntry(
+  entries: WatchlistEntry[],
+  item: MediaItem,
+  status: WatchlistStatus,
+): WatchlistEntry[] {
   const now = Date.now();
-  const ref: MediaRef = {
-    source: item.source,
-    kind: item.kind,
-    sourceId: item.sourceId,
-  };
+  const ref = refOf(item);
 
-  const existing = entries.find((entry) => isSameMedia(entry.ref, ref));
-
-  const next: WatchlistEntry[] = existing
+  return entries.some((entry) => isSameMedia(entry.ref, ref))
     ? entries.map((entry) =>
         isSameMedia(entry.ref, ref)
           ? { ...entry, status, snapshot: item, updatedAt: now }
@@ -169,28 +224,23 @@ export async function addToWatchlist(
         },
         ...entries,
       ];
-
-  await writeDocument(driver, STORAGE_KEYS.watchlist, watchlistDocSchema, {
-    version: 1,
-    entries: next,
-  });
-
-  return next;
 }
 
-export async function removeFromWatchlist(
+export function addToWatchlist(
+  driver: StorageDriver,
+  item: MediaItem,
+  status: WatchlistStatus = "planned",
+): Promise<WatchlistEntry[]> {
+  return editWatchlist(driver, (entries) => withEntry(entries, item, status));
+}
+
+export function removeFromWatchlist(
   driver: StorageDriver,
   ref: MediaRef,
 ): Promise<WatchlistEntry[]> {
-  const entries = await getWatchlist(driver);
-  const next = entries.filter((entry) => !isSameMedia(entry.ref, ref));
-
-  await writeDocument(driver, STORAGE_KEYS.watchlist, watchlistDocSchema, {
-    version: 1,
-    entries: next,
-  });
-
-  return next;
+  return editWatchlist(driver, (entries) =>
+    entries.filter((entry) => !isSameMedia(entry.ref, ref)),
+  );
 }
 
 /** Add when absent, remove when present. Returns the resulting membership. */
@@ -198,20 +248,14 @@ export async function toggleWatchlist(
   driver: StorageDriver,
   item: MediaItem,
 ): Promise<{ inWatchlist: boolean; entries: WatchlistEntry[] }> {
-  const ref: MediaRef = {
-    source: item.source,
-    kind: item.kind,
-    sourceId: item.sourceId,
-  };
-
-  if (await isInWatchlist(driver, ref)) {
-    return {
-      inWatchlist: false,
-      entries: await removeFromWatchlist(driver, ref),
-    };
-  }
-
-  return { inWatchlist: true, entries: await addToWatchlist(driver, item) };
+  const ref = refOf(item);
+  let inWatchlist = false;
+  const entries = await editWatchlist(driver, (current) => {
+    const kept = current.filter((entry) => !isSameMedia(entry.ref, ref));
+    inWatchlist = kept.length === current.length;
+    return inWatchlist ? withEntry(current, item, "planned") : kept;
+  });
+  return { inWatchlist, entries };
 }
 
 /* =============================================================================
@@ -228,6 +272,20 @@ export async function getAllProgress(
     EMPTY_PROGRESS,
   );
   return doc.entries;
+}
+
+/** Change saved positions as one step. Return false to leave them as they are. */
+async function editProgress(
+  driver: StorageDriver,
+  change: (entries: Record<string, WatchProgress>) => boolean | void,
+): Promise<void> {
+  await editDocument(
+    driver,
+    STORAGE_KEYS.progress,
+    progressDocSchema,
+    EMPTY_PROGRESS,
+    (doc) => (change(doc.entries) === false ? null : doc),
+  );
 }
 
 export async function getProgress(
@@ -267,27 +325,25 @@ export async function saveProgress(
       ? Math.min(1, Math.max(0, positionSeconds / durationSeconds))
       : 0;
 
-  const entries = await getAllProgress(driver);
-  const known = entries[progressKey(ref, episodeId)];
-  const knownEpisode = input.episodeNumber ?? known?.episodeNumber;
-  const knownSeason = input.seasonNumber ?? known?.seasonNumber;
-  const entry: WatchProgress = {
-    ...(knownEpisode != null ? { episodeNumber: knownEpisode } : {}),
-    ...(knownSeason != null ? { seasonNumber: knownSeason } : {}),
-    ref,
-    episodeId,
-    positionSeconds: Math.max(0, positionSeconds),
-    durationSeconds: Math.max(0, durationSeconds),
-    percent,
-    completed: percent >= markWatchedAt,
-    updatedAt: Date.now(),
-  };
+  const key = progressKey(ref, episodeId);
+  let entry!: WatchProgress;
 
-  entries[progressKey(ref, episodeId)] = entry;
-
-  await writeDocument(driver, STORAGE_KEYS.progress, progressDocSchema, {
-    version: 1,
-    entries,
+  await editProgress(driver, (entries) => {
+    const known = entries[key];
+    const knownEpisode = input.episodeNumber ?? known?.episodeNumber;
+    const knownSeason = input.seasonNumber ?? known?.seasonNumber;
+    entry = {
+      ...(knownEpisode != null ? { episodeNumber: knownEpisode } : {}),
+      ...(knownSeason != null ? { seasonNumber: knownSeason } : {}),
+      ref,
+      episodeId,
+      positionSeconds: Math.max(0, positionSeconds),
+      durationSeconds: Math.max(0, durationSeconds),
+      percent,
+      completed: percent >= markWatchedAt,
+      updatedAt: Date.now(),
+    };
+    entries[key] = entry;
   });
 
   return entry;
@@ -298,12 +354,10 @@ export async function clearProgress(
   ref: MediaRef,
   episodeId: string | null = null,
 ): Promise<void> {
-  const entries = await getAllProgress(driver);
-  delete entries[progressKey(ref, episodeId)];
-
-  await writeDocument(driver, STORAGE_KEYS.progress, progressDocSchema, {
-    version: 1,
-    entries,
+  const key = progressKey(ref, episodeId);
+  await editProgress(driver, (entries) => {
+    if (entries[key] === undefined) return false;
+    delete entries[key];
   });
 }
 
@@ -335,20 +389,22 @@ export async function toggleBookmark(
   ref: MediaRef,
   episodeId: string | null = null,
 ): Promise<{ bookmarked: boolean; entries: Record<string, EpisodeBookmark> }> {
-  const entries = await getBookmarks(driver);
   const key = progressKey(ref, episodeId);
-  const bookmarked = entries[key] === undefined;
+  let bookmarked = false;
 
-  if (bookmarked) {
-    entries[key] = { ref, episodeId, createdAt: Date.now() };
-  } else {
-    delete entries[key];
-  }
-
-  await writeDocument(driver, STORAGE_KEYS.bookmarks, bookmarksDocSchema, {
-    version: 1,
-    entries,
-  });
+  const { entries } = await editDocument(
+    driver,
+    STORAGE_KEYS.bookmarks,
+    bookmarksDocSchema,
+    EMPTY_BOOKMARKS,
+    (doc) => {
+      bookmarked = doc.entries[key] === undefined;
+      if (bookmarked)
+        doc.entries[key] = { ref, episodeId, createdAt: Date.now() };
+      else delete doc.entries[key];
+      return doc;
+    },
+  );
 
   return { bookmarked, entries };
 }
@@ -370,45 +426,39 @@ export async function remapEpisodeKeys(
 ): Promise<{ progress: number; bookmarks: number }> {
   if (moves.length === 0) return { progress: 0, bookmarks: 0 };
 
-  const progress = await getAllProgress(driver);
-  const bookmarks = await getBookmarks(driver);
+  /** Move entries to their new keys and count them. */
+  const move = <T extends { ref: MediaRef }>(entries: Record<string, T>) => {
+    let moved = 0;
+    for (const { episodeId, from, to } of moves) {
+      const oldKey = progressKey(from, episodeId);
+      const newKey = progressKey(to, episodeId);
+      const entry = entries[oldKey];
+      if (oldKey === newKey || !entry || entries[newKey] !== undefined)
+        continue;
+      entries[newKey] = { ...entry, ref: to };
+      delete entries[oldKey];
+      moved += 1;
+    }
+    return moved;
+  };
 
   let movedProgress = 0;
   let movedBookmarks = 0;
 
-  for (const { episodeId, from, to } of moves) {
-    const oldKey = progressKey(from, episodeId);
-    const newKey = progressKey(to, episodeId);
-    if (oldKey === newKey) continue;
-
-    const entry = progress[oldKey];
-    if (entry && progress[newKey] === undefined) {
-      progress[newKey] = { ...entry, ref: to };
-      delete progress[oldKey];
-      movedProgress += 1;
-    }
-
-    const bookmark = bookmarks[oldKey];
-    if (bookmark && bookmarks[newKey] === undefined) {
-      bookmarks[newKey] = { ...bookmark, ref: to };
-      delete bookmarks[oldKey];
-      movedBookmarks += 1;
-    }
-  }
-
-  if (movedProgress > 0) {
-    await writeDocument(driver, STORAGE_KEYS.progress, progressDocSchema, {
-      version: 1,
-      entries: progress,
-    });
-  }
-
-  if (movedBookmarks > 0) {
-    await writeDocument(driver, STORAGE_KEYS.bookmarks, bookmarksDocSchema, {
-      version: 1,
-      entries: bookmarks,
-    });
-  }
+  await editProgress(driver, (entries) => {
+    movedProgress = move(entries);
+    if (movedProgress === 0) return false;
+  });
+  await editDocument(
+    driver,
+    STORAGE_KEYS.bookmarks,
+    bookmarksDocSchema,
+    EMPTY_BOOKMARKS,
+    (doc) => {
+      movedBookmarks = move(doc.entries);
+      return movedBookmarks > 0 ? doc : null;
+    },
+  );
 
   return { progress: movedProgress, bookmarks: movedBookmarks };
 }
@@ -467,29 +517,34 @@ export async function addHistoryEntry(
     completed,
   };
 
-  const entries = await getHistory(driver);
-
-  // Collapse repeat views of the same episode into a single, most-recent row.
-  const deduped = entries.filter(
-    (existing) =>
-      !(isSameMedia(existing.ref, ref) && existing.episodeId === episodeId),
+  const doc = await editDocument(
+    driver,
+    STORAGE_KEYS.history,
+    historyDocSchema,
+    EMPTY_HISTORY,
+    ({ entries }) => {
+      // Collapse repeat views of the same episode into a single, most-recent row.
+      const deduped = entries.filter(
+        (existing) =>
+          !(isSameMedia(existing.ref, ref) && existing.episodeId === episodeId),
+      );
+      return {
+        version: 1 as const,
+        entries: [entry, ...deduped].slice(0, MAX_HISTORY_ENTRIES),
+      };
+    },
   );
-
-  const next = [entry, ...deduped].slice(0, MAX_HISTORY_ENTRIES);
-
-  await writeDocument(driver, STORAGE_KEYS.history, historyDocSchema, {
-    version: 1,
-    entries: next,
-  });
-
-  return next;
+  return doc.entries;
 }
 
 export async function clearHistory(driver: StorageDriver): Promise<void> {
-  await writeDocument(driver, STORAGE_KEYS.history, historyDocSchema, {
-    version: 1,
-    entries: [],
-  });
+  await editDocument(
+    driver,
+    STORAGE_KEYS.history,
+    historyDocSchema,
+    EMPTY_HISTORY,
+    () => EMPTY_HISTORY,
+  );
 }
 
 /* =============================================================================
@@ -508,15 +563,22 @@ export async function getLocalFiles(
   return doc.files;
 }
 
-export async function saveLocalFiles(
+/**
+ * Change the local library as one step.
+ *
+ * Scans, matching and thumbnails all run for a long time. Each does its slow
+ * work first and then applies only its own result to the list as it is now.
+ */
+export async function editLocalFiles(
   driver: StorageDriver,
-  files: LocalMediaFile[],
+  change: (files: LocalMediaFile[]) => LocalMediaFile[],
 ): Promise<LocalMediaFile[]> {
-  const doc = await writeDocument(
+  const doc = await editDocument(
     driver,
     STORAGE_KEYS.localLibrary,
     localLibraryDocSchema,
-    { version: 1, files },
+    EMPTY_LIBRARY,
+    ({ files }) => ({ version: 1 as const, files: change(files) }),
   );
   return doc.files;
 }
@@ -544,39 +606,35 @@ export async function addRecentSearch(
   const trimmed = query.trim();
   if (trimmed.length === 0) return getRecentSearches(driver);
 
-  const entries = await getRecentSearches(driver);
-  const deduped = entries.filter(
-    (entry) => entry.query.toLowerCase() !== trimmed.toLowerCase(),
-  );
-
-  const next = [{ query: trimmed, searchedAt: Date.now() }, ...deduped].slice(
-    0,
-    MAX_RECENT_SEARCHES,
-  );
-
-  await writeDocument(
+  const doc = await editDocument(
     driver,
     STORAGE_KEYS.recentSearches,
     recentSearchesDocSchema,
-    {
-      version: 1,
-      entries: next,
+    EMPTY_SEARCHES,
+    ({ entries }) => {
+      const deduped = entries.filter(
+        (entry) => entry.query.toLowerCase() !== trimmed.toLowerCase(),
+      );
+      return {
+        version: 1 as const,
+        entries: [{ query: trimmed, searchedAt: Date.now() }, ...deduped].slice(
+          0,
+          MAX_RECENT_SEARCHES,
+        ),
+      };
     },
   );
-
-  return next;
+  return doc.entries;
 }
 
 export async function clearRecentSearches(
   driver: StorageDriver,
 ): Promise<void> {
-  await writeDocument(
+  await editDocument(
     driver,
     STORAGE_KEYS.recentSearches,
     recentSearchesDocSchema,
-    {
-      version: 1,
-      entries: [],
-    },
+    EMPTY_SEARCHES,
+    () => EMPTY_SEARCHES,
   );
 }

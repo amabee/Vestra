@@ -1,5 +1,5 @@
 import type { ProviderRegistry } from "@vestra/provider-sdk";
-import { getLocalFiles, saveLocalFiles, type StorageDriver } from "@vestra/storage";
+import { editLocalFiles, getLocalFiles, type StorageDriver } from "@vestra/storage";
 import type { LocalMediaFile, MediaItem, MediaRef } from "@vestra/types";
 
 import { normaliseTitle } from "./filename";
@@ -198,7 +198,8 @@ export async function matchLibrary(
 
   let matched = 0;
 
-  const updated = files.map((file) => {
+  // Searching takes a while, so matches go onto the list as it is now.
+  const saved = await editLocalFiles(driver, (current) => current.map((file) => {
     if (!file.parsedTitle) return file;
     if (!force && file.matchedRef !== null) return file;
 
@@ -207,9 +208,7 @@ export async function matchLibrary(
 
     matched += 1;
     return { ...file, matchedRef: ref };
-  });
-
-  const saved = await saveLocalFiles(driver, updated);
+  }));
 
   return {
     matched,

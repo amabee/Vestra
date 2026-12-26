@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 
-import { getSettings, saveSettings, type StorageDriver } from "@vestra/storage";
+import { editSettings, getSettings, type StorageDriver } from "@vestra/storage";
 import type { LocalFolder, Torrent } from "@vestra/types";
 
 import { scanLibrary } from "./scanner";
@@ -84,6 +84,7 @@ export async function importCompletedDownloads(
   const errors: string[] = [];
   const existingFolders = [...settings.library.folders];
   const addedFolders: string[] = [];
+  const newFolders: LocalFolder[] = [];
   let unreachable = 0;
 
   for (const torrent of completed) {
@@ -109,6 +110,7 @@ export async function importCompletedDownloads(
     };
 
     existingFolders.push(next);
+    newFolders.push(next);
     addedFolders.push(folder);
   }
 
@@ -130,11 +132,19 @@ export async function importCompletedDownloads(
     };
   }
 
-  const updated = {
-    ...settings,
-    library: { ...settings.library, folders: existingFolders },
-  };
-  await saveSettings(driver, updated);
+  // Only the new folders are added, so a setting changed since is kept.
+  const updated = await editSettings(driver, (current) => ({
+    ...current,
+    library: {
+      ...current.library,
+      folders: [
+        ...current.library.folders,
+        ...newFolders.filter(
+          (folder) => !current.library.folders.some((row) => row.id === folder.id),
+        ),
+      ],
+    },
+  }));
 
   const scan = await scanLibrary(driver, updated.library);
 

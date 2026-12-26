@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { STORAGE_KEYS } from "@vestra/config/constants";
 import { extensionTypeSchema } from "@vestra/provider-sdk";
-import { readDocument, writeDocument, type StorageDriver } from "@vestra/storage";
+import { editDocument, readDocument, type StorageDriver } from "@vestra/storage";
 import { z } from "zod";
 
 import { extensionManifestSchema, extensionPermissionSchema } from "./manifest";
@@ -79,6 +79,26 @@ export async function getInstalled(
   return installed.find((record) => record.id === id) ?? null;
 }
 
+/** Change the installed records as one step. */
+async function editInstalled(
+  driver: StorageDriver,
+  change: (records: InstalledExtension[]) => InstalledExtension[],
+): Promise<InstalledExtension[]> {
+  const doc = await editDocument(
+    driver,
+    STORAGE_KEYS.extensions,
+    extensionsDocSchema,
+    EMPTY_DOC,
+    ({ installed }) => ({
+      version: 1 as const,
+      installed: change(installed as InstalledExtension[]).map((row) =>
+        installedExtensionSchema.parse(row),
+      ),
+    }),
+  );
+  return doc.installed as InstalledExtension[];
+}
+
 /** Write a record and its code. Replaces any existing record with the same id. */
 export async function saveInstalled(
   driver: StorageDriver,
@@ -92,36 +112,30 @@ export async function saveInstalled(
 
   await driver.write(sourceKey(record.integrity), { source });
 
-  const existing = await listInstalled(driver);
-  const installed = [...existing.filter((entry) => entry.id !== record.id), record];
-
-  const saved = await writeDocument(driver, STORAGE_KEYS.extensions, extensionsDocSchema, {
-    version: 1,
-    installed: installed.map(row => installedExtensionSchema.parse(row)),
-  });
-
-  return saved.installed as InstalledExtension[];
+  return editInstalled(driver, (existing) => [
+    ...existing.filter((entry) => entry.id !== record.id),
+    record,
+  ]);
 }
 
 export async function removeInstalled(
   driver: StorageDriver,
   id: string,
 ): Promise<InstalledExtension[]> {
-  const existing = await listInstalled(driver);
-  const target = existing.find((record) => record.id === id);
-  const installed = existing.filter((record) => record.id !== id);
-
-  // Only drop the code when nothing else references that hash.
-  if (target && !installed.some((record) => record.integrity === target.integrity)) {
-    await driver.remove(sourceKey(target.integrity)).catch(() => undefined);
-  }
-
-  const saved = await writeDocument(driver, STORAGE_KEYS.extensions, extensionsDocSchema, {
-    version: 1,
-    installed: installed.map(row => installedExtensionSchema.parse(row)),
+  let target: InstalledExtension | undefined;
+  const installed = await editInstalled(driver, (existing) => {
+    target = existing.find((record) => record.id === id);
+    return existing.filter((record) => record.id !== id);
   });
 
-  return saved.installed as InstalledExtension[];
+  // Only drop the code when nothing else references that hash, and only once
+  // the record is gone: a failed save must leave a working extension behind.
+  const integrity = target?.integrity;
+  if (integrity && !installed.some((record) => record.integrity === integrity)) {
+    await driver.remove(sourceKey(integrity)).catch(() => undefined);
+  }
+
+  return installed;
 }
 
 /**
@@ -156,14 +170,10 @@ export async function setInstalledEnabled(
   id: string,
   enabled: boolean,
 ): Promise<void> {
-  const installed = await listInstalled(driver);
-  if (!installed.some((row) => row.id === id))
-    throw new Error("This extension is no longer installed.");
-  await writeDocument(driver, STORAGE_KEYS.extensions, extensionsDocSchema, {
-    version: 1,
-    installed: installed.map((row) =>
-      installedExtensionSchema.parse(row.id === id ? { ...row, enabled } : row),
-    ),
+  await editInstalled(driver, (installed) => {
+    if (!installed.some((row) => row.id === id))
+      throw new Error("This extension is no longer installed.");
+    return installed.map((row) => (row.id === id ? { ...row, enabled } : row));
   });
 }
 
@@ -173,23 +183,17 @@ export async function markDrift(
   id: string,
   drifted: boolean,
 ): Promise<InstalledExtension[]> {
-  const existing = await listInstalled(driver);
   const now = new Date().toISOString();
 
-  const installed = existing.map((record) =>
-    record.id === id
-      ? {
-          ...record,
-          lastVerifiedAt: now,
-          driftDetectedAt: drifted ? now : record.driftDetectedAt,
-        }
-      : record,
+  return editInstalled(driver, (existing) =>
+    existing.map((record) =>
+      record.id === id
+        ? {
+            ...record,
+            lastVerifiedAt: now,
+            driftDetectedAt: drifted ? now : record.driftDetectedAt,
+          }
+        : record,
+    ),
   );
-
-  const saved = await writeDocument(driver, STORAGE_KEYS.extensions, extensionsDocSchema, {
-    version: 1,
-    installed: installed.map(row => installedExtensionSchema.parse(row)),
-  });
-
-  return saved.installed as InstalledExtension[];
 }

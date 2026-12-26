@@ -3,8 +3,7 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  getLocalFiles,
-  saveLocalFiles,
+  editLocalFiles,
   type StorageDriver,
 } from "@vestra/storage";
 import type { LibrarySettings, LocalMediaFile } from "@vestra/types";
@@ -112,9 +111,6 @@ async function performLibraryScan(
   settings: LibrarySettings,
 ): Promise<ScanResult> {
   const extensions = settings.videoExtensions.map((ext) => ext.toLowerCase());
-  const existing = await getLocalFiles(driver);
-  const existingById = new Map(existing.map((file) => [file.id, file]));
-
   const state: WalkState = { found: [], errors: [] };
 
   for (const folder of settings.folders) {
@@ -137,12 +133,11 @@ async function performLibraryScan(
   }
 
   const now = Date.now();
-  const files: LocalMediaFile[] = [];
+  const found: LocalMediaFile[] = [];
   let added = 0;
 
   for (const absolutePath of state.found) {
     const id = fileId(absolutePath);
-    const previous = existingById.get(id);
 
     let stats;
     try {
@@ -160,33 +155,51 @@ async function performLibraryScan(
     const fileName = path.basename(absolutePath);
     const parsed = parseMediaFilename(fileName);
 
-    if (!previous) added += 1;
-
-    files.push({
+    found.push({
       id,
       path: absolutePath,
       fileName,
       extension: path.extname(fileName).replace(".", "").toLowerCase(),
       sizeBytes: size,
       modifiedAt,
-      // Preserve first-seen time so "Recently Added" stays meaningful.
-      addedAt: previous?.addedAt ?? now,
-      durationSeconds: previous?.durationSeconds ?? null,
-      thumbnailPath: previous?.thumbnailPath ?? null,
+      addedAt: now,
+      durationSeconds: null,
+      thumbnailPath: null,
       parsedTitle: parsed.title,
       parsedSeason: parsed.season,
       parsedEpisode: parsed.episode,
       parsedYear: parsed.year,
-      // Keep an existing match; re-matching is a separate, explicit step.
-      matchedRef: previous?.matchedRef ?? null,
+      matchedRef: null,
     });
   }
 
   // A scan is discovery, never an implicit delete operation. Offline roots,
   // changed directories and scan limits must not erase an existing library.
-  const foundIds = new Set(files.map((file) => file.id));
-  files.push(...existing.filter((file) => !foundIds.has(file.id)));
-  const saved = await saveLocalFiles(driver, files);
+  // Walking the folders takes a while, so the result is merged into the list as
+  // it is now: a match or thumbnail saved in the meantime must survive.
+  const foundIds = new Set(found.map((file) => file.id));
+  const saved = await editLocalFiles(driver, (existing) => {
+    const existingById = new Map(existing.map((file) => [file.id, file]));
+    return [
+      ...found.map((file) => {
+        const previous = existingById.get(file.id);
+        if (!previous) {
+          added += 1;
+          return file;
+        }
+        return {
+          ...file,
+          // Preserve first-seen time so "Recently Added" stays meaningful.
+          addedAt: previous.addedAt,
+          durationSeconds: previous.durationSeconds,
+          thumbnailPath: previous.thumbnailPath,
+          // Keep an existing match; re-matching is a separate, explicit step.
+          matchedRef: previous.matchedRef,
+        };
+      }),
+      ...existing.filter((file) => !foundIds.has(file.id)),
+    ];
+  });
 
   return {
     files: saved,

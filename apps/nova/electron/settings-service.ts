@@ -1,5 +1,5 @@
 import { settingsPatchSchema, type Settings } from "@vestra/types";
-import { getSettings, saveSettings, type StorageDriver } from "@vestra/storage";
+import { editSettings, type StorageDriver } from "@vestra/storage";
 /** One queue for patches and trusted folder mutations, including broadcasts. */
 export function createSettingsPatcher(
   driver: StorageDriver,
@@ -10,10 +10,7 @@ export function createSettingsPatcher(
     apply: (current: Settings) => Settings,
   ): Promise<Settings> => {
     const result = queue.then(async () => {
-      const saved = await saveSettings(
-        driver,
-        apply(await getSettings(driver)),
-      );
+      const saved = await editSettings(driver, apply);
       changed(saved);
       return saved;
     });
