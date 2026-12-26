@@ -52,6 +52,10 @@
   outline: 0;
   padding: 0.3rem 0;
 }
+/* The line under the field already shows focus. */
+.anime-command .anime-command-input input:focus-visible {
+  outline: none;
+}
 .anime-command [role="listbox"] {
   padding: 0.4rem;
 }

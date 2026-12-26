@@ -100,7 +100,7 @@ export function ProfileMenu({
                   : "Could not complete the account request. Please try again.")}
           </p>
         )}
-        <div className="grid gap-2">
+        <div className="grid gap-1">
           {!value?.connected && (
             <button
               className="btn btn-primary btn-sm"

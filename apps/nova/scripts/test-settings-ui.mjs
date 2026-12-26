@@ -37,8 +37,15 @@ try {
   const { readFile } = await import("node:fs/promises");
   const renderer = join(nova, "dist-renderer");
   const entry = await readFile(join(renderer, "index.html"), "utf8");
-  const styleLinks = [...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)]
-    .map(([, href]) => '<link rel="stylesheet" href="' + pathToFileURL(join(renderer, href)).href + '">')
+  const styleLinks = [
+    ...entry.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g),
+  ]
+    .map(
+      ([, href]) =>
+        '<link rel="stylesheet" href="' +
+        pathToFileURL(join(renderer, href)).href +
+        '">',
+    )
     .join("");
   if (!styleLinks) throw Error("No built renderer stylesheets found.");
   await writeFile(
@@ -108,6 +115,9 @@ try {
  await section('Updates');await wait("document.querySelector('#app-updates')");
  await section('Appearance');await wait("document.querySelector('[role=group][aria-label=Theme]')");
  assert.equal(await run("!!document.querySelector('[aria-label=\"Navigation layout\"]')"),false,'The top menu is the only navigation');
+ const background=async color=>{await run("var hex=document.querySelector('[aria-label=\"Background color hex\"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(hex,"+JSON.stringify(color)+");hex.dispatchEvent(new Event('input',{bubbles:true}))");};
+ await background('#1b2a3a');await wait("document.documentElement.dataset.colorMode==='dark'");assert.equal(await run('fixture.settings.appearance.theme'),'light','A dark background turns the ink light without changing the theme');
+ await background('#dfeadf');await wait("document.documentElement.dataset.colorMode==='light'");
  await run("[...document.querySelectorAll('button')].find(b=>b.textContent==='Reset appearance').click()");await wait("document.documentElement.dataset.colorMode==='dark'");
  if(process.env.VESTRA_SETTINGS_SCREENSHOT){const fs=require('node:fs'),path=require('node:path');fs.mkdirSync(path.dirname(process.env.VESTRA_SETTINGS_SCREENSHOT),{recursive:true});for(const width of [1280,700]){win.setContentSize(width,900);await new Promise(r=>setTimeout(r,350));fs.writeFileSync(process.env.VESTRA_SETTINGS_SCREENSHOT+'-'+width+'.png',(await win.webContents.capturePage()).toPNG());}}
 

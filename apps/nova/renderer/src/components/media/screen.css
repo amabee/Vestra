@@ -71,7 +71,7 @@
   margin-bottom: 1.5rem;
   padding: 1rem 1.15rem;
   border-radius: 0.75rem;
-  background: var(--color-base-200);
+  background: var(--cine-raised);
 }
 .screen-notice-icon {
   flex: none;

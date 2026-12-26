@@ -416,6 +416,12 @@
   color: var(--color-warning);
 }
 
+/* A light page lifts its panels instead of shading them. */
+:root[data-color-mode="light"] .ui-panel:not(.ui-loading) {
+  background: var(--cine-raised);
+  box-shadow: var(--cine-sheet);
+}
+
 /* Tabs --------------------------------------------------------------------- */
 
 .ui-tabs {
@@ -445,7 +451,6 @@
 .ui-tabs span {
   margin-inline-start: 0.45rem;
   font-size: 0.8125rem;
-  opacity: 0.8;
 }
 .cine-page .ui-tabs button:focus-visible {
   outline-offset: -2px;
@@ -500,7 +505,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 1.25rem;
-  background: var(--color-base-200);
+  background: var(--cine-raised);
   color: var(--color-base-content);
   box-shadow:
     0 30px 90px #000a,
@@ -513,6 +518,9 @@
 }
 .ui-dialog::backdrop {
   background: #0009;
+}
+:root[data-color-mode="light"] .ui-dialog::backdrop {
+  background: #2b201461;
 }
 :root[data-glass="on"] .ui-dialog::backdrop {
   backdrop-filter: blur(6px);

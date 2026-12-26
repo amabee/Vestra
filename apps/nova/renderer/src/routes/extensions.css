@@ -106,7 +106,7 @@ main:has(> .extensions-page) {
   margin-inline-start: 0.6rem;
 }
 .extension-row[data-off] .extension-art {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 .extension-row[data-off] h4 {
   color: var(--cine-quiet);

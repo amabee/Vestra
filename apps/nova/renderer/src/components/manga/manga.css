@@ -25,7 +25,15 @@
   width: clamp(3.5rem, 5vw, 5rem);
   aspect-ratio: 2 / 3;
 }
-.manga-page .anime-switcher .manga-blank small {
+.manga-page .anime-switcher /* Away from artwork, a missing cover belongs to the page. */
+:root[data-color-mode="light"] .manga-blank:not(.cine-hero *) {
+  background: linear-gradient(150deg, #ece6dd, #dcd4c8);
+  color: var(--cine-quiet);
+}
+:root[data-color-mode="light"] .manga-blank:not(.cine-hero *) strong {
+  color: var(--color-base-content);
+}
+.manga-blank small {
   display: none;
 }
 
@@ -230,6 +238,7 @@
 }
 :root[data-color-mode="light"] .manga-chapter[data-current] {
   background: #1d1c1a;
+  box-shadow: var(--cine-lift);
   color: #fff;
 }
 .manga-chapter[data-current] :is(.manga-info__chapter > span, .cine-tool) {

@@ -13,8 +13,19 @@
   --cine-quiet: color-mix(in srgb, var(--color-base-content) 70%, transparent);
   --cine-tile: color-mix(in srgb, var(--color-base-content) 7%, transparent);
   --cine-edge: color-mix(in srgb, var(--color-base-content) 9%, transparent);
+  /* Anything that sits above the page: panels, menus, dialogs, notices. */
+  --cine-raised: var(--color-base-200);
+  --cine-lift: 0 20px 50px #0008;
   --cine-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --cine-fill: #fff;
+}
+/* On a light page, depth comes from white surfaces and soft warm shadows. */
+:root[data-color-mode="light"] {
+  --cine-raised: color-mix(in srgb, var(--color-base-100) 22%, #fff);
+  --cine-lift: 0 1px 3px #3a2c1a1a, 0 18px 46px #3a2c1a2b;
+  --cine-sheet:
+    0 0 0 1px color-mix(in srgb, var(--color-base-content) 6%, transparent),
+    0 1px 2px #3a2c1a0f, 0 10px 28px #3a2c1a0d;
 }
 :root[data-accent]:not([data-accent="vestra"]) {
   --cine-fill: var(--color-primary);
@@ -48,6 +59,7 @@
 }
 .nova-shell:has(main .cine-hero):not([data-scrolled="true"]) .cine-top {
   --bar-ink: var(--cine-on-art);
+  --bar-paper: #161616;
 }
 .nova-shell[data-scrolled="true"] .cine-top {
   background: var(--color-base-100);
@@ -119,7 +131,7 @@
   border-radius: 50%;
   object-fit: cover;
   background: var(--bar-ink);
-  color: var(--color-base-100);
+  color: var(--bar-paper, var(--color-base-100));
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -294,6 +306,7 @@
 /* A light page cannot catch fading artwork without losing the white title, so
    the picture ends in shade instead. */
 :root[data-color-mode="light"] .cine-hero-art {
+  border-radius: 0 0 1.75rem 1.75rem;
   mask-image: none;
 }
 :root[data-color-mode="light"] .cine-hero-art::after {
@@ -303,7 +316,8 @@
     linear-gradient(75deg, #000c, #0006 38%, transparent 62%);
 }
 :root[data-color-mode="light"] .cine-ambient {
-  display: none;
+  opacity: 0.14;
+  filter: blur(90px) saturate(1.5) brightness(1.3);
 }
 
 /* "Media screen blurred background": the artwork stays behind the whole page. */
@@ -545,7 +559,7 @@ a.cine-pill:not(:has(svg)) {
   align-items: baseline;
   padding: 0.9rem 1.15rem;
   border-radius: 0.75rem;
-  background: var(--color-base-200);
+  background: var(--cine-raised);
   font-size: 0.9375rem;
 }
 
@@ -788,13 +802,13 @@ a.cine-pill:not(:has(svg)) {
   padding: 0.4rem;
   border: 0;
   border-radius: 0.9rem;
-  background: var(--color-base-200);
+  background: var(--cine-raised);
   color: var(--color-base-content);
   font: 500 0.9rem/1.4 var(--font-sans);
   text-shadow: none;
   box-shadow:
     0 0 0 1px var(--cine-edge),
-    0 20px 50px #0008;
+    var(--cine-lift);
   -webkit-app-region: no-drag;
 }
 .cine-menu.cine-profile {
@@ -847,6 +861,22 @@ a.cine-pill:not(:has(svg)) {
   margin-top: 0.4rem;
   padding: 0.85rem 0.75rem 0.5rem;
   border-top: 1px solid var(--cine-edge);
+}
+/* The account's own links line up with the destinations above them. */
+.cine-profile-account .btn-ghost {
+  justify-content: flex-start;
+  width: calc(100% + 1.5rem);
+  min-height: 2.4rem;
+  height: auto;
+  margin-inline: -0.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 0;
+  border-radius: 0.6rem;
+  font: inherit;
+  text-align: start;
+}
+.cine-profile-account .btn-ghost:hover:not(:disabled) {
+  background: var(--cine-tile);
 }
 
 /* Anime details ----------------------------------------------------------- */
@@ -1128,6 +1158,7 @@ a.cine-pill:not(:has(svg)) {
 }
 :root[data-color-mode="light"] .cine-episode[data-next] {
   background: #1d1c1a;
+  box-shadow: var(--cine-lift);
   color: #fff;
 }
 .cine-episode[data-next]:has(progress) .cine-episode-play,
@@ -1311,4 +1342,36 @@ a.cine-pill:not(:has(svg)) {
 }
 :root[data-motion="reduced"] .cine-pic:hover {
   transform: none;
+}
+
+/* Light theme --------------------------------------------------------------- */
+
+:root[data-color-mode="light"]
+  :is(.cine-notice, .cine-episode, .manga-chapter):not(
+    [data-next],
+    [data-current],
+    [data-state="watched"]
+  ) {
+  background: var(--cine-raised);
+  box-shadow: var(--cine-sheet);
+}
+:root[data-color-mode="light"]
+  :is(.cine-episode, .manga-chapter):not([data-next], [data-current]):hover {
+  background: color-mix(in srgb, var(--color-base-content) 9%, #fff);
+}
+:root[data-color-mode="light"]
+  :is(.cine-page, .cine-menu)
+  :is(select, input[type="search"]):not(
+    .anime-bar *,
+    .anime-hub-search *,
+    .ui-search *
+  ) {
+  background-color: color-mix(
+    in srgb,
+    var(--color-base-content) 8%,
+    transparent
+  );
+}
+:root[data-color-mode="light"] :is(.cine-page, .cine-menu) option {
+  background: var(--cine-raised);
 }
