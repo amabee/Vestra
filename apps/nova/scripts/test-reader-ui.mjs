@@ -111,7 +111,7 @@ try {
   await writeFile(
     join(scratch, "index.html"),
     `<!doctype html><html data-theme="vestra-dark"><head><style>${css}</style></head><body style="margin:0;height:100vh"><div id="root"></div><script>
-    window.readerFixture = { calls: [], saves: [], fail: true, exited:false, bridge: {plugins:{list:async()=>[{id:'vestra-manga-credits',panels:[{id:'staff',title:'Manga credits',context:'anilist-manga'}]},{id:'vestra-voice-cast',panels:[{id:'cast',title:'Voice cast',context:'anilist-anime'}]}],panel:async(id,panel,animeId,mangaId)=>{readerFixture.toolRequest={id,panel,animeId,mangaId};return {title:'Manga credits',items:[{id:'creator',title:'Fixture Artist'}],actions:[]};}},continueShelf:{list:async()=>structuredClone(readerFixture.dismissed??{}),dismiss:async target=>{if(readerFixture.dismissFailure)throw Error('Fixture dismissal failed');readerFixture.dismissed??={};readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(readerFixture.dismissed);},restore:async target=>{delete readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(readerFixture.dismissed);}}, settings:{get:async()=>{if(readerFixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(window.readerFixture.defaults);}}, manga: {
+    window.readerFixture = { calls: [], saves: [], fail: true, exited:false, bridge: {plugins:{list:async()=>[{id:'vestra-manga-credits',panels:[{id:'staff',title:'Manga credits',context:'anilist-manga'}]},{id:'vestra-voice-cast',panels:[{id:'cast',title:'Voice cast',context:'anilist-anime'}]}],panel:async(id,panel,animeId,mangaId)=>{readerFixture.toolRequest={id,panel,animeId,mangaId};return {title:'Manga credits',items:[{id:'creator',title:'Fixture Artist'}],actions:[]};}},continueShelf:{list:async()=>structuredClone(readerFixture.dismissed??{}),dismiss:async target=>{if(readerFixture.dismissFailure)throw Error('Fixture dismissal failed');readerFixture.dismissed??={};readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])]=Date.now();return structuredClone(readerFixture.dismissed);},restore:async target=>{delete readerFixture.dismissed[JSON.stringify(target.kind==='anime'?['anime',target.ref.source+':anime:'+target.ref.sourceId]:['manga',target.source,target.book])];return structuredClone(readerFixture.dismissed);}}, settings:{get:async()=>{if(readerFixture.settingsFail)throw Error("Fixture settings unavailable");return structuredClone(window.readerFixture.defaults);}}, window:{setFullscreen:async value=>{(readerFixture.fullscreen??=[]).push(value);return value},isFullscreen:async()=>readerFixture.fullscreen?.at(-1)??false}, manga: {
       bookmarks: async () => window.readerFixture.saved??[],
       bookmark: async (kind,source,id,saved) => {const f=window.readerFixture;f.saved??=[];f.saved=f.saved.filter(entry=>!(entry.kind===kind&&entry.source===source&&entry.book.id===id));if(saved)f.saved.push({kind,source,book:{id,title:kind==='catalogue'?(id==='102'?'Popular Korean Tale':'Popular Adventure'):'A Quiet Journey',cover:kind==='catalogue'?'catalogue-'+id:'fixture-cover-0'},savedAt:'2026-10-30T00:00:00Z'});},
       book: async (_p,id,title) => ({id,title:title||'A Quiet Journey',cover:'fixture-cover-0'}),
@@ -173,6 +173,8 @@ try {
         await until('document.body.textContent.includes("Fixture image failure")');
         await pause(400);
         assert.equal(await run('window.readerFixture.saves.some(s=>s.page===5)'),false);
+        assert.deepEqual(await run('(()=>{const r=document.querySelector("section[aria-label^=Manga]").getBoundingClientRect();return [r.top,r.left,r.right===innerWidth,r.bottom===innerHeight]})()'),[0,0,true,true]);
+        assert.equal(await run('document.querySelectorAll("section[aria-label^=Manga] .cine-window button").length'),3);
         await run('window.readerFixture.fail=false;[...document.querySelectorAll("button")].find(e=>e.textContent==="Retry image").click()');
         await until('window.readerFixture.saves.some(s=>s.page===5)');
         console.log('PASS slider jumps, failed images do not advance progress, and retry resumes saving');
@@ -203,10 +205,16 @@ try {
         await until('document.querySelectorAll("[data-page]")[29].querySelector("img")?.complete');
         assert.ok(await run('document.querySelector("[aria-label^=Vertical]").getBoundingClientRect().top-document.querySelectorAll("[data-page]")[29].getBoundingClientRect().top>100'));
         console.log('PASS keyboard scrolling interrupts a pending image jump instead of snapping back');
-        await key('s');
-        await until('document.querySelector("aside[aria-label^=Reader]")');
+        await key('f');
+        await until('!!document.querySelector("button[aria-label^=Exit]") && !document.querySelector("section[aria-label^=Manga] .cine-window")');
         await key('Escape');
-        await until('!document.querySelector("aside[aria-label^=Reader]")');
+        await until('!!document.querySelector("button[aria-label=Fullscreen]")');
+        assert.deepEqual(await run('window.readerFixture.fullscreen'),[true,false]);
+        console.log('PASS F fills the screen and Escape returns to the window');
+        await key('s');
+        await until('document.querySelector("[data-player-panel][aria-label^=Reader]")');
+        await key('Escape');
+        await until('!document.querySelector("[data-player-panel][aria-label^=Reader]")');
         const clickPage=()=>run('(()=>{const e=document.querySelector("[data-reader-canvas]");e.dispatchEvent(new PointerEvent("pointerdown",{clientX:100,clientY:150,bubbles:true}));e.dispatchEvent(new MouseEvent("click",{detail:1,clientX:100,clientY:150,bubbles:true}));})()');
         const canvasHeight=await run('document.querySelector("[data-reader-canvas]").clientHeight');
         await clickPage();
@@ -227,7 +235,7 @@ try {
         assert.ok(await run('document.querySelector("#reader-chapters").getBoundingClientRect().bottom < document.querySelector("[data-reader-actions]").getBoundingClientRect().top'));
         if(process.env.VESTRA_READER_SCREENSHOT) require('node:fs').writeFileSync(process.env.VESTRA_READER_SCREENSHOT,(await win.webContents.capturePage()).toPNG());
         await key('Escape');
-        console.log('PASS centered title/pagination, icon controls and bottom-right upward chapter menu');
+        console.log('PASS the reader fills the window with centered title/pagination, icon controls and an upward chapter menu');
         const savedBefore=await run('JSON.stringify(window.readerFixture.saves)');
         await run('(()=>{const e=document.querySelector("input[aria-label^=Reading]"),r=e.getBoundingClientRect();e.dispatchEvent(new PointerEvent("pointermove",{pointerType:"mouse",clientX:r.left+r.width/2,bubbles:true}));})()');
         await until('document.querySelector("[role=tooltip] img")?.complete');
@@ -239,10 +247,24 @@ try {
         await until('document.body.textContent.includes("Fixture b") && !document.querySelector("[aria-label^=Vertical]")');
         await until('document.body.textContent.includes("Try Webtoon mode?")');
         await key('s');
-        await until('document.querySelector("aside[aria-label^=Reader]")');
-        await run('window.readerFixture.settingsBefore=document.querySelector("aside[aria-label^=Reader]");document.querySelector("select").dispatchEvent(new KeyboardEvent("keydown",{key:"s",bubbles:true,cancelable:true}))');
-        assert.equal(await run('!!document.querySelector("aside[aria-label^=Reader]")'),true);
+        await until('document.querySelector("[data-player-panel][aria-label^=Reader]")');
+        await run('window.readerFixture.settingsBefore=document.querySelector("[data-player-panel][aria-label^=Reader]");document.querySelector("input[aria-label$=zoom]").dispatchEvent(new KeyboardEvent("keydown",{key:"s",bubbles:true,cancelable:true}))');
+        assert.equal(await run('!!document.querySelector("[data-player-panel][aria-label^=Reader]")'),true);
+        const choose=(label)=>run('[...document.querySelectorAll("[data-player-panel] button")].find(e=>e.textContent.trim()==='+JSON.stringify(label)+').click()');
+        const saved=(name)=>run('JSON.parse(localStorage.getItem('+JSON.stringify('vestra-manga-reader-v1:'+JSON.stringify(['fixture','b']))+'))['+JSON.stringify(name)+']');
+        for (const [label,name,value] of [['Double page','layout','double'],['Right to left','direction','rtl'],['Whole page','fit','page']]) {
+          await choose(label);await pause(100);
+          assert.equal(await saved(name),value);
+        }
+        assert.equal(await run('getComputedStyle(document.querySelector("[data-reader-pagination]")).flexDirection'),'row-reverse');
         await key('Escape');
+        await until('!document.querySelector("[data-player-panel][aria-label^=Reader]")');
+        console.log('PASS layout, direction and fit choices apply and are remembered');
+        await key('End');
+        await until('[...document.querySelectorAll("[data-reader-pagination] button")].some(e=>e.textContent.trim()==="Next chapter")');
+        await run('[...document.querySelectorAll("[data-reader-pagination] button")].find(e=>e.textContent.trim()==="Next chapter").click()');
+        await until('document.querySelector("[data-reader-title]").nextElementSibling.textContent==="Chapter 2"');
+        console.log('PASS the last page offers the next chapter');
         console.log('PASS tall images recommend Webtoon and editable settings retain their keys');
         await run('window.readerFixture.choose("a")');
         await until('document.querySelector("[aria-label^=Vertical]")');
@@ -271,6 +293,8 @@ try {
         await until('document.querySelector("input[aria-label^=Reading]")?.value==="14"');
         assert.equal(await run('!!document.querySelector("[data-manga-details]")'),false);
         const pageLoads=await run('readerFixture.pageLoads');
+        await key('s');
+        await until('document.querySelector("[data-player-panel][aria-label^=Reader]")');
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent==="Refresh chapter").click()');
         await until('readerFixture.pageLoads>'+pageLoads+' && document.querySelector("input[aria-label^=Reading]")?.value==="14"');
         await run('[...document.querySelectorAll("button")].find(e=>e.textContent.includes("Manga")).click()');
@@ -518,7 +542,7 @@ try {
         await win.webContents.capturePage().then(i=>require('node:fs').writeFileSync(${JSON.stringify(join(nova, "release/screenshots/reader-locked-visible.png"))},i.toPNG()));
         await run('[...document.querySelectorAll("[data-reader-notice] button")].find(e=>e.textContent.trim()==="Choose chapter").click()');
         await until('document.getElementById("reader-chapters")');
-        await run('document.querySelector("#reader-chapters button[aria-label^=Close]").click()');
+        await run('document.querySelector("#reader-chapters button[aria-label=Done]").click()');
 
         await run('readerFixture.pageFailure=false;[...document.querySelectorAll("[data-reader-notice] button")].find(e=>e.textContent.trim()==="Retry").click()');
         await until('document.querySelector("img[alt^=Page]")?.naturalHeight>0');

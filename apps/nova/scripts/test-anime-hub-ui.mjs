@@ -196,7 +196,7 @@ try {
  console.log('PASS Movies and TV can be removed or restored independently without changing playback progress');
  await until(button('Continue reading Fixture Manga'));await run(button('Continue reading Fixture Manga')+'.click()');
  await until('fixture.readerChapter==="two" && document.querySelector("input[aria-label^=Reading]")?.value==="7"');
- await run('[...document.querySelectorAll("button")].find(e=>e.textContent.trim()==="← Home").click()');await until(button('Continue reading Fixture Manga'));
+ await run('[...document.querySelectorAll(".reader button")].find(e=>e.textContent.trim()==="Home").click()');await until(button('Continue reading Fixture Manga'));
  await until('document.activeElement?.getAttribute("aria-label")==="Continue reading Fixture Manga"');
  console.log('PASS Home manga opens the saved chapter and page and Back restores the cover');
  await run('fixture.navigate("/discover?source=ext-two")');await until('document.querySelectorAll("#explore-trending-heading").length===1');

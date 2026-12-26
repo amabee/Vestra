@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, List } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -6,32 +7,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+
+import { WindowControls } from "@/components/chrome/window-controls";
+import { ChapterPanel } from "@/components/manga/chapter-panel";
 import { MangaLibrary } from "@/components/manga/manga-library";
-import { bridge } from "@/lib/bridge";
-import { chapterSequence } from "@/lib/manga-reader";
 import { PageReader } from "@/components/manga/page-reader";
+import { ReaderNotice } from "@/components/manga/reader-notice";
+import { bridge } from "@/lib/bridge";
+import { chapterSequence, readerError } from "@/lib/manga-reader";
 import { useReaderChrome } from "@/lib/use-reader-chrome";
 import type { MangaBook } from "../../../shared/manga";
+import "@/components/player/player.css";
+import "@/components/manga/reader.css";
 
-const errorText = (error: unknown) =>
-  (error instanceof Error ? error.message : String(error))
-    .replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "")
-    .replace(/^(?:getPages|findChapterPages)\(\) failed: /, "");
-
-/** Status content must remain in the viewport below the overlaid reader header. */
-function ReaderNotice({ children }: { children: ReactNode }) {
-  return (
-    <div
-      data-reader-notice
-      className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 pb-24 pt-20"
-    >
-      <div className="max-w-xl rounded-xl border border-white/10 bg-neutral-900 p-6 text-center text-sm leading-relaxed text-neutral-200">
-        {children}
-      </div>
-    </div>
-  );
-}
 export function MangaRoute() {
   return (
     <MangaLibrary
@@ -101,7 +89,13 @@ export function BookReader({
       setSettingsOpen(false);
     }
   }, [chrome.immersive]);
-  const [filter, setFilter] = useState("");
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setChaptersOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const ordered = chapterSequence(chapters.data ?? [], language, scanlator);
   const languages = [
     ...new Set(
@@ -124,268 +118,163 @@ export function BookReader({
     !!requestedChapter &&
     ordered.length > 0 &&
     !ordered.some((row) => row.id === requestedChapter);
+  const open = ordered[chapterIndex];
   return (
-    <section
-      ref={chrome.root}
-      aria-label="Manga reader"
-      className={`fixed inset-x-0 bottom-0 z-40 flex flex-col overflow-hidden bg-neutral-950 ${chrome.fullscreen ? "top-0" : "top-11"}`}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") setChaptersOpen(false);
-      }}
-    >
+    <section aria-label="Manga reader" className="player reader">
       <header
         data-reader-chrome
         inert={!chrome.visible}
-        className={`absolute inset-x-0 top-0 z-30 grid h-16 grid-cols-[1fr_minmax(0,2fr)_1fr] items-center gap-3 border-b rule bg-base-100/90 px-4 backdrop-blur-xl transition-opacity ${chrome.visible ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        className="reader-head"
       >
         <div>
-          <button className="btn btn-ghost btn-sm" onClick={onBack}>
-            ← {backLabel}
+          <button type="button" className="reader-link" onClick={onBack}>
+            <ArrowLeft aria-hidden="true" />
+            <span>{backLabel}</span>
           </button>
         </div>
-        <div className="min-w-0 text-center">
-          <h2
-            data-reader-title
-            className="truncate text-sm font-semibold"
-            title={book.title}
-          >
+        <div className="reader-title">
+          <h2 data-reader-title title={book.title}>
             {book.title}
           </h2>
-          <p className="truncate text-xs text-base-content/60">
-            {ordered[chapterIndex]?.title || "Choose a chapter"}
-          </p>
+          <p>{open ? open.title || `Chapter ${open.chapter}` : "No chapter"}</p>
         </div>
-        <div className="text-right">
+        <div>
           {onChangeSource && (
-            <button className="btn btn-ghost btn-sm" onClick={onChangeSource}>
+            <button
+              type="button"
+              className="reader-link"
+              onClick={onChangeSource}
+            >
               Change source
             </button>
           )}
+          {!chrome.fullscreen && <WindowControls />}
         </div>
       </header>
       {chrome.error && (
-        <p role="alert" className="bg-base-100 px-4 py-2">
-          {chrome.error}
-        </p>
-      )}
-      <div className="relative flex min-h-0 flex-1">
-        {chaptersOpen && (
-          <aside
-            id="reader-chapters"
-            data-reader-chrome
-            className="absolute bottom-24 right-4 z-40 flex max-h-[70vh] w-80 max-w-[calc(100%_-_2rem)] flex-col overflow-hidden rounded-xl border rule bg-base-100/95 shadow-2xl backdrop-blur-xl"
-          >
-            <div className="border-b rule p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="font-semibold">
-                  Chapters{" "}
-                  <span className="text-base-content/50">{ordered.length}</span>
-                </h3>
-                <button
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => setChaptersOpen(false)}
-                  aria-label="Close chapters"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="mb-3 flex gap-2">
-                <button
-                  className="btn btn-ghost btn-sm flex-1"
-                  disabled={chapterIndex <= 0}
-                  aria-label="Previous chapter"
-                  onClick={() => setSelected(ordered[chapterIndex - 1]!.id)}
-                >
-                  <ChevronLeft className="size-4" /> Previous
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm flex-1"
-                  disabled={
-                    chapterIndex < 0 || chapterIndex === ordered.length - 1
-                  }
-                  aria-label="Next chapter"
-                  onClick={() => setSelected(ordered[chapterIndex + 1]!.id)}
-                >
-                  Next <ChevronRight className="size-4" />
-                </button>
-              </div>
-              <input
-                className="input input-bordered input-sm w-full"
-                aria-label="Find chapter"
-                placeholder="Find chapter…"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-              {(languages.length > 1 || scanlators.length > 1) && (
-                <div className="flex flex-wrap gap-3 py-3">
-                  {languages.length > 1 && (
-                    <label className="flex items-center gap-2 text-sm">
-                      Language
-                      <select
-                        className="select select-bordered select-sm"
-                        value={language}
-                        onChange={(e) => setLanguage(e.target.value)}
-                      >
-                        <option value="">All languages</option>
-                        {languages.map((value) => (
-                          <option key={value}>{value}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {scanlators.length > 1 && (
-                    <label className="flex items-center gap-2 text-sm">
-                      Scanlator
-                      <select
-                        className="select select-bordered select-sm"
-                        value={scanlator}
-                        onChange={(e) => setScanlator(e.target.value)}
-                      >
-                        <option value="">All scanlators</option>
-                        {scanlators.map((value) => (
-                          <option key={value}>{value}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-              )}
-            </div>
-            <nav
-              aria-label="Chapters"
-              className="min-h-0 flex-1 overflow-y-auto p-2"
-            >
-              {ordered
-                .filter((c) =>
-                  `${c.title} ${c.chapter}`
-                    .toLowerCase()
-                    .includes(filter.toLowerCase()),
-                )
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    aria-current={c.id === chapter ? "true" : undefined}
-                    className={`mb-1 block w-full rounded-lg p-3 text-left text-sm ${c.id === chapter ? "bg-primary/15 text-primary" : "hover:bg-base-200"}`}
-                    onClick={() => {
-                      setSelected(c.id);
-                      setChaptersOpen(false);
-                    }}
-                  >
-                    <span className="block">
-                      {c.title || `Chapter ${c.chapter}`}
-                    </span>
-                    <span className="text-xs opacity-60">
-                      {[c.language, c.scanlator].filter(Boolean).join(" · ")}
-                    </span>
-                  </button>
-                ))}
-            </nav>
-          </aside>
-        )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {chapters.error && (
-            <ReaderNotice>
-              <p role="alert">
-                {errorText(chapters.error)}{" "}
-                <button
-                  className="btn btn-sm"
-                  onClick={() => void chapters.refetch()}
-                >
-                  Retry chapters
-                </button>
-              </p>
-            </ReaderNotice>
-          )}
-          {progress.error && (
-            <ReaderNotice>
-              <p role="alert">
-                Could not read saved progress: {errorText(progress.error)}{" "}
-                <button
-                  className="btn btn-sm"
-                  onClick={() => void progress.refetch()}
-                >
-                  Retry saved progress
-                </button>
-              </p>
-            </ReaderNotice>
-          )}
-          {chapters.isPending || progress.isPending ? (
-            <ReaderNotice>
-              <p role="status">Loading chapters…</p>
-            </ReaderNotice>
-          ) : progress.error ? null : missingChapter ? (
-            <ReaderNotice>
-              <p role="alert">
-                The saved chapter is no longer available in this selection. Your
-                reading position has been kept.{" "}
-                <button
-                  className="btn btn-sm"
-                  onClick={() => setChaptersOpen(true)}
-                >
-                  Choose chapter
-                </button>
-              </p>
-            </ReaderNotice>
-          ) : ordered.length ? (
-            <>
-              <ChapterReader
-                key={chapter}
-                provider={provider}
-                book={book.id}
-                chapter={chapter}
-                start={
-                  progress.data?.chapterId === chapter ? progress.data.page : 0
-                }
-                onNextChapter={
-                  chapterIndex >= 0 && chapterIndex < ordered.length - 1
-                    ? () => setSelected(ordered[chapterIndex + 1]!.id)
-                    : undefined
-                }
-                chrome={chrome}
-                settingsOpen={settingsOpen}
-                onSettingsChange={changeSettings}
-                onChangeSource={onChangeSource}
-                onChooseChapter={() => setChaptersOpen(true)}
-                chapterControl={
-                  <button
-                    className="btn btn-ghost btn-sm max-w-44"
-                    title="Choose chapter"
-                    aria-label="Choose chapter"
-                    aria-expanded={chaptersOpen}
-                    aria-controls="reader-chapters"
-                    onClick={() => {
-                      setChaptersOpen(!chaptersOpen);
-                      setSettingsOpen(false);
-                    }}
-                  >
-                    <BookOpen className="size-4 shrink-0" />
-                    <span className="truncate">
-                      {ordered[chapterIndex]
-                        ? `Ch. ${ordered[chapterIndex]!.chapter}`
-                        : "Chapters"}
-                    </span>
-                    <ChevronUp className="size-3 shrink-0" />
-                  </button>
-                }
-              />
-            </>
-          ) : (
-            !chapters.error && (
-              <ReaderNotice>
-                <p>
-                  No chapters match the current selection.{" "}
-                  <button
-                    className="btn btn-sm"
-                    onClick={() => void chapters.refetch()}
-                  >
-                    Refresh chapters
-                  </button>
-                </p>
-              </ReaderNotice>
-            )
-          )}
+        <div className="reader-notes">
+          <div role="alert">{chrome.error}</div>
         </div>
-      </div>
+      )}
+      {chaptersOpen && (
+        <ChapterPanel
+          chapters={ordered}
+          current={chapter}
+          languages={languages}
+          scanlators={scanlators}
+          language={language}
+          scanlator={scanlator}
+          onLanguage={setLanguage}
+          onScanlator={setScanlator}
+          onChoose={(id, keepOpen) => {
+            setSelected(id);
+            if (!keepOpen) setChaptersOpen(false);
+          }}
+          onClose={() => setChaptersOpen(false)}
+        />
+      )}
+      {chapters.isPending || progress.isPending ? (
+        <ReaderNotice role="status">Loading chapters…</ReaderNotice>
+      ) : chapters.isLoadingError ? (
+        <ReaderNotice
+          role="alert"
+          title="Chapters could not load"
+          actions={
+            <button
+              type="button"
+              data-main=""
+              onClick={() => void chapters.refetch()}
+            >
+              Retry chapters
+            </button>
+          }
+        >
+          {readerError(chapters.error)}
+        </ReaderNotice>
+      ) : progress.isLoadingError ? (
+        <ReaderNotice
+          role="alert"
+          title="Could not read saved progress"
+          actions={
+            <button
+              type="button"
+              data-main=""
+              onClick={() => void progress.refetch()}
+            >
+              Retry saved progress
+            </button>
+          }
+        >
+          {readerError(progress.error)}
+        </ReaderNotice>
+      ) : missingChapter ? (
+        <ReaderNotice
+          role="alert"
+          title="The saved chapter is no longer available"
+          actions={
+            <button
+              type="button"
+              data-main=""
+              onClick={() => setChaptersOpen(true)}
+            >
+              Choose chapter
+            </button>
+          }
+        >
+          The source removed it, or a filter hides it. Your reading position has
+          been kept.
+        </ReaderNotice>
+      ) : ordered.length ? (
+        <ChapterReader
+          key={chapter}
+          provider={provider}
+          book={book.id}
+          chapter={chapter}
+          start={progress.data?.chapterId === chapter ? progress.data.page : 0}
+          onNextChapter={
+            chapterIndex >= 0 && chapterIndex < ordered.length - 1
+              ? () => setSelected(ordered[chapterIndex + 1]!.id)
+              : undefined
+          }
+          chrome={chrome}
+          settingsOpen={settingsOpen}
+          onSettingsChange={changeSettings}
+          onChangeSource={onChangeSource}
+          onChooseChapter={() => setChaptersOpen(true)}
+          chapterControl={
+            <button
+              type="button"
+              className="reader-link"
+              title="Choose chapter"
+              aria-label="Choose chapter"
+              aria-expanded={chaptersOpen}
+              aria-controls="reader-chapters"
+              onClick={() => {
+                setChaptersOpen(!chaptersOpen);
+                setSettingsOpen(false);
+              }}
+            >
+              <List aria-hidden="true" />
+              <span>{open ? `Chapter ${open.chapter}` : "Chapters"}</span>
+            </button>
+          }
+        />
+      ) : (
+        <ReaderNotice
+          title="No chapters here"
+          actions={
+            <button
+              type="button"
+              data-main=""
+              onClick={() => void chapters.refetch()}
+            >
+              Refresh chapters
+            </button>
+          }
+        >
+          This source has no chapters for this title that match your filters.
+        </ReaderNotice>
+      )}
     </section>
   );
 }
@@ -431,40 +320,53 @@ function ChapterReader({
   };
   if (pages.isPending || pages.isFetching)
     return (
-      <ReaderNotice>
-        <p role="status">
-          {pages.data ? "Refreshing chapter…" : "Loading pages…"}
-        </p>
+      <ReaderNotice role="status">
+        {pages.data ? "Refreshing chapter…" : "Loading pages…"}
       </ReaderNotice>
     );
+  const elsewhere = (
+    <>
+      <button type="button" onClick={onChooseChapter}>
+        Choose chapter
+      </button>
+      {onChangeSource && (
+        <button type="button" onClick={onChangeSource}>
+          Change source
+        </button>
+      )}
+    </>
+  );
   if (pages.error)
     return (
-      <ReaderNotice>
-        <p role="alert">
-          {errorText(pages.error)}{" "}
-          <button className="btn btn-sm" onClick={reload}>
-            Retry
-          </button>
-          <button className="btn btn-sm ml-2" onClick={onChooseChapter}>
-            Choose chapter
-          </button>
-          {onChangeSource && (
-            <button className="btn btn-sm ml-2" onClick={onChangeSource}>
-              Change source
+      <ReaderNotice
+        role="alert"
+        title="This chapter did not load"
+        actions={
+          <>
+            <button type="button" data-main="" onClick={reload}>
+              Retry
             </button>
-          )}
-        </p>
+            {elsewhere}
+          </>
+        }
+      >
+        {readerError(pages.error)}
       </ReaderNotice>
     );
   if (!pages.data.length)
     return (
-      <ReaderNotice>
-        <p>
-          This chapter has no pages.{" "}
-          <button className="btn btn-sm" onClick={reload}>
-            Refresh chapter
-          </button>
-        </p>
+      <ReaderNotice
+        title="This chapter has no pages"
+        actions={
+          <>
+            <button type="button" data-main="" onClick={reload}>
+              Refresh chapter
+            </button>
+            {elsewhere}
+          </>
+        }
+      >
+        The source returned an empty chapter.
       </ReaderNotice>
     );
   return (
@@ -482,14 +384,7 @@ function ChapterReader({
       chrome={chrome}
       onSettingsChange={onSettingsChange}
       settingsOpen={settingsOpen}
-      chapterControl={
-        <>
-          {chapterControl}
-          <button className="btn btn-ghost btn-sm" onClick={reload}>
-            Refresh chapter
-          </button>
-        </>
-      }
+      chapterControl={chapterControl}
     />
   );
 }

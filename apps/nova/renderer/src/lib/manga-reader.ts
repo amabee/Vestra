@@ -96,3 +96,9 @@ export function navigationKey(
   if (key === "ArrowLeft") return direction === "rtl" ? 1 : -1;
   return null;
 }
+
+/** The part of an error a reader can use, without the plumbing around it. */
+export const readerError = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error))
+    .replace(/^Error invoking remote method '[^']+': (?:Error: )?/, "")
+    .replace(/^(?:getPages|findChapterPages)\(\) failed: /, "");

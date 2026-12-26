@@ -6,11 +6,14 @@ import type { MangaPage } from "../../../../shared/manga";
 export function ReaderProgress({
   pages,
   page,
+  last,
   images,
   onChange,
 }: {
   pages: MangaPage[];
   page: number;
+  /** The furthest page in view, which differs from page on a spread. */
+  last: number;
   images: ReaderImages;
   onChange: (page: number) => void;
 }) {
@@ -22,63 +25,71 @@ export function ReaderProgress({
     return () => clearTimeout(timer);
   }, [hover]);
   return (
-    <div
-      className="relative mb-2 flex h-5 items-center"
-      onPointerLeave={() => setHover(null)}
-    >
-      {hover && (
-        <div
-          role="tooltip"
-          aria-label={`Preview page ${hover.page + 1}`}
-          className="pointer-events-none absolute bottom-full z-50 mb-3 w-36 -translate-x-1/2 rounded-xl border border-white/15 bg-neutral-900 p-2 text-center shadow-2xl"
-          style={{ left: hover.x }}
-        >
-          {preview?.page === hover.page ? (
-            <PagePreview
-              key={pages[preview.page]!.handle}
-              handle={pages[preview.page]!.handle}
-              images={images}
-              page={preview.page}
-            />
-          ) : (
-            <div className="flex h-40 items-center justify-center text-xs text-neutral-400">
-              Loading preview…
-            </div>
-          )}
-          <span className="mt-1 block text-xs tabular-nums">
-            Page {hover.page + 1}
-          </span>
-        </div>
-      )}
-      <input
-        className="range range-xs block w-full"
-        aria-label="Reading progress"
-        aria-valuetext={`Page ${page + 1} of ${pages.length}`}
-        type="range"
-        min={1}
-        max={pages.length}
-        value={page + 1}
-        onPointerMove={(event) => {
-          if (event.pointerType === "touch") return;
-          const rect = event.currentTarget.getBoundingClientRect();
-          setHover({
-            page: hoverPage(event.clientX, rect.left, rect.width, pages.length),
-            x:
-              rect.width < 160
-                ? rect.width / 2
-                : Math.max(
-                    76,
-                    Math.min(rect.width - 76, event.clientX - rect.left),
-                  ),
-          });
-        }}
-        onBlur={() => setHover(null)}
-        onChange={(event) => {
-          const next = Number(event.target.value) - 1;
-          onChange(next);
-          if (hover) setHover({ ...hover, page: next });
-        }}
-      />
+    <div className="reader-progress">
+      <div onPointerLeave={() => setHover(null)}>
+        {hover && (
+          <div
+            role="tooltip"
+            aria-label={`Preview page ${hover.page + 1}`}
+            className="reader-preview"
+            style={{ left: hover.x }}
+          >
+            {preview?.page === hover.page ? (
+              <PagePreview
+                key={pages[preview.page]!.handle}
+                handle={pages[preview.page]!.handle}
+                images={images}
+                page={preview.page}
+              />
+            ) : (
+              <p>Loading preview…</p>
+            )}
+            <span className="tabular-nums">Page {hover.page + 1}</span>
+          </div>
+        )}
+        <input
+          className="reader-range"
+          style={
+            {
+              "--at": pages.length > 1 ? page / (pages.length - 1) : 1,
+            } as React.CSSProperties
+          }
+          aria-label="Reading progress"
+          aria-valuetext={`Page ${page + 1} of ${pages.length}`}
+          type="range"
+          min={1}
+          max={pages.length}
+          value={page + 1}
+          onPointerMove={(event) => {
+            if (event.pointerType === "touch") return;
+            const rect = event.currentTarget.getBoundingClientRect();
+            setHover({
+              page: hoverPage(
+                event.clientX,
+                rect.left,
+                rect.width,
+                pages.length,
+              ),
+              x:
+                rect.width < 160
+                  ? rect.width / 2
+                  : Math.max(
+                      76,
+                      Math.min(rect.width - 76, event.clientX - rect.left),
+                    ),
+            });
+          }}
+          onBlur={() => setHover(null)}
+          onChange={(event) => {
+            const next = Number(event.target.value) - 1;
+            onChange(next);
+            if (hover) setHover({ ...hover, page: next });
+          }}
+        />
+      </div>
+      <span className="tabular-nums">
+        {Math.round(((last + 1) / pages.length) * 100)}%
+      </span>
     </div>
   );
 }
@@ -100,23 +111,13 @@ function PagePreview({
     retry: false,
   });
   const [failed, setFailed] = useState(false);
-  if (image.error || failed)
-    return (
-      <div className="flex h-40 items-center justify-center text-xs text-neutral-400">
-        Preview unavailable
-      </div>
-    );
-  if (!image.data)
-    return (
-      <div className="flex h-40 items-center justify-center text-xs text-neutral-400">
-        Loading preview…
-      </div>
-    );
+  if (image.error || failed) return <p>Preview unavailable</p>;
+  if (!image.data) return <p>Loading preview…</p>;
   return (
     <img
       src={image.data}
       alt={`Preview of page ${page + 1}`}
-      className="h-40 w-full object-contain"
+
       onError={() => setFailed(true)}
     />
   );

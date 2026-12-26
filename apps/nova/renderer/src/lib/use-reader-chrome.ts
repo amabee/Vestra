@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { bridge } from "@/lib/bridge";
+
 export function editableTarget(target: EventTarget | null) {
   return (
     target instanceof Element &&
@@ -11,22 +13,16 @@ export function editableTarget(target: EventTarget | null) {
 
 /** Reader controls stay in the state the reader explicitly chose. */
 export function useReaderChrome() {
-  const root = useRef<HTMLElement>(null);
   const [immersive, setImmersive] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [error, setError] = useState("");
   const wake = useCallback(() => setImmersive(false), []);
   const toggleControls = useCallback(() => setImmersive((old) => !old), []);
-  useEffect(() => {
-    const update = () =>
-      setFullscreen(document.fullscreenElement === root.current);
-    document.addEventListener("fullscreenchange", update);
-    return () => document.removeEventListener("fullscreenchange", update);
-  }, []);
-  const toggleFullscreen = useCallback(async () => {
+  // The window goes fullscreen, as it does for video. Page fullscreen needs a
+  // permission this app refuses to every page.
+  const changeFullscreen = useCallback(async (value: boolean) => {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await root.current?.requestFullscreen();
+      setFullscreen(await bridge.window.setFullscreen(value));
       setError("");
     } catch {
       setError(
@@ -34,6 +30,27 @@ export function useReaderChrome() {
       );
     }
   }, []);
+  const toggleFullscreen = useCallback(
+    () => changeFullscreen(!fullscreen),
+    [changeFullscreen, fullscreen],
+  );
+  // Leaving the reader leaves the fullscreen it opened.
+  useEffect(() => {
+    if (!fullscreen) return;
+    const sync = () =>
+      void bridge.window.isFullscreen().then(setFullscreen, () => undefined);
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, [fullscreen]);
+  const entered = useRef(false);
+  entered.current = fullscreen;
+  useEffect(
+    () => () => {
+      if (entered.current)
+        void bridge.window.setFullscreen(false).catch(() => undefined);
+    },
+    [],
+  );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (
@@ -50,16 +67,14 @@ export function useReaderChrome() {
       } else if (event.key.toLowerCase() === "i") {
         event.preventDefault();
         toggleControls();
-      } else if (event.key === "Escape") {
-        if (document.fullscreenElement)
-          void document.exitFullscreen().catch(() => undefined);
+      } else if (event.key === "Escape" && fullscreen) {
+        void changeFullscreen(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [toggleFullscreen, toggleControls]);
+  }, [toggleFullscreen, toggleControls, changeFullscreen, fullscreen]);
   return {
-    root,
     immersive,
     setImmersive,
     fullscreen,
