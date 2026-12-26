@@ -537,6 +537,9 @@ const nowPlayingSchema = z.object({
       active: animeProviderId.nullable(),
       pending: animeProviderId.nullable(),
       error: z.string().max(250).nullable(),
+      unavailable: z.array(animeProviderId).max(100).optional(),
+      notice: z.string().max(250).nullable().optional(),
+      movesOn: z.boolean().optional(),
     })
     .optional(),
 });

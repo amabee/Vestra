@@ -272,6 +272,11 @@ export interface StreamSourceProvider {
   catalogueDetails?(
     titleId: string,
   ): Promise<import("@vestra/types").MediaDetails>;
+  /** Titles, stills and air dates for one season, from the same catalogue. */
+  catalogueSeason?(
+    titleId: string,
+    seasonNumber: number,
+  ): Promise<import("@vestra/types").Season>;
   browse?(
     category: DiscoveryCategory,
     options: { page: number; limit: number; kind?: MediaKind },

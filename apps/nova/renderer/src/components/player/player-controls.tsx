@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Captions,
   CaptionsOff,
-  Layers,
   Maximize,
   Minimize,
   Pause,
@@ -112,7 +111,7 @@ export function PlayerControls({
     providersOpen ||
     state.paused ||
     scrubbing ||
-    Boolean(nowPlaying?.playbackError ?? state.error);
+    Boolean(!providers?.movesOn && (nowPlaying?.playbackError ?? state.error));
 
   const wake = useCallback(() => {
     setVisible(true);
@@ -196,9 +195,12 @@ export function PlayerControls({
    * Skipping openings and endings
    * ---------------------------------------------------------------------- */
 
-  const playbackError = nowPlaying?.playbackError ?? state.error;
+  // While another source is about to be tried, a failure is only a longer wait.
+  const problem = nowPlaying?.playbackError ?? state.error;
+  const movingOn = Boolean(problem && providers?.movesOn);
+  const playbackError = movingOn ? null : problem;
   const loading = Boolean(
-    nowPlaying?.loading || state.loading || state.buffering,
+    movingOn || nowPlaying?.loading || state.loading || state.buffering,
   );
   /** Nothing to show yet, as opposed to a stall part way through. */
   const opening = loading && !state.buffering;
@@ -295,6 +297,16 @@ export function PlayerControls({
     void bridge.mpv.setSubtitlePosition(height).catch(() => undefined);
   }, [lift, shown]);
 
+  // Said once the picture is there, for long enough to read.
+  const notice = opening ? null : (providers?.notice ?? null);
+  const [noticeShown, setNoticeShown] = useState(false);
+  useEffect(() => {
+    setNoticeShown(!!notice);
+    if (!notice) return;
+    const timer = setTimeout(() => setNoticeShown(false), 7000);
+    return () => clearTimeout(timer);
+  }, [notice, nowPlaying?.sessionId]);
+
   const headerDrag = useHeaderDrag();
   const VolumeIcon =
     state.muted || state.volume === 0
@@ -390,6 +402,12 @@ export function PlayerControls({
               <SongMarker kind={activeSkip.kind} />
               Skip {activeSkip.kind}
             </button>
+          ) : null}
+
+          {notice && noticeShown ? (
+            <p role="status" className="player-notice">
+              {notice}
+            </p>
           ) : null}
 
           <div className="player-chrome">
@@ -500,25 +518,6 @@ export function PlayerControls({
                 </div>
 
                 <div>
-                  {hasProviders ? (
-                    <div className="player-anchor">
-                      <button
-                        type="button"
-                        className="player-source"
-                        data-player-menu
-                        aria-expanded={providersOpen}
-                        onClick={() =>
-                          providersOpen
-                            ? setProviderMenuSession(null)
-                            : openProviders()
-                        }
-                      >
-                        <Layers aria-hidden="true" />
-                        Source
-                      </button>
-                      {providerMenu}
-                    </div>
-                  ) : null}
                   {separateWindow ? (
                     <IconButton
                       label={
@@ -566,6 +565,14 @@ export function PlayerControls({
                           .filter((id): id is string => Boolean(id))}
                         streamSource={nowPlaying?.streamSource ?? null}
                         activeStream={nowPlaying?.activeStream ?? null}
+                        sources={providers ?? null}
+                        onChooseSource={(id) => {
+                          if (nowPlaying)
+                            onChooseProvider({
+                              id,
+                              sessionId: nowPlaying.sessionId,
+                            });
+                        }}
                         onOpenAppSettings={() => {
                           setMenuOpen(false);
                           onCommand("open-settings");

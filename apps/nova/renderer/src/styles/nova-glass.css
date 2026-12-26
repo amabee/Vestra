@@ -6,9 +6,21 @@
   --nova-glass-ink: #141414;
   --nova-glass-tint: var(--color-base-content);
   --nova-media-gutter: clamp(1.25rem, 3.9vw, 3.5rem);
-  --nova-glass-surface: color-mix(in srgb, var(--color-base-100) 95%, var(--nova-glass-tint));
-  --nova-glass-line: color-mix(in srgb, var(--color-base-content) 12%, transparent);
-  --nova-glass-highlight: color-mix(in srgb, var(--color-base-content) 12%, var(--color-base-100));
+  --nova-glass-surface: color-mix(
+    in srgb,
+    var(--color-base-100) 95%,
+    var(--nova-glass-tint)
+  );
+  --nova-glass-line: color-mix(
+    in srgb,
+    var(--color-base-content) 12%,
+    transparent
+  );
+  --nova-glass-highlight: color-mix(
+    in srgb,
+    var(--color-base-content) 12%,
+    var(--color-base-100)
+  );
 }
 
 :root[data-color-mode="light"] {
@@ -26,12 +38,15 @@
   background: var(--nova-glass-surface);
 }
 
-:root[data-glass="on"] .nova-shell :is(.anime-quick-search, dialog.anime-command) {
+:root[data-glass="on"]
+  .nova-shell
+  :is(.anime-quick-search, dialog.anime-command) {
   background: color-mix(in srgb, var(--nova-glass-surface) 91%, transparent);
   backdrop-filter: blur(8px);
 }
 
-.nova-shell :is(.anime-quick-search:hover, .anime-command [aria-selected="true"]) {
+.nova-shell
+  :is(.anime-quick-search:hover, .anime-command [aria-selected="true"]) {
   color: var(--color-base-content);
   background: var(--nova-glass-highlight);
 }
@@ -52,11 +67,6 @@
    edges of the content pane and fades to solid behind the title. */
 
 /* Browse controls share one surface and leave the poster grid lightweight. */
-
-.anime-details .anime-episode-list li.anime-episode-current {
-  background: var(--nova-glass-highlight);
-  border-color: var(--nova-glass-line);
-}
 
 .anime-details :is(button, a, input, select):focus-visible {
   outline-color: var(--nova-glass-accent);

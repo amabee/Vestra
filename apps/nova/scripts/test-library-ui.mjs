@@ -151,7 +151,7 @@ try {
  console.log('PASS History shows each title once and asks before clearing');
 
  await run('fixture.noSources=true;fixture.cache.invalidateQueries({queryKey:["anime-sources"]});fixture.navigate("/library?source=gone")');
- await press('Choose a source for Started Anime');await until('fixture.location.search.includes("chooseSource=1")');
+ await press('Open Started Anime to resume');await until('fixture.location.search.includes("chooseSource=1")');
  for(const width of [1200,700,420]){await run('fixture.navigate("/library?list=planned")');win.setContentSize(width,800);await new Promise(r=>setTimeout(r,150));assert.equal(await run('document.documentElement.scrollWidth<=innerWidth && document.querySelector("main").scrollWidth<=document.querySelector("main").clientWidth'),true,'Library overflows at '+width);}
  console.log('PASS a missing source is explained and the page fits narrow windows');
  app.exit(0);}catch(error){console.error(error);app.exit(1);}});

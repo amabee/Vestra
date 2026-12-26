@@ -8,22 +8,22 @@ const messages = {
   interrupted: {
     title: "Playback was interrupted",
     message:
-      "The video source stopped responding. Try again, or choose another source from the details page.",
+      "The video source stopped responding. Try again, or choose another source.",
   },
   timeout: {
     title: "The source is taking too long",
     message:
-      "We couldn't load this video in time. Try again, or choose another source from the details page.",
+      "We couldn't load this video in time. Try again, or choose another source.",
   },
   network: {
     title: "Unable to reach the video",
     message:
-      "Check your connection and try again. If it keeps happening, choose another source from the details page.",
+      "Check your connection and try again. If it keeps happening, choose another source.",
   },
   unavailable: {
     title: "This video isn't available",
     message:
-      "This source couldn't provide a playable video. Try another source from the details page, or check for an extension update.",
+      "This source couldn't provide a playable video. Try another source, or check for an extension update.",
   },
   player: {
     title: "The player couldn't start",
@@ -32,8 +32,7 @@ const messages = {
   },
   unknown: {
     title: "We couldn't play this video",
-    message:
-      "Try again. If it keeps happening, choose another source from the details page.",
+    message: "Try again. If it keeps happening, choose another source.",
   },
 } as const;
 export type PlaybackErrorCode = keyof typeof messages;

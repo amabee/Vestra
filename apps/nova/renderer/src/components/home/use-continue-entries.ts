@@ -175,7 +175,7 @@ export function useContinueEntries({
         (entry.episodeId === null && entry.ref.kind === "tv")
       )
         throw Error(
-          "The saved playback source is unavailable. Open details to choose another source.",
+          "The saved playback source is unavailable. Open the title to play it from another one.",
         );
       return { queue, index };
     },

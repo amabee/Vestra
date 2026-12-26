@@ -73,6 +73,7 @@ export const ANIME_DETAILS_QUERY = `
       recommendations(perPage: 12, sort: RATING_DESC) {
         nodes { rating mediaRecommendation { ${MEDIA_FIELDS} type } }
       }
+      nextAiringEpisode { episode }
       streamingEpisodes { title thumbnail url site }
     }
   }

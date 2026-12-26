@@ -243,6 +243,7 @@ export interface SaveProgressInput {
   ref: MediaRef;
   episodeId?: string | null;
   episodeNumber?: number | null;
+  seasonNumber?: number | null;
   positionSeconds: number;
   durationSeconds: number;
   /** Fraction of runtime after which the item counts as watched. */
@@ -267,10 +268,12 @@ export async function saveProgress(
       : 0;
 
   const entries = await getAllProgress(driver);
-  const knownEpisode =
-    input.episodeNumber ?? entries[progressKey(ref, episodeId)]?.episodeNumber;
+  const known = entries[progressKey(ref, episodeId)];
+  const knownEpisode = input.episodeNumber ?? known?.episodeNumber;
+  const knownSeason = input.seasonNumber ?? known?.seasonNumber;
   const entry: WatchProgress = {
     ...(knownEpisode != null ? { episodeNumber: knownEpisode } : {}),
+    ...(knownSeason != null ? { seasonNumber: knownSeason } : {}),
     ref,
     episodeId,
     positionSeconds: Math.max(0, positionSeconds),

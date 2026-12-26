@@ -7,14 +7,17 @@ import {
   screenProviderQueue,
 } from "@/lib/playback-recovery";
 import { usePlaybackPersistence } from "./use-playback-persistence";
-import { mediaKey, type MediaItem } from "@vestra/types";
+import { mediaKey, type MediaItem, type PlaybackSource } from "@vestra/types";
 import { preferChapters, skipRangesFromChapters } from "@vestra/core/chapters";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { rememberShowProvider } from "@/lib/show-provider";
 import { AnimeProviderMenu } from "./anime-provider-menu";
-import type { AnimeProviderChoice } from "../../../../shared/anime";
+import type {
+  AnimeProviderChoice,
+  AnimeSourceEpisodes,
+} from "../../../../shared/anime";
 
 import { PlayerControls } from "./player-controls";
 import { PlayerMessage } from "./player-message";
@@ -74,6 +77,8 @@ export function PlayerOverlay() {
   const sessionId = usePlayer((state) => state.sessionId);
   const carriedDuration = usePlayer((state) => state.carriedDuration);
   const startAt = usePlayer((state) => state.startAt);
+  const fallbacks = usePlayer((state) => state.fallbacks);
+  const sourceNotice = usePlayer((state) => state.sourceNotice);
   const source = queue[index] ?? null;
   const navigate = useNavigate();
   const locationRef = useLatest(useLocation());
@@ -194,10 +199,58 @@ export function PlayerOverlay() {
         ? "builtin"
         : "local"
       : (source?.streamingProvider ?? null);
+  // What a source is already known not to have. Nothing is looked up for this:
+  // it is only what the details page or an earlier switch has found out.
+  const [refused, setRefused] = useState<{ episode: string; ids: string[] }>({
+    episode: "",
+    ids: [],
+  });
+  const episodeRef = item
+    ? `${mediaKey(item)}|${source?.season ?? 1}|${source?.episode ?? ""}`
+    : "";
+  const unavailable = useMemo(
+    () =>
+      providerOptions
+        .map(({ id }) => id)
+        .filter((id) => {
+          if (!item || id === activeProvider) return false;
+          if (refused.episode === episodeRef && refused.ids.includes(id))
+            return true;
+          const known = queryClient.getQueryData<
+            PlaybackSource[] | AnimeSourceEpisodes | null
+          >(
+            item.kind === "anime"
+              ? ["anime-source-details", mediaKey(item), id]
+              : ["playback", item.source, item.kind, item.sourceId, id],
+          );
+          if (known === undefined) return false;
+          const rows = Array.isArray(known) ? known : (known?.queue ?? []);
+          return item.kind === "movie" || source?.episode == null
+            ? !rows.length
+            : !rows.some((row) => row.episode === source.episode);
+        }),
+    [
+      providerOptions,
+      item,
+      source,
+      activeProvider,
+      refused,
+      episodeRef,
+      queryClient,
+    ],
+  );
+  const [startedSession, setStartedSession] = useState<number | null>(null);
+  const movesOn =
+    fallbacks.length > 0 &&
+    source?.kind === "stream" &&
+    startedSession !== sessionId;
   const animeProviders = useMemo(
     () => ({
       options: providerOptions,
       active: activeProvider,
+      unavailable,
+      notice: sourceNotice,
+      movesOn,
       pending:
         providerFeedback?.sessionId === sessionId
           ? providerFeedback.pending
@@ -207,7 +260,15 @@ export function PlayerOverlay() {
           ? providerFeedback.error
           : null,
     }),
-    [providerOptions, activeProvider, providerFeedback, sessionId],
+    [
+      providerOptions,
+      activeProvider,
+      unavailable,
+      sourceNotice,
+      movesOn,
+      providerFeedback,
+      sessionId,
+    ],
   );
   const seekStep = settings.data?.playback.seekStepSeconds ?? 10;
   const autoplayNext = settings.data?.playback.autoplayNext ?? true;
@@ -288,6 +349,8 @@ export function PlayerOverlay() {
       checkpoint.current.read(state.sessionId, state.startAt),
       state.renditionOverrides,
       state.carriedDuration,
+      state.fallbacks,
+      state.sourceNotice,
     );
   }, []);
   const changeSource = useCallback(() => {
@@ -314,7 +377,11 @@ export function PlayerOverlay() {
   if (screenTitle && currentDuration > 0 && Number.isFinite(currentDuration))
     screenCheckpoint.current.duration = currentDuration;
   const choosePlaybackProvider = useCallback(
-    async (choice: AnimeProviderChoice) => {
+    async (
+      choice: AnimeProviderChoice,
+      /** Set when Vestra is moving on by itself: what is left to try next. */
+      rest?: string[],
+    ) => {
       const state = usePlayer.getState();
       const current = state.item;
       const episode = state.queue[state.index];
@@ -388,7 +455,7 @@ export function PlayerOverlay() {
               ? matchingPlaybackEpisode(
                   replacement,
                   episode.episode,
-                  episode.season ?? 1,
+                  sharedSeason(current.kind, episode, replacement),
                   checkpoint.current.read(sessionId, state.startAt),
                 )
               : recovery.has("resumeEpisode")
@@ -397,6 +464,15 @@ export function PlayerOverlay() {
                   ? { index: 0, startAt: null }
                   : null;
         if (!at) {
+          setRefused((known) => ({
+            episode: episodeRef,
+            ids: [...(known.episode === episodeRef ? known.ids : []), id],
+          }));
+          if (rest) {
+            usePlayer.setState({ fallbacks: rest });
+            setProviderFeedback(null);
+            return;
+          }
           setProviderFeedback({
             sessionId,
             pending: null,
@@ -456,9 +532,16 @@ export function PlayerOverlay() {
             at.startAt < duration
             ? duration
             : null,
+          rest ?? [],
+          rest
+            ? `Now playing from ${target.name}. The other source did not start.`
+            : null,
         );
       } catch {
-        if (stillPlaying()) {
+        if (stillPlaying() && rest) {
+          usePlayer.setState({ fallbacks: rest });
+          setProviderFeedback(null);
+        } else if (stillPlaying()) {
           setProviderFeedback({
             sessionId,
             pending: null,
@@ -471,6 +554,7 @@ export function PlayerOverlay() {
     },
     [
       activeProvider,
+      episodeRef,
       localAnime.data,
       localScreen.data,
       locationRef,
@@ -479,6 +563,41 @@ export function PlayerOverlay() {
       queryClient,
     ],
   );
+
+  // Once there is a picture, a failure is the viewer's to deal with: moving on
+  // by itself would lose their place in something they were watching.
+  const hasPicture =
+    currentDuration > 0 &&
+    (usingMpv ? mpv.position : builtinClock.position) > 0;
+  useEffect(() => {
+    if (hasPicture) setStartedSession(sessionId);
+  }, [hasPicture, sessionId]);
+  const stopped = failed ?? (usingMpv && !opening ? mpv.error : null);
+  const sourcesKnown = screenTitle
+    ? !screenSources.isPending
+    : !animeSources.isPending;
+  useEffect(() => {
+    if (!stopped || !movesOn || !sourcesKnown || providerRequest.current)
+      return;
+    const [id, ...rest] = fallbacks;
+    // Offline, every other source would fail the same way.
+    if (!navigator.onLine) usePlayer.setState({ fallbacks: [] });
+    else if (
+      id === activeProvider ||
+      !providerOptions.some((option) => option.id === id)
+    )
+      usePlayer.setState({ fallbacks: rest });
+    else void choosePlaybackProvider({ id: id!, sessionId }, rest);
+  }, [
+    stopped,
+    movesOn,
+    sourcesKnown,
+    fallbacks,
+    activeProvider,
+    providerOptions,
+    choosePlaybackProvider,
+    sessionId,
+  ]);
 
   useEffect(
     () =>
@@ -582,8 +701,8 @@ export function PlayerOverlay() {
             index,
             total: queue.length,
             engine: usingMpv ? "mpv" : "builtin",
-            loading: opening,
-            playbackError: failed,
+            loading: opening || (movesOn && !!stopped),
+            playbackError: movesOn ? null : failed,
             // Chapter-derived ranges carry no id; the wire format says so
             // rather than leaving the field absent.
             skips:
@@ -604,6 +723,8 @@ export function PlayerOverlay() {
     [
       item,
       opening,
+      movesOn,
+      stopped,
       failed,
       mpv.loading,
       episodeLabel,
@@ -1012,6 +1133,10 @@ export function PlayerOverlay() {
     item,
     episodeId: progressId,
     episodeNumber: source?.episode ?? null,
+    seasonNumber:
+      source?.episode != null && item?.kind !== "movie"
+        ? (source.season ?? 1)
+        : null,
     sessionId,
     position: usingMpv ? mpv.position : builtinClock.position,
     duration: usingMpv ? mpv.duration : builtinClock.duration,
@@ -1085,7 +1210,7 @@ export function PlayerOverlay() {
     );
   }
 
-  const error = failed ?? (usingMpv ? mpv.error : null);
+  const error = movesOn ? null : (failed ?? (usingMpv ? mpv.error : null));
 
   return (
     <div className="fixed inset-0 z-50 bg-black">
@@ -1147,7 +1272,9 @@ export function PlayerOverlay() {
         <MpvMissing reasons={decision.reasons} onClose={close} />
       ) : null}
 
-      {usingMpv && (opening || mpv.loading || mpv.buffering) && !error ? (
+      {usingMpv &&
+      (opening || mpv.loading || mpv.buffering || (movesOn && stopped)) &&
+      !error ? (
         <VideoLoader
           title={item.title}
           episodeLabel={episodeLabel}
@@ -1201,6 +1328,27 @@ export function PlayerOverlay() {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The season to look for on another source.
+ *
+ * Anime sources rarely name one, while files often say S02. If either side is
+ * silent, the episode number is what they have in common.
+ */
+function sharedSeason(
+  kind: MediaItem["kind"],
+  episode: PlaybackSource,
+  queue: PlaybackSource[],
+) {
+  const seasons = [...new Set(queue.map((entry) => entry.season ?? null))];
+  if (
+    kind === "anime" &&
+    seasons.length === 1 &&
+    (seasons[0] === null || episode.season == null)
+  )
+    return seasons[0] ?? 1;
+  return episode.season ?? 1;
 }
 
 /** Shown when a file needs mpv and it cannot be found. */

@@ -78,7 +78,7 @@ function InProgressCard({
         {needsSource ? (
           <Link
             className="cine-card-play"
-            aria-label={`Choose a source for ${entry.title}`}
+            aria-label={`Open ${entry.title} to resume`}
             to={`${entry.detailsHref}${entry.detailsHref?.includes("?") ? "&" : "?"}chooseSource=1`}
           >
             {art}
@@ -136,7 +136,7 @@ function InProgressCard({
         {entry.pending
           ? "Opening…"
           : needsSource
-            ? "Choose a source to resume"
+            ? "Open to resume"
             : entry.detail}
       </p>
       {entry.error && (

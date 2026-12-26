@@ -86,10 +86,22 @@ try {
         await run('byText("Skip opening").click()');assert.equal(await run('fixture.seeks.at(-1)'),120);
         assert.equal(await run(label('Seek')+'.getAttribute("aria-valuetext")'),'0:40 of 24:00');
         // Choosing another source.
-        await run('fixture.playingChanged({...fixture.playing,animeProviders:{options:[{id:"a",name:"First source"},{id:"b",name:"Second source"}],active:"a",pending:null,error:null}})');
-        await until('byText("Source")');await run('click(byText("Source"))');await until('byText("Second source")');await capture('source');
-        await run('click(byText("Second source"))');assert.deepEqual(await run('fixture.provider'),{id:'b',sessionId:1});
-        await run(label('Done')+'.click()');await until('!document.querySelector("[data-player-panel]")');
+        const sources='animeProviders:{options:[{id:"a",name:"First source"},{id:"b",name:"Second source"},{id:"c",name:"Third source"}],active:"a",pending:null,error:null';
+        const row=t=>'[...document.querySelectorAll("[data-player-panel] button")].find(b=>b.textContent.trim().startsWith("'+t+'"))';
+        await run('fixture.playingChanged({...fixture.playing,'+sources+',unavailable:["c"],notice:"Now playing from First source."}})');
+        await until('document.querySelector(".player-notice")?.textContent==="Now playing from First source."');
+        await run('click('+label('Settings')+')');await until(row('Source'));assert.match(await run(row('Source')+'.textContent'),/First source/);
+        await run('click('+row('Source')+')');await until(row('Second source'));await capture('source');
+        assert.equal(await run(row('First source')+'.getAttribute("aria-pressed")'),'true');
+        assert.deepEqual(await run('['+row('Third source')+'.disabled,'+row('Third source')+'.textContent.includes("Not available")]'),[true,true]);
+        await run('click('+row('Second source')+')');assert.deepEqual(await run('fixture.provider'),{id:'b',sessionId:1});
+        await run('click('+label('Settings')+')');await until('!document.querySelector("[data-player-panel]")');
+        // With another source left to try, a failure is only a longer wait.
+        await run('fixture.playingChanged({...fixture.playing,playbackError:"Playback stopped",'+sources+',movesOn:true}})');
+        await until('document.querySelector(".video-loader")');assert.equal(await run('!!byText("Try again")'),false);
+        await run('fixture.playingChanged({...fixture.playing,playbackError:"Playback stopped",'+sources+',movesOn:false}})');
+        await until('byText("Try again")');
+        await run('fixture.playingChanged(fixture.playing)');await until('!byText("Try again")');
         // The controls fade while playing, and come back for a key press.
         await until('document.querySelector(".player").dataset.idle');await until('fixture.height===100');
         await run('window.dispatchEvent(new KeyboardEvent("keydown",{key:"l"}))');await until('!document.querySelector(".player").dataset.idle');

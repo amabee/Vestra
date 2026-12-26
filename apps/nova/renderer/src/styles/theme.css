@@ -291,9 +291,6 @@
 :root[data-hide-scores="on"] .anime-score-bar {
   display: none;
 }
-:root[data-hide-spoilers="on"] .anime-episode-description {
-  display: none;
-}
 :root[data-episode-cards="off"] .anime-episode-thumb {
   display: none;
 }

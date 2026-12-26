@@ -50,6 +50,8 @@ export const api = {
   screen: {
     sources: (kind: string) => invoke("screen:sources", kind),
     browse: (query: unknown) => invoke("screen:browse", query),
+    season: (ref: unknown, season: number) =>
+      invoke("screen:season", ref, season),
   },
   playlists: {
     list: () => invoke("anime:playlists"),

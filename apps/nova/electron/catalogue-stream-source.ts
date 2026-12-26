@@ -133,6 +133,11 @@ export function withSourceCatalogue(
         kind: parsed.kind,
       });
     },
+    async catalogueSeason(titleId, seasonNumber) {
+      const parsed = parse(titleId);
+      if (parsed.kind !== "tv") throw Error("Only TV shows have seasons.");
+      return catalogue.season(parsed.id, seasonNumber);
+    },
     async search(query, options, context) {
       const kind = kindOf(options?.kind),
         limit = Math.min(50, Math.max(1, options?.limit ?? 20));

@@ -224,6 +224,31 @@ export function normaliseAnimeDetails(media: AnilistMedia): MediaDetails {
     });
   }
 
+  // Most titles name only some of their episodes, or none. Number the rest, up
+  // to what has aired, so there is always a list to look through.
+  const next = media.nextAiringEpisode?.episode;
+  const aired =
+    media.status === "NOT_YET_RELEASED"
+      ? 0
+      : next
+        ? next - 1
+        : media.status === "RELEASING"
+          ? 0
+          : (media.episodes ?? 0);
+  const last = Math.min(2000, Math.max(aired, ...episodes.keys()));
+  for (let number = 1; number <= last; number++)
+    if (!episodes.has(number))
+      episodes.set(number, {
+        id: String(number),
+        seasonNumber: 1,
+        episodeNumber: number,
+        title: null,
+        overview: null,
+        still: null,
+        airDate: null,
+        durationSeconds: media.duration ? media.duration * 60 : null,
+      });
+
   return {
     ...normaliseAnime(media),
     tagline: null,

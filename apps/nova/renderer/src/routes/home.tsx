@@ -222,7 +222,7 @@ export function HomeRoute() {
               >
                 <Plus size={20} aria-hidden="true" />
                 {hub.sources.data?.length
-                  ? "Choose a source"
+                  ? "Open to resume"
                   : "Add an anime source"}
               </Link>
             ) : (

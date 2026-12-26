@@ -4,6 +4,52 @@ import type { AnimePlayerProviders } from "../../../../shared/anime";
 
 import { PlayerPanel } from "./player-panel";
 
+/** The sources that could play this, with the one in use ticked. */
+export function SourceList({
+  sources,
+  onChoose,
+}: {
+  sources: AnimePlayerProviders;
+  onChoose: (id: string) => void;
+}) {
+  const waiting = sources.options.find(({ id }) => id === sources.pending);
+  return (
+    <>
+      <ul>
+        {sources.options.map(({ id, name }) => {
+          const current = id === sources.active;
+          const missing = !current && !!sources.unavailable?.includes(id);
+          return (
+            <li key={id}>
+              <button
+                type="button"
+                className="player-row"
+                aria-pressed={current}
+                disabled={current || missing || sources.pending !== null}
+                onClick={() => onChoose(id)}
+              >
+                <span>{name}</span>
+                {current ? <Check aria-hidden="true" /> : null}
+                {missing ? <span>Not available</span> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {sources.pending ? (
+        <p role="status" className="player-note">
+          Finding this video on {waiting?.name ?? "that source"}…
+        </p>
+      ) : null}
+      {sources.error ? (
+        <p role="alert" className="player-note" data-error>
+          {sources.error}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function AnimeProviderMenu({
   providers,
   onChoose,
@@ -19,38 +65,7 @@ export function AnimeProviderMenu({
       title="Choose a source"
       onClose={onClose}
     >
-      <ul>
-        {providers.options.map(({ id, name }) => {
-          const current = id === providers.active;
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                className="player-row"
-                aria-pressed={current}
-                disabled={current || providers.pending !== null}
-                onClick={() => onChoose(id)}
-              >
-                <span>{name}</span>
-                {current ? <Check aria-hidden="true" /> : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {providers.pending ? (
-        <p role="status" className="player-note">
-          Finding this video on{" "}
-          {providers.options.find(({ id }) => id === providers.pending)?.name ??
-            "that source"}
-          …
-        </p>
-      ) : null}
-      {providers.error ? (
-        <p role="alert" className="player-note" data-error>
-          {providers.error}
-        </p>
-      ) : null}
+      <SourceList sources={providers} onChoose={onChoose} />
     </PlayerPanel>
   );
 }

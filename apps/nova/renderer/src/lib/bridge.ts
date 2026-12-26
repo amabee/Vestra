@@ -86,6 +86,7 @@ interface RawBridge {
   screen: {
     sources: (kind: string) => Promise<unknown>;
     browse: (query: unknown) => Promise<unknown>;
+    season: (ref: unknown, season: number) => Promise<unknown>;
   };
   playlists: {
     list: () => Promise<unknown>;
@@ -550,6 +551,11 @@ export const bridge = {
       raw().screen.sources(kind) as Promise<
         import("../../../shared/screen").ScreenSource[]
       >,
+    season: (ref: MediaRef, season: number) =>
+      raw().screen.season(
+        { source: ref.source, kind: ref.kind, sourceId: ref.sourceId },
+        season,
+      ) as Promise<import("@vestra/types").Season | null>,
     browse: (query: {
       kind: import("../../../shared/screen").ScreenKind;
       source: string;
@@ -991,6 +997,7 @@ export const bridge = {
       ref: MediaRef;
       episodeId?: string | null;
       episodeNumber?: number | null;
+      seasonNumber?: number | null;
       positionSeconds: number;
       durationSeconds: number;
     }): Promise<WatchProgress> =>

@@ -649,9 +649,9 @@ function LibraryPoster({
           <Link
             className="library-play"
             to={row.choose}
-            aria-label={`Choose a source for ${row.title}`}
+            aria-label={`Open ${row.title} to resume`}
           >
-            Choose source
+            Open to resume
           </Link>
         ) : (
           action &&

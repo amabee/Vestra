@@ -30,6 +30,14 @@ interface PlayerState {
   renditionOverrides: Record<string, string>;
   carriedDuration: number | null;
   /**
+   * Sources to move on to by itself, in order, if this one will not start.
+   *
+   * Empty when the person chose the source: their choice is not second-guessed.
+   */
+  fallbacks: string[];
+  /** Why this source is playing, when it was not the first choice. */
+  sourceNotice: string | null;
+  /**
    * Which playback this is, counting up.
    *
    * Title and queue position do not distinguish replaying the same episode
@@ -45,6 +53,8 @@ interface PlayerState {
     startAt?: number | null,
     renditionOverrides?: Record<string, string>,
     carriedDuration?: number | null,
+    fallbacks?: string[],
+    sourceNotice?: string | null,
   ) => void;
   /** Jump to a position in the queue, ignoring anything out of range. */
   playAt: (index: number) => void;
@@ -60,6 +70,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   startAt: null,
   renditionOverrides: {},
   carriedDuration: null,
+  fallbacks: [],
+  sourceNotice: null,
   sessionId: 0,
 
   open: (
@@ -69,6 +81,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     startAt = null,
     renditionOverrides = {},
     carriedDuration = null,
+    fallbacks = [],
+    sourceNotice = null,
   ) =>
     set((state) => ({
       item,
@@ -77,6 +91,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       startAt,
       renditionOverrides,
       carriedDuration,
+      fallbacks,
+      sourceNotice,
       sessionId: state.sessionId + 1,
     })),
 
@@ -87,6 +103,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       index,
       startAt: null,
       carriedDuration: null,
+      sourceNotice: null,
       sessionId: state.sessionId + 1,
     }));
   },
@@ -98,6 +115,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         index: index + 1,
         startAt: null,
         carriedDuration: null,
+        sourceNotice: null,
         sessionId: state.sessionId + 1,
       }));
     }
@@ -110,6 +128,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
         index: index - 1,
         startAt: null,
         carriedDuration: null,
+        sourceNotice: null,
         sessionId: state.sessionId + 1,
       }));
     }
@@ -123,6 +142,8 @@ export const usePlayer = create<PlayerState>((set, get) => ({
       startAt: null,
       renditionOverrides: {},
       carriedDuration: null,
+      fallbacks: [],
+      sourceNotice: null,
     }),
 }));
 
