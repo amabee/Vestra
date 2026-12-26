@@ -39,6 +39,11 @@ export const PAGES: { label: string; to: string; also?: string }[] = [
     also: "anilist tmdb sign in login",
   },
   {
+    label: "Backups",
+    to: "/settings?section=backups",
+    also: "restore undo export copy move computer",
+  },
+  {
     label: "Media folders",
     to: "/settings?section=library",
     also: "local files",
@@ -63,6 +68,7 @@ const look = section("interface", "Appearance");
 const browsing = section("browsing", "Browsing");
 const playback = section("playback", "Playback");
 const library = section("library", "Library");
+const backups = section("backups", "Backups");
 const torrents = section("torrents", "Torrents");
 
 /**
@@ -162,6 +168,9 @@ export const SETTINGS: SettingPlace[] = [
     key: "autoRefresh",
   }),
   library("Match metadata automatically"),
+  backups("Back up automatically"),
+  backups("Save a backup file"),
+  backups("Use a backup file"),
   torrents("Enable qBittorrent"),
   torrents("Download category"),
   torrents("Refresh transfers"),

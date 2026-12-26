@@ -6,7 +6,11 @@ import { findPages, matchesWords, SETTINGS } from "./places";
 
 const read = (file: string) =>
   readFileSync(resolve(import.meta.dirname, "../..", file), "utf8");
-const page = ["components/settings/preferences.tsx", "routes/system.tsx"]
+const page = [
+  "components/settings/preferences.tsx",
+  "components/settings/backups.tsx",
+  "routes/system.tsx",
+]
   .map(read)
   .join("\n");
 /** Not settings: controls that belong to the Settings page itself. */
@@ -39,6 +43,8 @@ test("each setting opens the section it is in", () => {
     PlaybackPreferences: "playback",
     LibraryPreferences: "library",
     TransferPreferences: "torrents",
+    BackupPreferences: "backups",
+    BackupFilePreferences: "backups",
   };
   for (const row of SETTINGS) {
     const before = page.slice(0, page.indexOf(`label="${row.label}"`));

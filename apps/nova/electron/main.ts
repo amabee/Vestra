@@ -7,6 +7,11 @@ import {
   startAniListAccount,
   handleAniListCallback,
 } from "./anilist-account-ipc";
+import {
+  applyRequestedBackup,
+  registerBackupIpc,
+  startAutomaticBackups,
+} from "./backups-ipc";
 import { isAniListCallback } from "./anilist-login";
 import { startLibraryRefresh } from "./library-refresh";
 import {
@@ -168,23 +173,27 @@ function appIconPath(): string {
  */
 const DEV_SERVER_URL = "http://localhost:5273";
 
-function loadRenderer(window: BrowserWindow): void {
+function loadRenderer(window: BrowserWindow, page: string): void {
   const failed = (error: unknown) => {
     console.error("[nova] renderer could not load", error);
     startup?.gate.fail();
   };
   if (isDev) {
-    void window.loadURL(DEV_SERVER_URL).catch(failed);
+    void window.loadURL(`${DEV_SERVER_URL}/#${page}`).catch(failed);
     window.webContents.openDevTools({ mode: "detach" });
     return;
   }
 
   void window
-    .loadFile(join(__dirname, "../dist-renderer/index.html"))
+    .loadFile(
+      join(__dirname, "../dist-renderer/index.html"),
+      page ? { hash: page } : {},
+    )
     .catch(failed);
 }
 
-function createWindow(): BrowserWindow {
+/** `page` opens the app somewhere other than its start page. */
+function createWindow(page = ""): BrowserWindow {
   const window = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -251,7 +260,7 @@ function createWindow(): BrowserWindow {
       : pathToFileURL(join(__dirname, "../dist-renderer/index.html")).href,
   );
 
-  void loadRenderer(window);
+  void loadRenderer(window, page);
 
   window.on("closed", () => {
     mainWindow = null;
@@ -386,6 +395,8 @@ if (!gotLock) {
         })
         .catch(() => undefined);
       await launch.shown;
+      // Before anything below reads the data folder.
+      const restored = await applyRequestedBackup();
       await loadTmdbSettings();
       await loadQbittorrentSettings();
       registerTorrentIpc();
@@ -397,15 +408,17 @@ if (!gotLock) {
       registerEpisodeDownload();
       registerScreenIpc();
       registerSourceIpc();
+      registerBackupIpc();
 
       startup.gate.step("config", "ready");
       startup.gate.step("cache", "loading");
 
-      mainWindow = createWindow();
+      mainWindow = createWindow(restored ? "/settings?section=backups" : "");
       const callback = process.argv.find(isAniListCallback);
       if (callback) void handleAniListCallback(callback).catch(() => undefined);
       createTray();
       startLibraryRefresh();
+      startAutomaticBackups();
       void startAniListAccount().catch((error) =>
         console.warn("[nova] account startup could not finish", error),
       );

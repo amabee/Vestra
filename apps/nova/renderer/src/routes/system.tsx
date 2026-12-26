@@ -3,6 +3,7 @@ import {
   Activity,
   Download,
   FolderOpen,
+  History,
   LayoutGrid,
   Palette,
   Play,
@@ -47,6 +48,7 @@ import {
 import { AppUpdatesPanel } from "@/components/updates/app-updates";
 import { bridge, type SettingsPatch } from "@/lib/bridge";
 import { keys, useSettings } from "@/lib/queries";
+import { BackupsPanel } from "@/components/settings/backups";
 import "@/styles/controls.css";
 import "./settings.css";
 
@@ -57,6 +59,7 @@ const SECTIONS = [
   { id: "playback", label: "Playback", icon: Play },
   { id: "library", label: "Library", icon: FolderOpen },
   { id: "connections", label: "Accounts", icon: UserRound },
+  { id: "backups", label: "Backups", icon: History },
   { id: "torrents", label: "Torrents", icon: Download },
   { id: "diagnostics", label: "Diagnostics", icon: Activity },
   { id: "updates", label: "Updates", icon: RefreshCw },
@@ -91,6 +94,8 @@ function SectionPanels({ id, ...props }: PanelProps & { id: SectionId }) {
           <TmdbConnection />
         </>
       );
+    case "backups":
+      return <BackupsPanel {...props} />;
     case "torrents":
       return (
         <>

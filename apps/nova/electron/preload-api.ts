@@ -184,6 +184,18 @@ export const api = {
     backup: () => invoke("anilist-account:backup"),
     exportLatest: () => invoke("anilist-account:export"),
   },
+  backups: {
+    list: () => invoke("backups:list"),
+    create: () => invoke("backups:create"),
+    exportFile: () => invoke("backups:export"),
+    chooseFile: () => invoke("backups:choose"),
+    restore: (request: unknown) => invoke("backups:restore", request),
+    onChanged: (listener: () => void) => {
+      const handler = () => listener();
+      ipcRenderer.on("backups:changed", handler);
+      return () => ipcRenderer.removeListener("backups:changed", handler);
+    },
+  },
   settings: {
     pickImage: () => invoke("settings:pick-image"),
     exportLocal: () => invoke("settings:export-local"),

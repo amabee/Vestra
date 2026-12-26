@@ -49,6 +49,7 @@ jobs:
       - run: pnpm test:settings:integrations
       - run: pnpm test:anilist:login
       - run: pnpm test:storage
+      - run: pnpm test:backups
       - run: pnpm test:continue
       - run: pnpm test:downloads
       - run: pnpm test:anilist:sync

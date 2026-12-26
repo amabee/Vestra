@@ -1,3 +1,8 @@
+import type {
+  BackupInfo,
+  BackupOverview,
+  BackupPart,
+} from "../../../shared/backups";
 import { z } from "zod";
 import type {
   AnimePlayerProviders,
@@ -213,6 +218,14 @@ interface RawBridge {
     disconnect: () => Promise<unknown>;
     backup: () => Promise<unknown>;
     exportLatest: () => Promise<unknown>;
+  };
+  backups: {
+    list: () => Promise<unknown>;
+    create: () => Promise<unknown>;
+    exportFile: () => Promise<unknown>;
+    chooseFile: () => Promise<unknown>;
+    restore: (request: unknown) => Promise<unknown>;
+    onChanged: (listener: () => void) => () => void;
   };
   settings: {
     pickImage: () => Promise<unknown>;
@@ -891,6 +904,20 @@ export const bridge = {
       (await raw().anilistAccount.backup()) as import("../../../shared/anilist-account").AniListAccountStatus,
     exportLatest: async () =>
       (await raw().anilistAccount.exportLatest()) as boolean,
+  },
+  backups: {
+    list: async () => (await raw().backups.list()) as BackupOverview,
+    create: async () => (await raw().backups.create()) as BackupOverview,
+    /** False when the save window was closed. */
+    exportFile: async () => (await raw().backups.exportFile()) as boolean,
+    /** Null when the open window was closed. */
+    chooseFile: async () =>
+      (await raw().backups.chooseFile()) as BackupInfo | null,
+    /** Vestra restarts right after this. */
+    restore: async (request: { id: string; parts: BackupPart[] }) => {
+      await raw().backups.restore(request);
+    },
+    onChanged: (listener: () => void) => raw().backups.onChanged(listener),
   },
   settings: {
     pickImage: async () => (await raw().settings.pickImage()) as string | null,

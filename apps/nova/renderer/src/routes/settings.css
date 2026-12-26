@@ -508,6 +508,62 @@ label.settings-row:has(input:disabled) {
   }
 }
 /* While searching, only panels that hold a match stay. */
+/* Backups ------------------------------------------------------------------ */
+
+.backup-notice {
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+.backup-notice p {
+  flex: 1;
+}
+.backup-latest {
+  gap: 1.1rem;
+  min-height: 5.125rem;
+  padding-block: 1.1rem;
+}
+.backup-latest > svg {
+  flex: none;
+  padding: 0.7rem;
+  border-radius: 50%;
+  background: var(--field);
+}
+.backup-latest .ui-copy {
+  flex: 1;
+}
+.backup-latest .ui-label {
+  font-size: 1.0625rem;
+}
+.backup-difference {
+  color: var(--color-base-content);
+}
+.settings-row.backup-more {
+  min-height: 3.1rem;
+}
+.backup-parts {
+  display: grid;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.backup-parts label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.1rem;
+  cursor: pointer;
+}
+.backup-parts label + label::before {
+  position: absolute;
+  inset: 0 1.1rem auto;
+  height: 1px;
+  background: var(--line);
+  content: "";
+}
+.backup-parts .ui-copy {
+  flex: 1;
+}
+
 [data-searching="true"]
   :is(.ui-group, .settings-section):not(
     :has(.settings-row, [data-settings-match])
